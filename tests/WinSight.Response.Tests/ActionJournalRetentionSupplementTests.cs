@@ -83,6 +83,11 @@ public sealed class ActionJournalRetentionSupplementTests : IDisposable
             journal.TryMarkUndone(Guid.NewGuid(), Guid.NewGuid()).Status);
     }
 
+    // An upper bound on the lock holder, not a timing claim: a healthy run takes well under a second.
+    // Windows PowerShell can take more than 15 s to start on a loaded CI runner while other test
+    // assemblies run beside it, which failed this test once on windows-2025 with no product defect.
+    private static readonly TimeSpan LockHolderBound = TimeSpan.FromMinutes(2);
+
     [Fact]
     public async Task ASeparateProcessHoldingTheSidecarCausesObservableTimeoutAndThenRecovery()
     {
@@ -102,15 +107,22 @@ public sealed class ActionJournalRetentionSupplementTests : IDisposable
             + "[void][Console]::ReadLine() } finally { $m.Dispose() }");
         start.Environment["WINSIGHT_ACTION_LOCK"] = Path.GetFullPath(PathName) + ".lock";
         using var holder = Process.Start(start)!;
+        var errors = holder.StandardError.ReadToEndAsync();
         try
         {
-            Assert.Equal("ready", await holder.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(15)));
+            var ready = holder.StandardOutput.ReadLineAsync();
+            await WithinBound(ready, holder, errors, "report ready");
+            var line = await ready;
+            if (line != "ready")
+            {
+                Assert.Fail($"The lock holder reported '{line}' instead of ready. {await Stop(holder, errors)}");
+            }
             var journal = new ActionJournal(PathName, TimeSpan.FromMilliseconds(50));
             Assert.Equal("LockTimeout", journal.TryAppendWithStatus(Entry()).Status.ToString());
             Assert.False(File.Exists(PathName));
             await holder.StandardInput.WriteLineAsync("release");
-            await holder.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
-            Assert.Equal(0, holder.ExitCode);
+            await WithinBound(holder.WaitForExitAsync(), holder, errors, "exit after release");
+            Assert.True(holder.ExitCode == 0, $"The lock holder exited with {holder.ExitCode}. stderr: {await errors}");
             Assert.True(journal.TryAppend(Entry()));
         }
         finally
@@ -121,5 +133,27 @@ public sealed class ActionJournalRetentionSupplementTests : IDisposable
                 await holder.WaitForExitAsync();
             }
         }
+    }
+
+    // A timeout names the step and carries the holder's stderr, so a slow start is told apart from
+    // a script that failed before printing "ready".
+    private static async Task WithinBound(Task step, Process holder, Task<string> errors, string what)
+    {
+        try
+        {
+            await step.WaitAsync(LockHolderBound);
+        }
+        catch (TimeoutException)
+        {
+            Assert.Fail($"The lock holder did not {what} within {LockHolderBound}. {await Stop(holder, errors)}");
+            throw;
+        }
+    }
+
+    private static async Task<string> Stop(Process holder, Task<string> errors)
+    {
+        holder.Kill(entireProcessTree: true);
+        await holder.WaitForExitAsync();
+        return $"stderr: {await errors}";
     }
 }
