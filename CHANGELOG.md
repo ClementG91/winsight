@@ -13,6 +13,10 @@
   Allow/Revoke. Audit labels are centrally bounded with a marker/digest; functional identities stay full.
 - VirusTotal: stream and bound response bodies instead of buffering them before enforcing the cap;
   preserve caller cancellation and body deadlines, including absent/false content lengths.
+- VirusTotal quota: a process waiting for the shared quota lock is no longer starved by another
+  one admitting back to back. A limiter now leaves a 50 ms window after its own release before it
+  re-enters, and waiters poll every 1–10 ms with jitter instead of every 20 ms. Without this, a
+  waiter could run out its two-second wait and refuse a lookup with `LockTimeout`, as one CI run did.
 - Qualification harness: capture configuration after checkpoint restore, preserve uncertain running
   campaigns for identity-bound Resume, retain forced-timeout failures and collect both evidence sides
   before automatic-only fixture cleanup. NonInteractive drivers expose actual PID/phase heartbeats;
