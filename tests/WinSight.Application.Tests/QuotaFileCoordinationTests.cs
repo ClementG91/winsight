@@ -346,6 +346,70 @@ public sealed class QuotaFileCoordinationTests(ITestOutputHelper testOutput) : I
         });
     }
 
+    // A waiter polls while the other limiter holds the gate for one admission; it should then win
+    // the window that follows the release. A handful of polls covers a slow write on a loaded runner.
+    private const int MaximumFairBusyPolls = 10;
+
+    // One limiter re-entering the gate back to back must not lock out a second one. Before
+    // re-acquiring right after its own release, a limiter now leaves a short window that a waiter
+    // polling the sidecar can use. Without it, a waiter almost always misses the gap and runs out
+    // its whole two-second wait, as the two-process test above did once on windows-2022.
+    [Fact]
+    public async Task AWaiterIsAdmittedWhileAnotherLimiterReentersTheGateBackToBack()
+    {
+        using var stop = new CancellationTokenSource();
+        // Every admission must persist, as it did in the failing run: the clock advances a second per
+        // reading so the minute window never fills, and the day and month budgets are out of reach.
+        var seconds = 0L;
+        DateTimeOffset Clock() => Now.AddSeconds(Interlocked.Increment(ref seconds));
+        var limits = new VirusTotalQuotaLimits(64, 1_000_000, 1_000_000);
+        var busy = new VirusTotalQuotaLimiter(StatePath, Clock, limits);
+        var admissions = 0;
+        var hammer = Task.Run(() =>
+        {
+            var deadline = Stopwatch.StartNew();
+            while (!stop.IsCancellationRequested && deadline.Elapsed < TimeSpan.FromSeconds(20))
+            {
+                if (busy.TryAcquire(out _)) { Interlocked.Increment(ref admissions); }
+            }
+        });
+        try
+        {
+            // Admission alone is not the property: a starved waiter is often admitted locally after
+            // dozens of busy polls, and runs out of time only on a slower runner. Each waiter must
+            // get in within a few polls of the other limiter's release.
+            var busyPolls = new List<int>();
+            for (var i = 0; i < 10; i++)
+            {
+                // Start each waiter only once the other limiter is back in its back-to-back rhythm.
+                // Waiters started one after another would otherwise starve it in turn.
+                var before = Volatile.Read(ref admissions);
+                var settle = Stopwatch.StartNew();
+                while (Volatile.Read(ref admissions) < before + 3)
+                {
+                    Assert.True(settle.Elapsed < TimeSpan.FromSeconds(10), "The back-to-back limiter stopped admitting.");
+                    await Task.Delay(TimeSpan.FromMilliseconds(5));
+                }
+                var waiter = new VirusTotalQuotaLimiter(StatePath, Clock, limits);
+                var (admitted, status, diagnostics) = await Task.Run(() =>
+                {
+                    var allowed = waiter.TryAcquire(out _, out var s, out var d);
+                    return (allowed, s, d);
+                });
+                Assert.True(admitted, $"Waiter {i} was refused with {status} after {diagnostics.BusyCount} busy poll(s).");
+                busyPolls.Add(diagnostics.BusyCount);
+            }
+            testOutput.WriteLine($"busy polls per waiter: {string.Join(", ", busyPolls)}");
+            Assert.True(busyPolls.Max() <= MaximumFairBusyPolls,
+                $"A waiter needed {busyPolls.Max()} busy polls (all: {string.Join(", ", busyPolls)}).");
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await hammer.WaitAsync(TimeSpan.FromSeconds(15));
+        }
+    }
+
     [Fact]
     public async Task KilledSidecarHolderReleasesAdmissionWithoutDeletingTheFile()
     {
