@@ -77,6 +77,10 @@ public sealed class VirusTotalQuotaLimiter
 {
     private const int MaximumStateBytes = 64 * 1024;
     private static readonly TimeSpan LockWait = TimeSpan.FromSeconds(2);
+    // A waiter polls the sidecar every 1-10 ms (about 16 ms at the default Windows timer
+    // resolution); the window after a release must hold several such polls.
+    private static readonly TimeSpan ReleaseCourtesy = TimeSpan.FromMilliseconds(50);
+    private const int MaximumPollMilliseconds = 10;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = false,
@@ -88,6 +92,7 @@ public sealed class VirusTotalQuotaLimiter
     private readonly string _path;
     private readonly Func<DateTimeOffset> _utcNow;
     private readonly VirusTotalQuotaLimits _limits;
+    private long _releasedAt;
 
     public VirusTotalQuotaLimiter(
         string? path = null,
@@ -128,9 +133,40 @@ public sealed class VirusTotalQuotaLimiter
         out VirusTotalQuotaGateDiagnostics diagnostics)
     {
         snapshot = DeniedSnapshot();
-        using var gate = AcquireGate(out status, out diagnostics);
+        WaitOutReleaseCourtesy();
+        var gate = AcquireGate(out status, out diagnostics);
         if (gate is null) { return false; }
+        try
+        {
+            return AdmitUnderGate(ref snapshot, out status);
+        }
+        finally
+        {
+            gate.Dispose();
+            Interlocked.Exchange(ref _releasedAt, Stopwatch.GetTimestamp());
+        }
+    }
 
+    /// <summary>
+    /// Lets another process take the gate between two admissions of this limiter. The sidecar lock
+    /// is polled, not queued: a limiter re-entering it straight after its own release wins almost
+    /// every race, and a waiter polling meanwhile can run out its whole wait. Holding back for a
+    /// window longer than a waiter's poll interval hands the next turn to the waiter, if there is
+    /// one. It costs a lone limiter at most this window per back-to-back admission.
+    /// </summary>
+    private void WaitOutReleaseCourtesy()
+    {
+        var releasedAt = Interlocked.Read(ref _releasedAt);
+        if (releasedAt == 0) { return; }
+        var remaining = ReleaseCourtesy - Stopwatch.GetElapsedTime(releasedAt);
+        if (remaining > TimeSpan.Zero)
+        {
+            Thread.Sleep(remaining);
+        }
+    }
+
+    private bool AdmitUnderGate(ref VirusTotalQuotaSnapshot snapshot, out VirusTotalQuotaStatus status)
+    {
         QuotaState? state;
         bool missing;
         try
@@ -214,7 +250,10 @@ public sealed class VirusTotalQuotaLimiter
                 var remaining = LockWait - watch.Elapsed;
                 if (remaining > TimeSpan.Zero)
                 {
-                    Thread.Sleep(TimeSpan.FromMilliseconds(Math.Min(20, remaining.TotalMilliseconds)));
+                    // Jittered so two waiters do not poll in step, and short enough to land in the
+                    // window a releasing limiter leaves (ReleaseCourtesy).
+                    var poll = Random.Shared.Next(1, MaximumPollMilliseconds + 1);
+                    Thread.Sleep(TimeSpan.FromMilliseconds(Math.Min(poll, remaining.TotalMilliseconds)));
                 }
             }
             status = VirusTotalQuotaStatus.LockTimeout;
