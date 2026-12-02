@@ -26,13 +26,15 @@
 
 ### Dependencies
 
-- Microsoft.Diagnostics.Tracing.TraceEvent 3.2.6 → 4.0.0 (bounds validation of kernel thread,
-  EventPipe and serialized string payloads; Windows 10+ only, which WinSight already requires).
+- Microsoft.Diagnostics.Tracing.TraceEvent 3.2.6 → 4.0.2 (4.0.0 adds bounds validation of kernel
+  thread, EventPipe and serialized string payloads; Windows 10+ only, which WinSight already
+  requires; 4.0.2 is a patch on that line).
 - ModelContextProtocol 2.2.0 → 2.4.0. A connection that has used the stateless 2026-07-28 revision
   now refuses a later `initialize`, so the package smoke test runs each protocol path on its own
   server process, as a client connects.
 - Microsoft.NET.Test.Sdk 18.9.0 → 18.12.0, with the pinned Microsoft.CodeCoverage 18.12.0
   instrumentation-engine hashes in the framework-comparison test. Test-only.
+- xunit.runner.visualstudio 4.0.0 → 4.0.1. Test-only.
 
 - .NET 10.0.15 security servicing (16 CVEs, 2026-11-10): SDK 10.0.403 → 10.0.404, so the
   self-contained builds ship runtime 10.0.15 instead of 10.0.14; System.Management,
