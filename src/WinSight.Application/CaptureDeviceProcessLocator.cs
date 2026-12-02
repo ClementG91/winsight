@@ -12,14 +12,14 @@ public enum DeviceProcessResolution
     /// <summary>Exactly one running process matches; it can be offered for a Block (terminate) decision.</summary>
     Resolved,
 
-    /// <summary>Several processes share the image; the operator picks, none is auto-actioned.</summary>
+    /// <summary>Several processes share the image or the package; the operator picks, none is auto-actioned.</summary>
     Ambiguous,
 
-    /// <summary>The app that used the device is no longer running.</summary>
+    /// <summary>
+    /// No running process could be identified as the app: it has exited, or none of its processes
+    /// could be opened with the minimum right.
+    /// </summary>
     NotRunning,
-
-    /// <summary>The app is a packaged app; process mapping by package family is not implemented yet.</summary>
-    Unsupported,
 }
 
 /// <summary>The processes (if any) behind a device usage, and how sure the mapping is.</summary>
@@ -35,7 +35,11 @@ public interface IRunningImageSource
 }
 
 /// <summary>One running process reduced to what device-user matching needs.</summary>
-public sealed record RunningImage(int Pid, string ImagePath);
+/// <param name="PackageFamily">
+/// The package family name when the process runs with package identity (a Store or MSIX app),
+/// otherwise null.
+/// </param>
+public sealed record RunningImage(int Pid, string ImagePath, string? PackageFamily = null);
 
 /// <summary>
 /// Turns "this application used the webcam/microphone" into "these are the processes it is running
@@ -44,10 +48,18 @@ public sealed record RunningImage(int Pid, string ImagePath);
 /// layer (with the usual revalidation and protected-process refusal).
 /// </summary>
 /// <remarks>
-/// Desktop (non-packaged) apps are matched by image path, the identity the consent store records.
-/// Packaged apps are reported as unsupported rather than guessed, because mapping a package id to its
-/// processes needs package-family resolution that is not built yet; naming the wrong process would be
-/// worse than naming none.
+/// <para>
+/// The consent store names a desktop app by its image path and a packaged (Store or MSIX) app by
+/// its package family name, so each is matched on that identity: a desktop app by the image path
+/// of running processes, a packaged app by the package family each running process carries.
+/// </para>
+/// <para>
+/// A package family comes from the process token, not from a file name or folder, so a look-alike
+/// executable outside the package is never taken for the app. Every candidate is then captured
+/// afresh and must still have the image path it was enumerated with, so a pid recycled to another
+/// program in between is not offered as the device user. Naming the wrong process would be worse
+/// than naming none.
+/// </para>
 /// </remarks>
 public sealed class CaptureDeviceProcessLocator
 {
@@ -64,20 +76,19 @@ public sealed class CaptureDeviceProcessLocator
     public CaptureDeviceProcessMatch Locate(DeviceUsage usage)
     {
         ArgumentNullException.ThrowIfNull(usage);
-        if (usage.Packaged)
-        {
-            return new CaptureDeviceProcessMatch(DeviceProcessResolution.Unsupported, [],
-                "packaged app; process mapping by package family is not implemented");
-        }
         if (string.IsNullOrWhiteSpace(usage.App))
         {
-            return new CaptureDeviceProcessMatch(DeviceProcessResolution.NotRunning, [], "no image path recorded");
+            return new CaptureDeviceProcessMatch(DeviceProcessResolution.NotRunning, [],
+                usage.Packaged ? "no package family recorded" : "no image path recorded");
         }
 
+        Func<RunningImage, bool> belongs = usage.Packaged
+            ? candidate => string.Equals(candidate.PackageFamily, usage.App, StringComparison.OrdinalIgnoreCase)
+            : candidate => string.Equals(candidate.ImagePath, usage.App, StringComparison.OrdinalIgnoreCase);
         var matched = new List<CaptureDeviceProcess>();
         foreach (var candidate in _processes.All())
         {
-            if (!string.Equals(candidate.ImagePath, usage.App, StringComparison.OrdinalIgnoreCase))
+            if (!belongs(candidate))
             {
                 continue;
             }
@@ -95,11 +106,15 @@ public sealed class CaptureDeviceProcessLocator
         return matched.Count switch
         {
             0 => new CaptureDeviceProcessMatch(DeviceProcessResolution.NotRunning, matched,
-                "the application that used the device is no longer running"),
+                usage.Packaged
+                    ? "no running process of this package could be identified"
+                    : "the application that used the device is no longer running"),
             1 => new CaptureDeviceProcessMatch(DeviceProcessResolution.Resolved, matched,
                 "one running process matches the device user"),
             _ => new CaptureDeviceProcessMatch(DeviceProcessResolution.Ambiguous, matched,
-                $"{matched.Count} running processes share this image"),
+                usage.Packaged
+                    ? $"{matched.Count} running processes belong to this package"
+                    : $"{matched.Count} running processes share this image"),
         };
     }
 }

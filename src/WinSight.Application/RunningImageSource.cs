@@ -7,7 +7,8 @@ namespace WinSight.Application;
 /// <summary>
 /// The production <see cref="IRunningImageSource"/>: enumerates running processes and reads each
 /// image path with the same minimum-rights inspector the response layer uses, so it works for the
-/// current user's own processes without elevation and simply skips those it cannot open.
+/// current user's own processes without elevation and simply skips those it cannot open. Each
+/// process also carries its package family name when it runs as a Store or MSIX app.
 /// </summary>
 public sealed class RunningImageSource : IRunningImageSource
 {
@@ -26,7 +27,8 @@ public sealed class RunningImageSource : IRunningImageSource
                 var identity = _inspector.Capture(process.Id);
                 if (identity is not null && !string.IsNullOrEmpty(identity.ImagePath))
                 {
-                    images.Add(new RunningImage(process.Id, identity.ImagePath));
+                    images.Add(new RunningImage(
+                        process.Id, identity.ImagePath, ProcessPackageFamily.Of(process.Id)));
                 }
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)

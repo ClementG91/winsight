@@ -1,5 +1,14 @@
 ## Unreleased
 
+### Added
+
+- Camera/microphone: a Store or MSIX app that uses the webcam or microphone is now mapped to its
+  running processes by package family name, read from each process with `GetPackageFamilyName`.
+  `winsight av --watch` names the process and pid for these apps too, instead of reporting
+  "process mapping by package family is not implemented". A look-alike executable outside the
+  package is never taken for the app, several processes of one package are reported as ambiguous,
+  and a pid recycled in between is still refused.
+
 ### Fixed
 
 - Response rules: durable atomic revocation, honest Allow rollback and typed storage diagnostics.
