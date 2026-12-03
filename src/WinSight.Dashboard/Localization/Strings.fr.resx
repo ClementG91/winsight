@@ -219,6 +219,7 @@
   <data name="ModuleLoadedByProcess" xml:space="preserve"><value>{0} (PID {1}) ← {2}</value></data>
   <data name="StaticMapping" xml:space="preserve"><value>Mappage statique</value></data>
   <data name="HostExternalRedirect" xml:space="preserve"><value>Redirige un nom d’hôte vers une adresse externe (détournement possible)</value></data>
+  <data name="HostPrivateRedirect" xml:space="preserve"><value>Redirige un nom d’hôte vers une adresse du réseau privé (détournement possible si vous ne l’avez pas ajoutée)</value></data>
   <data name="HostsUnreadableTitle" xml:space="preserve"><value>Fichier hosts illisible</value></data>
   <data name="HostsUnreadableDetail" xml:space="preserve"><value>{0} existe mais l’accès a été refusé ; son contenu est inconnu.</value></data>
   <data name="HostsMalformedTitle" xml:space="preserve"><value>Le fichier hosts contient des enregistrements mal formés</value></data>

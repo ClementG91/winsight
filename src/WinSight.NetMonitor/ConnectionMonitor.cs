@@ -31,6 +31,7 @@ public sealed class ConnectionMonitor(ISignatureVerifier? verifier = null)
 
     public IReadOnlyList<Connection> Snapshot(CancellationToken cancellationToken = default)
     {
+        var protectedImages = ProtectedProcessImages.Begin();
         var rows = ReadTable(cancellationToken, out var fellBack);
         Volatile.Write(ref _fellBackToNetstat, fellBack ? 1 : 0);
 
@@ -42,6 +43,12 @@ public sealed class ConnectionMonitor(ISignatureVerifier? verifier = null)
             {
                 byPid[r.Pid] = ResolveProcess(r.Pid);
             }
+        }
+        var recovered = protectedImages.Resolve(
+            byPid.Where(p => p.Value.Path is null).Select(p => p.Key).ToList());
+        foreach (var (pid, path) in recovered)
+        {
+            byPid[pid] = byPid[pid] with { Path = path };
         }
         // Distinct, like ProcessLister and ModuleLister already do. Twenty Chrome tabs are twenty
         // processes sharing one image: without this, one machine with a browser open produced twenty
@@ -67,6 +74,7 @@ public sealed class ConnectionMonitor(ISignatureVerifier? verifier = null)
                     r.Protocol, r.Local, r.Remote, r.State, r.Pid, proc.Name, proc.Path, signature)
             {
                 ProcessStartTimestampUtcTicks = proc.StartTimestampUtcTicks,
+                ImagePathFromKernel = recovered.ContainsKey(r.Pid),
             });
         }
         return connections;
@@ -191,7 +199,7 @@ public sealed class ConnectionMonitor(ISignatureVerifier? verifier = null)
             }
             catch (Exception ex) when (ex is Win32Exception or NotSupportedException or InvalidOperationException)
             {
-                // Protected/elevated process, name only, no path.
+                // Protected/elevated process: ProtectedProcessImages asks the kernel instead.
             }
             var startedAfter = SafeStartTimestampUtcTicks(p);
             var stableStart = startedBefore is not null && startedBefore == startedAfter

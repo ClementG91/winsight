@@ -222,6 +222,7 @@
   <data name="ModuleLoadedByProcess" xml:space="preserve"><value>{0} (PID {1}) ← {2}</value></data>
   <data name="StaticMapping" xml:space="preserve"><value>Static mapping</value></data>
   <data name="HostExternalRedirect" xml:space="preserve"><value>Redirects a hostname to an external address (possible hijack)</value></data>
+  <data name="HostPrivateRedirect" xml:space="preserve"><value>Redirects a hostname to a private network address (possible hijack if you did not add it)</value></data>
   <data name="HostsUnreadableTitle" xml:space="preserve"><value>Hosts file could not be read</value></data>
   <data name="HostsUnreadableDetail" xml:space="preserve"><value>{0} exists but access was denied; its contents are unknown.</value></data>
   <data name="HostsMalformedTitle" xml:space="preserve"><value>Hosts file contains malformed records</value></data>

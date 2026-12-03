@@ -310,6 +310,50 @@ public sealed class DashboardFindingPresenterTests
     }
 
     [Theory]
+    [InlineData("en", "private network address")]
+    [InlineData("fr", "adresse du réseau privé")]
+    [InlineData("es", "dirección de red privada")]
+    public void APrivateHostsRedirectIsNotPresentedAsExternal(string culture, string expected)
+    {
+        WithCulture(culture, text =>
+        {
+            var item = Item(Severity.Notable, new()
+            {
+                ["hostname"] = "login.mybank.com",
+                ["ip"] = "192.168.1.66",
+                ["isSink"] = "False",
+                ["isPrivate"] = "True",
+            });
+
+            var detail = DashboardFindingPresenter.Present("hosts", item, text).Detail;
+
+            Assert.Contains(expected, detail, StringComparison.Ordinal);
+            Assert.DoesNotContain(text["HostExternalRedirect"], detail, StringComparison.Ordinal);
+        });
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("fr")]
+    [InlineData("es")]
+    public void AConnectionWithoutAStateDoesNotEndWithAnEmptyField(string culture)
+    {
+        WithCulture(culture, text =>
+        {
+            var item = Item(Severity.Info, new()
+            {
+                ["process"] = "thing",
+                ["pid"] = "42",
+                ["state"] = "",
+            });
+
+            Assert.Equal(
+                text.Format("ProcessWithPid", "thing", "42"),
+                DashboardFindingPresenter.Present("connections", item, text).Detail);
+        });
+    }
+
+    [Theory]
     [InlineData("en", "Inbound/Block, Rule")]
     [InlineData("fr", "Entrant/Bloquer, Rule")]
     [InlineData("es", "Entrante/Bloquear, Rule")]

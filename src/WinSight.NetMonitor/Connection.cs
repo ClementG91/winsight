@@ -27,6 +27,11 @@ public sealed record Connection(
     /// <summary>UTC creation time of the process observed while enriching this connection row.</summary>
     public long? ProcessStartTimestampUtcTicks { get; init; }
 
+    /// <summary>
+    /// True when Windows refused a handle to the process and the kernel named its image instead.
+    /// </summary>
+    public bool ImagePathFromKernel { get; init; }
+
     /// <summary>True when the remote is an off-box, routable destination.</summary>
     public bool External => NetstatParser.IsExternal(NetstatParser.RemoteAddress(Remote));
 
@@ -43,10 +48,15 @@ public sealed record Connection(
     /// process whose executable is unsigned, untrusted, unresolved, or trusted only through a
     /// root an unprivileged account can install.
     /// </summary>
+    /// <remarks>
+    /// Knowing the path of a process that refuses a handle only clears it once its signature was
+    /// actually checked: an image that could not be verified stays flagged, as it was without a path.
+    /// </remarks>
     public bool Noteworthy =>
         External &&
         State.Equals("ESTABLISHED", StringComparison.OrdinalIgnoreCase) &&
         (ImagePath is null ||
+         (ImagePathFromKernel && Signature.State is SignatureState.Unknown) ||
          Signature.RestsOnUserInstalledTrust ||
          Signature.State is SignatureState.Unsigned
              or SignatureState.SignedUntrusted

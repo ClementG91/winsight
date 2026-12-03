@@ -60,6 +60,7 @@ public static partial class Adapters
                     ["ip"] = e.IpAddress,
                     ["reason"] = e.Reason,
                     ["isSink"] = e.IsSink.ToString(),
+                    ["isPrivate"] = e.IsPrivateNetwork.ToString(),
                     ["isSensitive"] = e.IsSensitive.ToString(),
                 });
         }
@@ -220,7 +221,9 @@ public static partial class Adapters
         {
             var report = c.ImagePath is not null && vt.TryGetValue(c.ImagePath, out var v) ? v : null;
             var userRootTrust = c.ImagePath is not null && c.Signature.RestsOnUserInstalledTrust;
-            var owner = WithUserRootNote($"{c.Process} (pid {c.Pid}), {c.State}", userRootTrust);
+            // UDP has no state.
+            var state = c.State.Length == 0 ? string.Empty : $", {c.State}";
+            var owner = WithUserRootNote($"{c.Process} (pid {c.Pid}){state}", userRootTrust);
             b.Add(
                 c.Noteworthy ? Severity.Notable : Severity.Info,
                 $"{c.Protocol} {c.DisplayEndpoint}",

@@ -288,7 +288,9 @@ public static class DashboardFindingPresenter
             ? text["StaticMapping"]
             : BoolField(item, "isSink")
                 ? text["HostSecurityBlackhole"]
-                : text["HostExternalRedirect"];
+                : BoolField(item, "isPrivate")
+                    ? text["HostPrivateRedirect"]
+                    : text["HostExternalRedirect"];
         return new FindingPresentation(item.Title, detail);
     }
 
@@ -445,7 +447,10 @@ public static class DashboardFindingPresenter
         var process = Field(item, "process") ?? text["UnknownValue"];
         var pid = Field(item, "pid") ?? "?";
         var state = Field(item, "state");
-        var detail = text.Format("ConnectionProcessState", process, pid, state);
+        // UDP has no state.
+        var detail = string.IsNullOrEmpty(state)
+            ? text.Format("ProcessWithPid", process, pid)
+            : text.Format("ConnectionProcessState", process, pid, state);
         if (item.Severity == Severity.Notable)
         {
             // The owner's standing is the reason an external connection is flagged; say it.
