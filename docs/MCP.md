@@ -74,7 +74,7 @@ PowerShell, `cmd.exe`, an HTTP relay or a network tunnel.
 | `winsight_overview` | Runs the balanced overview: the scanners the capability catalog marks as in-overview. | Summaries/counts; noteworthy-only. |
 | `winsight_scan` | Runs one named scanner, including large opt-in inventories. | Summaries/counts; noteworthy-only. |
 | `winsight_process` | Everything WinSight knows about one pid — image, signature, parent, loaded-module counts with the unsigned ones named, and live external connections — gathered in one view. | Summary and counts. |
-| `winsight_alerts` | Reads WinSight's own real-time detection journal (persistence and ransomware activity its background protection flagged, including while unattended). History, not a live scan. | Summaries/counts; noteworthy-only. |
+| `winsight_alerts` | Reads WinSight's own real-time detection journal (persistence, ransomware activity and camera/microphone use its background protection recorded, including while unattended). A camera/microphone entry also carries `app`, `appName`, `processes` and `noProcess`. History, not a live scan. | Summaries/counts; noteworthy-only. |
 | `winsight_outbound_firewall` | Reads the posture of WinSight's own opt-in outbound firewall service: reachability, requested mode, effective runtime state, applications awaiting a decision and stored per-application policies. Distinct from the `firewall` scanner, which inventories Microsoft Defender Firewall rules. | Posture summary and counts. |
 
 Two fields of the posture report are deliberately separate and must not be merged
@@ -152,6 +152,8 @@ selected by the user at the moment they ask and puts the rule in the same turn a
 as whole paths only, so another account's `C:\Users\name2` is never turned into this
 user's placeholder plus a fragment of that name - and command/command-line fields are
 omitted. Only one scan runs at a time and a scan has a 90-second safety limit.
+The `av` scanner asks Windows for the readable name of Store apps (`appName`). Its publisher chose that
+name, so it can imitate another app: `packageFamily` is the identifier to rely on.
 `winsight_alerts` reads WinSight's own journal rather than scanning, so it is not queued
 behind a running scan; it has a bound of its own.
 

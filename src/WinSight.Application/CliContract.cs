@@ -45,7 +45,7 @@ public static class CliContract
     private static readonly HashSet<string> GlobalOptions = new(StringComparer.OrdinalIgnoreCase)
     {
         "--json", "--flagged", "--watch", "--help", "-h", "--version", "--no-network",
-        "--unsigned", "--nonmicrosoft", "--confirm",
+        "--unsigned", "--nonmicrosoft", "--confirm", "--history",
     };
 
     /// <summary>
@@ -128,11 +128,29 @@ public static class CliContract
     {
         ArgumentNullException.ThrowIfNull(args);
 
-        return args.Any(argument => argument.Equals("--watch", StringComparison.OrdinalIgnoreCase))
-            && !WatchableVerbs.Contains(verb)
-                ? "--watch"
-                : null;
+        return HasOption(args, "--watch") && !WatchableVerbs.Contains(verb)
+            ? "--watch"
+            : HasOption(args, "--history") && !HistoryVerbs.Contains(verb)
+            ? "--history"
+            : null;
     }
+
+    /// <summary>The verbs that honour <c>--history</c>.</summary>
+    private static readonly HashSet<string> HistoryVerbs = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "av", "avmonitor",
+    };
+
+    /// <summary>The verbs an option works with, for the usage message that refuses it elsewhere.</summary>
+    public static string VerbsSupporting(string option) =>
+        "--history".Equals(option, StringComparison.OrdinalIgnoreCase) ? "av" : WatchableVerbList;
+
+    /// <summary>
+    /// Whether both the live watch and the recorded past are asked for. Either one winning would drop
+    /// the other without a word, so the caller refuses.
+    /// </summary>
+    public static bool AsksForHistoryAndWatch(IReadOnlyList<string> args) =>
+        HasOption(args, "--watch") && HasOption(args, "--history");
 
     /// <summary>The verbs <c>--watch</c> works with, for a usage message that helps.</summary>
     public static string WatchableVerbList =>

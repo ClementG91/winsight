@@ -10,7 +10,7 @@ VirusTotal lookup, analysis stays on the device.
 |---|---|---|
 | Persistence | 27 Windows autostart families, including registry Run keys, services/drivers and `ServiceDll`, scheduled tasks, Winlogon logon hooks, AppInit, IFEO/SilentProcessExit, WMI subscriptions, startup folders, LSA packages, print monitors/providers, credential providers, browser helper objects, Windows Load/Run values, COM hijacks, screensavers and .NET profiler injection. Images are Authenticode checked. | Inspect details, reveal the validated file location, or open Windows Startup apps. |
 | Autostart command lines | A Windows-signed interpreter (`rundll32`, `mshta`, `regsvr32`, `powershell`, `wscript`, `msbuild`, … ) handed a payload its signature does not cover: fetched from a URL or share (`RemotePayload`), read from a per-user or temporary location (`PerUserPayload`), carried inline or encoded (`EncodedCommand`), or run through a scriptlet registration (`ScriptletCom`). Reported in `commandLineConcern`. | Read the entry's full command line, and identify what the interpreter is being pointed at. |
-| Camera and microphone | Current and historical Capability Access usage; live CLI transitions. | Identify the application and open Windows privacy settings. |
+| Camera and microphone | Current and historical Capability Access usage, with the readable name of Store apps beside their package family; live alerts in the CLI and dashboard that name the process when it can be identified; a timeline of past uses (`winsight av --history`). | Identify the application and open Windows privacy settings. |
 | Network connections | IPv4/IPv6 TCP and UDP owner, process image and signature; external established connections with unsigned/untrusted owners, owners trusted only through a user-installed root, or owners whose image cannot be named, are notable. | Inspect the executable and open Resource Monitor. |
 | DNS | Resolver-cache records and administrator-only live ETW queries. | Correlate domains with activity and open Windows network settings. |
 | Browser extensions | Chromium-family extension identity and high-reach permissions such as all-sites (including content scripts that match every site), cookies, debugger or native messaging, across Chrome, Edge and Brave with their pre-release channels, Chromium, Vivaldi, Opera and Opera GX. Extensions loaded from a folder (developer-mode "Load unpacked", `--load-extension`, or a sideloader's forged preferences entry) are read from the profile's preferences and always flagged; one on a network share is named without being opened. | Review the extension and open Windows installed apps when relevant. |
@@ -156,6 +156,15 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
   the capability broker (legacy DirectShow capture, a driver) leaves no consent-store record and is
   not seen. Only class-level keyboard/mouse filter drivers are read, not per-device `Enum`
   instance filters or the HID class.
+- **A use left open before Windows last started is not called live.** An app that is killed never
+  records its stop. Such a use is listed as unverified (`startedBeforeBoot`) instead of "in use now".
+- **The camera/microphone timeline is what the dashboard recorded.** It is rebuilt from the alert journal,
+  which is written only while the dashboard runs, so a start or an end can be missing and is then said to
+  be. The journal keeps 500 entries; when it is full, camera/microphone entries beyond 200 go first, so
+  they cannot evict the other detections.
+- **A Store app's name is not proof of what it is.** Its publisher chooses it, so the package family is
+  always shown beside it. Process names in an alert are candidates running at that moment: when several
+  match, all are listed and none is singled out.
 - **WMI `__EventFilter` and `__FilterToConsumerBinding` are read for coverage but not reported as
   entries.** Neither names an image, and every entry in a persistence report is graded by the image
   model, so reporting them would flag the filter Windows itself ships on every machine. Consumers -

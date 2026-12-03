@@ -35,4 +35,11 @@ public static class AvPresenter
         var name = Path.GetFileName(usage.App.TrimEnd('\\', '/'));
         return string.IsNullOrWhiteSpace(name) ? usage.App : name;
     }
+
+    /// <summary>
+    /// The application as recorded, preceded by its readable name when it has one. The recorded
+    /// identifier is never replaced: the name is chosen by the app's publisher and can imitate another.
+    /// </summary>
+    public static string Label(string app, string? appName) =>
+        string.IsNullOrWhiteSpace(appName) ? app : $"{appName} ({app})";
 }

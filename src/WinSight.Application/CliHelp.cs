@@ -60,6 +60,7 @@ public static partial class CliHelp
           winsight presence                       when this machine woke, and whether anyone was there
           winsight mcp                            local read-only MCP stdio server
           winsight av --watch                     live camera/mic alerts, naming the process
+          winsight av --history                   past camera/mic uses the dashboard recorded, newest first
           winsight input --watch                  live alerts when a keyboard/mouse tap is installed
           winsight dns --watch                    live DNS queries via ETW (Administrator)
           winsight attribution --watch            who writes autostart entries (Administrator)

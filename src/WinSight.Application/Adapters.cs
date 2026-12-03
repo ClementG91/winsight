@@ -128,6 +128,8 @@ public static partial class Adapters
             "hijack" or "hijacks" => Hijack(flaggedOnly, cancellationToken),
             "presence" => Presence(flaggedOnly),
             "alerts" => Alerts(),
+            // `winsight av --history`. Like "alerts", WinSight's own record rather than a snapshot.
+            "av-history" => CameraMicHistory(),
             "actions" => Actions(),
             "rules" => Rules(),
             _ => throw new ArgumentOutOfRangeException(nameof(command), command, "Unknown WinSight tool."),

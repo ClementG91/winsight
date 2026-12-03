@@ -119,6 +119,132 @@ public sealed class DashboardFindingPresenterTests
         });
     }
 
+    /// <summary>The readable name never replaces the family, which its publisher cannot choose.</summary>
+    [Fact]
+    public void CameraPresentation_ShowsTheStoreNameWithItsFamily() =>
+        WithCulture("fr", text =>
+        {
+            var item = Item(Severity.Info, new()
+            {
+                ["kind"] = "webcam",
+                ["app"] = "Microsoft.WindowsCamera_8wekyb3d8bbwe",
+                ["appName"] = "Caméra Windows",
+            });
+
+            Assert.Equal(
+                "Caméra/Caméra Windows (Microsoft.WindowsCamera_8wekyb3d8bbwe)",
+                DashboardFindingPresenter.Present("camera-mic", item, text).Title);
+        });
+
+    [Theory]
+    [InlineData("en", "Camera/Mic/webcam turned on", "process: spy.exe (pid 9)")]
+    [InlineData("fr", "Camera/Mic/caméra activée", "processus : spy.exe (pid 9)")]
+    [InlineData("es", "Camera/Mic/cámara activada", "proceso: spy.exe (pid 9)")]
+    public void CameraAlert_IsLocalizedAndNamesTheProcess(string culture, string title, string process) =>
+        WithCulture(culture, text =>
+        {
+            var item = Item(Severity.Notable, new()
+            {
+                ["source"] = "Camera/Mic",
+                ["kind"] = "WebcamActivated",
+                ["detail"] = @"C:\a\spy.exe | processes: spy.exe (pid 9)",
+                ["app"] = @"C:\a\spy.exe",
+                ["processes"] = "spy.exe (pid 9)",
+            });
+
+            var result = DashboardFindingPresenter.Present("alerts", item, text);
+
+            Assert.Equal(title, result.Title);
+            Assert.Equal($@"C:\a\spy.exe  [{process}]", result.Detail);
+        });
+
+    [Theory]
+    [InlineData("en", "process not identified")]
+    [InlineData("fr", "processus non identifié")]
+    [InlineData("es", "proceso no identificado")]
+    public void CameraAlert_SaysWhenNoProcessWasIdentified(string culture, string expected) =>
+        WithCulture(culture, text =>
+        {
+            var item = Item(Severity.Notable, new()
+            {
+                ["source"] = "Camera/Mic",
+                ["kind"] = "MicrophoneActivated",
+                ["app"] = "gone.exe",
+                ["noProcess"] = "the process lookup failed",
+            });
+
+            Assert.Equal($"gone.exe  [{expected}]", DashboardFindingPresenter.Present("alerts", item, text).Detail);
+        });
+
+    /// <summary>A missing end is said. It is not a use that never stopped.</summary>
+    [Theory]
+    [InlineData("en", "end not recorded")]
+    [InlineData("fr", "fin non enregistrée")]
+    [InlineData("es", "fin no registrado")]
+    public void CameraHistory_SaysWhatWasNotRecorded(string culture, string expected) =>
+        WithCulture(culture, text =>
+        {
+            var item = Item(Severity.Info, new()
+            {
+                ["kind"] = "mic",
+                ["app"] = "call.exe",
+                ["start"] = "2026-12-03T08:00:00.0000000+00:00",
+            });
+
+            Assert.EndsWith(expected, DashboardFindingPresenter.Present("camera-mic-history", item, text).Detail);
+        });
+
+    /// <summary>
+    /// A row saying part of the data could not be read used to be drawn as "Microphone/Unknown, last
+    /// used: unknown": a gap in the observation presented as an application.
+    /// </summary>
+    [Theory]
+    [InlineData("camera-mic", "fr", "Données incomplètes")]
+    [InlineData("camera-mic-history", "es", "Datos incompletos")]
+    [InlineData("alerts", "en", "Incomplete data")]
+    public void AnIncompleteReadIsNotDrawnAsAnApplication(string tool, string culture, string expected) =>
+        WithCulture(culture, text =>
+        {
+            var item = Item(Severity.Notable, new() { ["kind"] = "acquisitionCoverage" });
+
+            Assert.Equal(expected, DashboardFindingPresenter.Present(tool, item, text).Title);
+        });
+
+    [Theory]
+    [InlineData("en", "No stop recorded since")]
+    [InlineData("fr", "Aucun arrêt enregistré depuis le")]
+    [InlineData("es", "Sin parada registrada desde el")]
+    public void AUseLeftOpenBeforeBoot_IsNotShownAsInUse(string culture, string expected) =>
+        WithCulture(culture, text =>
+        {
+            var item = Item(Severity.Unverified, new()
+            {
+                ["kind"] = "mic",
+                ["app"] = "call.exe",
+                ["active"] = "True",
+                ["startedBeforeBoot"] = "True",
+                ["lastStart"] = "2026-06-05T16:42:26.0000000Z",
+            });
+
+            Assert.StartsWith(expected, DashboardFindingPresenter.Present("camera-mic", item, text).Detail);
+        });
+
+    [Fact]
+    public void CameraHistory_ShowsTheLength() =>
+        WithCulture("es", text =>
+        {
+            var item = Item(Severity.Info, new()
+            {
+                ["kind"] = "mic",
+                ["app"] = "call.exe",
+                ["start"] = "2026-12-03T08:00:00.0000000+00:00",
+                ["end"] = "2026-12-03T09:02:03.0000000+00:00",
+                ["durationSeconds"] = "3723",
+            });
+
+            Assert.EndsWith("(1:02:03)", DashboardFindingPresenter.Present("camera-mic-history", item, text).Detail);
+        });
+
     [Theory]
     [InlineData("en", "Redirects a hostname")]
     [InlineData("fr", "Redirige un nom d’hôte")]

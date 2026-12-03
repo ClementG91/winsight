@@ -17,7 +17,7 @@ Everything WinSight produces stays on your machine:
 | Data | Where it lives | Why |
 |---|---|---|
 | Scan findings | In memory, and in a file only when **you** export one | The report you asked for |
-| Alert journal | `%LocalAppData%\WinSight\alerts.log`, capped at 500 entries and 16 MiB before an oversized file is preserved aside | So a detection survives a notification Windows suppressed |
+| Alert journal | `%LocalAppData%\WinSight\alerts.log`, capped at 500 entries and 16 MiB before an oversized file is preserved aside. A camera/microphone entry holds the app, its name and the processes found | So a detection survives a notification Windows suppressed |
 | Crash reports | `%LocalAppData%\WinSight\crashes`, at most 20 reports of 256 KiB | So a crash can be diagnosed by its owner |
 | Firewall policy | The service's own state, on this machine | So your rules survive a reboot |
 | Ransomware protection state | `%LocalAppData%\WinSight\protection.txt` and `canary-manifest.txt` | So the choice survives a restart, and decoys left by a crash can be removed |

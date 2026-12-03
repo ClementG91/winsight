@@ -29,6 +29,7 @@ public partial class MainWindow : Window, IDisposable
     // Read-only like Guardian, so it runs unconditionally: it only reads the capability records
     // Windows already keeps. Ransomware protection stays opt-in because it alone writes.
     private readonly AvWatchHost _avWatch = new();
+    private readonly CaptureDeviceAlertComposer _avAlerts = CaptureDeviceAlertComposer.CreateDefault();
     // Opt-in: created only when the operator enables ransomware protection, because it is the one
     // feature that WRITES (decoy files) into their personal folders. Null means off, nothing planted.
     private RansomwareMonitor? _ransomware;

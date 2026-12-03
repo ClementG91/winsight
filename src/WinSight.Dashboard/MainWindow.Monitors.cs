@@ -143,13 +143,12 @@ public partial class MainWindow
     private void OnCameraMicDetected(object? sender, DeviceEvent e)
     {
         var usage = e.Usage;
-        // Journal first, for the same reason as every other detection: Windows may drop the balloon
-        // and a detection that leaves no trace is indistinguishable from no detection.
-        var alert = new SecurityAlert(
-            DateTimeOffset.Now,
-            "Camera/Mic",
-            $"{usage.Kind}{(e.Kind == AvEventKind.Activated ? "Activated" : "Deactivated")}",
-            usage.App);
+        // On this detection thread, not the UI thread: naming the process enumerates them all. The
+        // composer never throws for a failed lookup, so the alert below always goes out.
+        var composed = _avAlerts.Compose(e, DateTimeOffset.Now);
+        // Journal before the balloon, for the same reason as every other detection: Windows may drop
+        // the balloon and a detection that leaves no trace is indistinguishable from no detection.
+        var alert = composed.Journal;
         _ = AlertJournal.TryAppend(alert); // a failed write is counted and shown in protection health
 
         if (e.Kind != AvEventKind.Activated)
@@ -169,10 +168,14 @@ public partial class MainWindow
                 return;
             }
             _balloonAlert = alert;
+            var process = composed.ProcessLabel is { } label
+                ? Text.Format("AlertProcess", label)
+                : Text["AlertNoProcess"];
             _trayIcon.ShowBalloonTip(
                 5000,
                 Text["AvBalloonTitle"],
-                $"{UntrustedDisplayText.Neutralize(AvPresenter.DisplayName(usage))} — {message}",
+                $"{UntrustedDisplayText.Neutralize(composed.AppLabel)} — {message}"
+                    + $"{Environment.NewLine}{UntrustedDisplayText.Neutralize(process)}",
                 Forms.ToolTipIcon.Warning);
         });
     }

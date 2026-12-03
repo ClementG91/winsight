@@ -65,7 +65,12 @@ if (CliContract.FirstUnsupportedOption(args, command) is { } unsupportedOption)
     Console.Error.WriteLine(
         $"'{UntrustedDisplayText.Neutralize(unsupportedOption)}' is not supported by "
         + $"'{UntrustedDisplayText.Neutralize(command)}' — it works with "
-        + $"{CliContract.WatchableVerbList}");
+        + $"{CliContract.VerbsSupporting(unsupportedOption)}");
+    return CliContract.UsageError;
+}
+if (CliContract.AsksForHistoryAndWatch(args))
+{
+    Console.Error.WriteLine("'--watch' and '--history' cannot be combined — run one at a time");
     return CliContract.UsageError;
 }
 
@@ -79,6 +84,11 @@ if (command == "mcp")
 if ((command is "av" or "avmonitor") && CliContract.HasOption(args, "--watch"))
 {
     return Adapters.WatchCameraMic();
+}
+// The recorded past instead of the current state: same report pipeline, other source.
+if (CliContract.HasOption(args, "--history"))
+{
+    command = "av-history";
 }
 if (command == "attribution" && CliContract.HasOption(args, "--watch"))
 {
