@@ -52,6 +52,17 @@ traffic at the kernel filtering layer.
 >
 > The firewall blocks only what you tell it to.
 
+<p align="center">
+  <img src="assets/screenshots/persistence.webp" width="800" alt="WinSight dashboard listing Windows startup entries with their file path and signature verdict" />
+</p>
+<p align="center">
+  <img src="assets/screenshots/outbound-firewall.webp" width="800" alt="WinSight outbound firewall screen reporting that the service is unavailable" />
+</p>
+
+<p align="center"><sub>Real scans from a development build after v0.14.2, with real-time monitors off. The startup list
+hides third-party and personal entries; its totals count the whole scan. Setup does not install the
+firewall service. More, in English, French and Spanish: <a href="https://winsight.edeveloppe.com/">winsight.edeveloppe.com</a>.</sub></p>
+
 ---
 
 ## What it does
@@ -301,7 +312,8 @@ does not substitute a cross-published binary for that native evidence.
 
 ## Contributing
 
-Issues and pull requests are welcome. The rules this codebase actually enforces are in
+Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) for the setup and
+the pull-request workflow, and follow the [Code of Conduct](CODE_OF_CONDUCT.md). The rules this codebase actually enforces are in
 [CODING_STANDARDS.md](docs/CODING_STANDARDS.md), and most of them are checked by CI rather than by
 review: formatting, a dependency vulnerability audit, the full test suite on **three** Windows images
 including native Arm64, an 80% line-coverage floor on every detection-engine library and on the
