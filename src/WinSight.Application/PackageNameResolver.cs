@@ -31,7 +31,7 @@ public sealed class InstalledPackageNameSource : IPackageNameSource
 }
 
 /// <summary>
-/// Turns the package family of a camera or microphone user into the name its owner knows it by.
+/// Turns a package family into the name its owner knows it by.
 /// </summary>
 /// <remarks>
 /// <b>The name is not evidence.</b> Whoever published the package chose it, so a malicious package can
@@ -53,14 +53,20 @@ public sealed partial class PackageNameResolver
     public string? NameOf(DeviceUsage usage)
     {
         ArgumentNullException.ThrowIfNull(usage);
-        // The family is a registry key name: anything else in that place never reaches Windows.
-        if (!usage.Packaged || !IsPackageFamily(usage.App))
+        return usage.Packaged ? NameOfFamily(usage.App) : null;
+    }
+
+    /// <summary>The same name, for a family that comes from somewhere else than a camera use.</summary>
+    public string? NameOfFamily(string family)
+    {
+        // The value is read from Windows' records: anything but a family never reaches the lookup.
+        if (!IsPackageFamily(family))
         {
             return null;
         }
         try
         {
-            return Clean(_source.DisplayNameOf(usage.App));
+            return Clean(_source.DisplayNameOf(family));
         }
         catch (Exception ex) when (!EtwFailure.IsCatastrophic(ex))
         {

@@ -27,7 +27,7 @@ public static partial class Adapters
     private static readonly ISignatureVerifier SharedVerifier =
         new CachingSignatureVerifier(new NativeSignatureVerifier(), verifyContent: true);
 
-    private static void AddCoverageFinding<T>(
+    internal static void AddCoverageFinding<T>(
         ToolReport.Builder builder,
         AcquisitionSnapshot<T> acquisition)
     {
@@ -48,7 +48,7 @@ public static partial class Adapters
             });
     }
 
-    private static string CoverageSuffix<T>(AcquisitionSnapshot<T> acquisition) =>
+    internal static string CoverageSuffix<T>(AcquisitionSnapshot<T> acquisition) =>
         acquisition.IsComplete ? string.Empty : ", scan incomplete";
 
     internal static int AddSignatureCoverageFinding(
@@ -166,7 +166,7 @@ public static partial class Adapters
     /// Appends <see cref="UserRootTrustNote"/> to a finding's detail when it applies. Said in the
     /// text, not only in a field: an item flagged with nothing but a path reads as a false alarm.
     /// </summary>
-    private static string WithUserRootNote(string detail, bool trustedOnlyThroughUserRoot) =>
+    internal static string WithUserRootNote(string detail, bool trustedOnlyThroughUserRoot) =>
         trustedOnlyThroughUserRoot ? $"{detail} [{UserRootTrustNote}]" : detail;
 
     private static string UserRootSuffix(int count) =>

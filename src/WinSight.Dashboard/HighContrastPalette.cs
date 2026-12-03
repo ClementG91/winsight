@@ -7,14 +7,14 @@ namespace WinSight.Dashboard;
 /// Rebinds the shared surface brushes to the system palette when Windows is in high-contrast mode.
 /// </summary>
 /// <remarks>
-/// <b>What was wrong.</b> The palette is seven hard-coded hex values, which is a reasonable way to
+/// <b>What was wrong.</b> The palette is a few hard-coded hex values, which is a reasonable way to
 /// keep a card, a border and a button edge from drifting apart - and it means the dashboard renders
 /// identically whatever the user has told Windows they need. Turning on high contrast, which is the
 /// setting people with low vision actually use, changed nothing at all: the same mid-slate text on
 /// the same white surface. A security tool nobody can read is a security tool nobody uses.
 ///
 /// <b>Why the brushes are replaced rather than the styles rewritten.</b> Every control already
-/// resolves its colours through these seven keys, so replacing the brushes reaches the whole UI,
+/// resolves its colours through these keys, so replacing the brushes reaches the whole UI,
 /// including the second window, without touching a single style. The alternative - a parallel
 /// high-contrast resource dictionary - is a second palette to keep in step with the first, which is
 /// the drift the single palette exists to prevent.
@@ -32,7 +32,7 @@ public static class HighContrastPalette
     internal static readonly string[] Keys =
     [
         "AccentBrush", "AccentPressedBrush", "SurfaceBrush", "SurfaceEdgeBrush",
-        "TextBrush", "DangerBrush", "SuccessBrush",
+        "TextBrush", "DangerBrush", "SuccessBrush", "SentTrafficBrush",
     ];
 
     private static ResourceDictionary? _designed;

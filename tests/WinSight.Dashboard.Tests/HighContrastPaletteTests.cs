@@ -31,6 +31,7 @@ public sealed class HighContrastPaletteTests
         application["TextBrush"] = new SolidColorBrush(Color.FromRgb(0x0F, 0x17, 0x2A));
         application["DangerBrush"] = new SolidColorBrush(Color.FromRgb(0xB9, 0x1C, 0x1C));
         application["SuccessBrush"] = new SolidColorBrush(Color.FromRgb(0x15, 0x80, 0x3D));
+        application["SentTrafficBrush"] = new SolidColorBrush(Color.FromRgb(0xEA, 0x58, 0x0C));
         return application;
     }
 

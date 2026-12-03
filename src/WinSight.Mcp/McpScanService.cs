@@ -102,6 +102,12 @@ public sealed class McpScanService : IDisposable
     }
 
     /// <summary>
+    /// Reads the traffic history under the same gate, since it verifies as many signatures as a scan.
+    /// </summary>
+    public Task<IReadOnlyList<ToolReport>> RunNetworkUsageAsync(int days, CancellationToken cancellationToken) =>
+        ExecuteAsync(scanCancellation => Adapters.NetworkUsage(days, scanCancellation).Reports, cancellationToken);
+
+    /// <summary>
     /// Runs <paramref name="work"/> under the single-scan gate, cancelling it when the request is
     /// cancelled or the timeout expires.
     /// </summary>

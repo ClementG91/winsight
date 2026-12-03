@@ -38,6 +38,7 @@ public static class DashboardTools
         Tool("Av", "av", "camera-mic", DashboardWindowsAction.Privacy),
         Tool("AvHistory", "av-history", "camera-mic-history", DashboardWindowsAction.Privacy),
         Tool("Network", "net", "connections", DashboardWindowsAction.Network),
+        Tool("Usage", "usage", "network-usage", DashboardWindowsAction.NetworkSettings),
         Tool("Dns", "dns", "dns", DashboardWindowsAction.NetworkSettings),
         Tool("Firewall", "firewall", "firewall", DashboardWindowsAction.Firewall),
         Tool("OutboundFirewall", "outbound-firewall", "outbound-firewall", DashboardWindowsAction.Firewall),

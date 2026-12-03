@@ -28,7 +28,7 @@ MCP reaches but switched off at runtime by `allowNetworkLookups: false`, which t
 every MCP call site. These are targeted guards, not a proof: reflection with
 a computed name, native callbacks and the framework's own internals are outside what the walk sees.
 All exposed tools are declared read-only, idempotent, non-destructive and
-closed-world, and the test pins that list of six. MCP never exposes process termination, file deletion, quarantine,
+closed-world, and the test pins that list of seven. MCP never exposes process termination, file deletion, quarantine,
 registry editing, firewall mutation or WFP policy changes. VirusTotal and every
 other network lookup are disabled inside MCP scans even when `WINSIGHT_VT_KEY` is
 present in the parent environment.
@@ -74,6 +74,7 @@ PowerShell, `cmd.exe`, an HTTP relay or a network tunnel.
 | `winsight_overview` | Runs the balanced overview: the scanners the capability catalog marks as in-overview. | Summaries/counts; noteworthy-only. |
 | `winsight_scan` | Runs one named scanner, including large opt-in inventories. | Summaries/counts; noteworthy-only. |
 | `winsight_process` | Everything WinSight knows about one pid — image, signature, parent, loaded-module counts with the unsigned ones named, and live external connections — gathered in one view. | Summary and counts. |
+| `winsight_network_usage` | What each application received and sent over `days` (1 to 60, default 7), and the total per day, or per hour for one day. Read from the history Windows keeps; nothing is captured. Every item is informational. | Summaries/counts. |
 | `winsight_alerts` | Reads WinSight's own real-time detection journal (persistence, ransomware activity and camera/microphone use its background protection recorded, including while unattended). A camera/microphone entry also carries `app`, `appName`, `processes` and `noProcess`. History, not a live scan. | Summaries/counts; noteworthy-only. |
 | `winsight_outbound_firewall` | Reads the posture of WinSight's own opt-in outbound firewall service: reachability, requested mode, effective runtime state, applications awaiting a decision and stored per-application policies. Distinct from the `firewall` scanner, which inventories Microsoft Defender Firewall rules. | Posture summary and counts. |
 
@@ -98,6 +99,12 @@ is both slow and easy to get wrong. It shares the single-scan gate, so it queues
 scan rather than adding a second signature-verification pass to the machine. A pid that is not
 running is reported as not running — a different answer from a process that is running and has
 nothing notable — and `pid 0`, the System Idle Process, is refused rather than described.
+
+`winsight_network_usage` returns two reports. `network-usage` lists applications, largest first, with
+`receivedBytes`, `sentBytes` and the signature; `network-usage-timeline` lists days or hours, oldest
+first. A volume is not evidence of exfiltration, and traffic through a VPN is counted twice. It checks
+the signature of every application it lists, so 60 days takes longer than 7: 18 to 33 seconds
+on the development machine. It shares the single-scan gate and its 90-second limit.
 
 ### Reading a large report
 

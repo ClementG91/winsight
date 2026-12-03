@@ -75,6 +75,41 @@ public sealed class CliContractTests
     public void ValidatedOptionsAreAlsoAppliedCaseInsensitively(string supplied, string queried) =>
         Assert.True(CliContract.HasOption(["persistence", supplied], queried));
 
+    /// <summary>The number after <c>--days</c> must never be read as a command, wherever it stands.</summary>
+    [Theory]
+    [InlineData("usage --days 30", 30, "usage --days")]
+    [InlineData("--DAYS 1 usage --json", 1, "--DAYS usage --json")]
+    [InlineData("usage", 7, "usage")]
+    [InlineData("usage --days 60", 60, "usage --days")]
+    public void DaysAreReadAndTheirValueIsNotACommand(string commandLine, int days, string rest)
+    {
+        var (arguments, read) = CliContract.ReadDays(commandLine.Split(' '));
+
+        Assert.Equal(days, read);
+        Assert.Equal(rest.Split(' '), arguments);
+    }
+
+    [Theory]
+    [InlineData("usage --days")]
+    [InlineData("usage --days 0")]
+    [InlineData("usage --days 61")]
+    [InlineData("usage --days -3")]
+    [InlineData("usage --days week")]
+    [InlineData("usage --days 7.5")]
+    [InlineData("usage --days --json")]
+    [InlineData("usage --days 7 --days 8")]
+    [InlineData("usage --days 99999999999")]
+    public void DaysThatMakeNoSenseAreRefused(string commandLine) =>
+        Assert.Null(CliContract.ReadDays(commandLine.Split(' ')).Days);
+
+    [Fact]
+    public void DaysWorkWithUsageOnly()
+    {
+        Assert.Equal("--days", CliContract.FirstUnsupportedOption(["persistence", "--days"], "persistence"));
+        Assert.Null(CliContract.FirstUnsupportedOption(["usage", "--days"], "usage"));
+        Assert.Equal("usage", CliContract.VerbsSupporting("--days"));
+    }
+
     /// <summary>A bare word is a verb, validated by the dispatcher that owns the catalogue.</summary>
     [Fact]
     public void BareWordsAreNotTreatedAsOptions() =>

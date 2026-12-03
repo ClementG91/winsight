@@ -167,6 +167,14 @@ public sealed class McpSideEffectBoundaryTests
         ["Windows.Management.Deployment.PackageManager..ctor"] = "process-local object, changes nothing by itself",
         ["Windows.Management.Deployment.PackageManager.FindPackagesForUser"] = "query (the current user's installed package)",
         ["Windows.ApplicationModel.Package.get_DisplayName"] = "query (the package's readable name)",
+        ["Windows.Networking.Connectivity.NetworkInformation.GetConnectionProfiles"] = "query (the connections Windows knows; their names are not read)",
+        ["Windows.Networking.Connectivity.ConnectionProfile.GetAttributedNetworkUsageAsync"] = "query (recorded traffic per application)",
+        ["Windows.Networking.Connectivity.ConnectionProfile.GetNetworkUsageAsync"] = "query (recorded traffic per hour)",
+        ["Windows.Networking.Connectivity.AttributedNetworkUsage.get_AttributionId"] = "value already returned by the query",
+        ["Windows.Networking.Connectivity.AttributedNetworkUsage.get_BytesReceived"] = "value already returned by the query",
+        ["Windows.Networking.Connectivity.AttributedNetworkUsage.get_BytesSent"] = "value already returned by the query",
+        ["Windows.Networking.Connectivity.NetworkUsage.get_BytesReceived"] = "value already returned by the query",
+        ["Windows.Networking.Connectivity.NetworkUsage.get_BytesSent"] = "value already returned by the query",
     };
 
     /// <summary>The tools MCP exports; a new one is a new surface to review.</summary>
@@ -174,6 +182,7 @@ public sealed class McpSideEffectBoundaryTests
     [
         "WinSight.Mcp.WinSightMcpTools.AlertsAsync",
         "WinSight.Mcp.WinSightMcpTools.GetCapabilities",
+        "WinSight.Mcp.WinSightMcpTools.NetworkUsageAsync",
         "WinSight.Mcp.WinSightMcpTools.OutboundFirewallAsync",
         "WinSight.Mcp.WinSightMcpTools.OverviewAsync",
         "WinSight.Mcp.WinSightMcpTools.ProcessAsync",

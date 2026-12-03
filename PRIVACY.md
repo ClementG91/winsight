@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: 2026-08-20**
+**Last updated: 2026-12-03**
 
 WinSight is a security tool. A security tool that quietly reports on the machine it is supposed to be
 protecting is a contradiction, so this policy is short by design: there is very little to describe.
@@ -39,6 +39,12 @@ documents, archives, photos, video) are skipped without being opened at all.
 Nothing read this way is stored, logged, or transmitted. The score is a number, it is used
 immediately, and it is discarded. Turning the protection off stops the reading and removes the
 decoys.
+
+### Network usage
+
+This check reads the history behind Windows' own "Data usage" page: totals per application, without
+addresses or content. WinSight does not read the name of your Wi-Fi network, keeps no copy of this
+history, and only shows it when you run the check, or when an AI client you configured asks for it.
 
 ## The one thing that leaves your machine
 

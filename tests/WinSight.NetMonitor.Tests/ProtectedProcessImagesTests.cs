@@ -77,7 +77,7 @@ public sealed class ProtectedProcessImagesTests
     [InlineData(4)]          // System has no image.
     [InlineData(int.MaxValue)]
     public void AnIdWithoutAnImageHasNoPath(int pid) =>
-        Assert.Null(ProtectedProcessImages.ToDrivePath(
+        Assert.Null(VolumeMap.ToDrivePath(
             NativeProcessTable.ReadKernelImagePath(pid), VolumeMap.Current()));
 
     /// <summary>A path read from the kernel clears nothing by itself; only a checked signature does.</summary>

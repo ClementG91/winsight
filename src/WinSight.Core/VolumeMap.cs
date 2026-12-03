@@ -17,6 +17,8 @@ namespace WinSight.Core;
 /// </remarks>
 public static class VolumeMap
 {
+    private const string DevicePrefix = @"\Device\";
+
     /// <summary>Reads the current mapping, e.g. <c>\Device\HarddiskVolume3</c> to <c>C:</c>.</summary>
     public static IReadOnlyDictionary<string, string> Current()
     {
@@ -32,6 +34,24 @@ public static class VolumeMap
             }
         }
         return map;
+    }
+
+    /// <summary>
+    /// <c>\Device\HarddiskVolume3\Windows\x.exe</c> as <c>C:\Windows\x.exe</c>, or null when the
+    /// volume has no drive letter or the path is on a network device, which is never followed.
+    /// </summary>
+    public static string? ToDrivePath(string? kernelPath, IReadOnlyDictionary<string, string> volumes)
+    {
+        if (kernelPath is null || !kernelPath.StartsWith(DevicePrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+        // The device is exactly one segment. A letter mapped to a directory or a share has a longer
+        // target, so it can never match here.
+        var end = kernelPath.IndexOf('\\', DevicePrefix.Length);
+        return end > 0 && end < kernelPath.Length - 1 && volumes.TryGetValue(kernelPath[..end], out var drive)
+            ? drive + kernelPath[end..]
+            : null;
     }
 
     private static IEnumerable<string> DriveLetters()

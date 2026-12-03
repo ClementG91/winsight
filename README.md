@@ -75,6 +75,7 @@ firewall service. More, in English, French and Spanish: <a href="https://winsigh
 | **Ransomware detection** | RansomWhere? | Visible machine-varied decoys, rename/delete bursts, entropy-on-write, and bounded container-signature integrity checks |
 | **Camera & mic monitor** | OverSight | ConsentStore activation history/transitions with per-store read coverage, readable Store app names, best-effort process naming in alerts and a timeline of past uses |
 | **Connections & DNS** | Netiquette, DNSMonitor | TCP/UDP connection-table snapshots plus live DNS queries, attributed to processes where Windows exposes an owner |
+| **Network usage** | - | What each application received and sent, per day or per hour, as a list and a chart, from the history Windows already keeps. Nothing is captured, and there is no address or content in it |
 | **Signature verification** | What's Your Sign? | Authenticode, catalog and verified MSIX package verdicts, used by every tool - and for any file from File Explorer's "Check signature with WinSight" (an out-of-process window: verdict, signer, trust caveats, MD5/SHA-1/SHA-256) or `winsight sign` |
 | **Hijack scan** | DHS | Unquoted service paths, writable service directories and PATH entries, and phantom DLL imports - each graded by whether it is exploitable on *this* machine |
 
@@ -95,7 +96,7 @@ Full detection inventory: [`docs/DETECTIONS.md`](docs/DETECTIONS.md). Tool-by-to
 
 - **Dashboard** - a WPF desktop and tray application, in **English, French and Spanish**. Every check
   explains what it observes and what an alert means.
-- **Command line** - 28 verbs, with `--flagged` and `--json`. Exits non-zero when anything is
+- **Command line** - 29 verbs, with `--flagged` and `--json`. Exits non-zero when anything is
   notable, so it drops straight into a scheduled task. `--json` emits a versioned envelope -
   `{ "schemaVersion": 1, "generatedAt": ..., "reports": [...] }` - so a stored report says when it
   was true and a consumer can tell which contract produced it:
@@ -112,6 +113,7 @@ Full detection inventory: [`docs/DETECTIONS.md`](docs/DETECTIONS.md). Tool-by-to
   winsight [suspend|resume|terminate] <pid>  act on a process (needs --confirm)
   winsight rules                          allow rules in force (read-only)
   winsight [restore|revoke] <id>          undo a block or an allow (needs --confirm)
+  winsight usage [--days 1..60]           what each application received and sent
   winsight presence                       when this machine woke, and whether anyone was there
   winsight av --history                   past camera/mic uses the dashboard recorded
   winsight av --watch | dns --watch | attribution --watch | input --watch
@@ -131,7 +133,7 @@ Full detection inventory: [`docs/DETECTIONS.md`](docs/DETECTIONS.md). Tool-by-to
   proven to carry Microsoft's own signature (an exact Microsoft signing identity on a chain the
   machine trusts, not a signer name that merely reads "Microsoft"); they stack with each other and
   with `--flagged`.
-- **MCP server** - `winsight mcp`, local stdio only, read-only, for MCP-compatible AI clients. Six
+- **MCP server** - `winsight mcp`, local stdio only, read-only, for MCP-compatible AI clients. Seven
   tools, three resources and two guided prompts; no network listener. See
   [`docs/MCP.md`](docs/MCP.md).
 

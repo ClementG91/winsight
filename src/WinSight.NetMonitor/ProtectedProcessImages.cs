@@ -20,8 +20,6 @@ namespace WinSight.NetMonitor;
 /// </remarks>
 internal sealed class ProtectedProcessImages
 {
-    private const string DevicePrefix = @"\Device\";
-
     private readonly Func<IReadOnlyDictionary<int, long>> _readStartTimes;
     private readonly Func<int, string?> _readKernelPath;
     private readonly Func<IReadOnlyDictionary<string, string>> _readVolumes;
@@ -53,7 +51,7 @@ internal sealed class ProtectedProcessImages
         var volumes = _readVolumes();
         foreach (var pid in pids)
         {
-            if (ToDrivePath(_readKernelPath(pid), volumes) is { } path)
+            if (VolumeMap.ToDrivePath(_readKernelPath(pid), volumes) is { } path)
             {
                 resolved[pid] = path;
             }
@@ -64,23 +62,5 @@ internal sealed class ProtectedProcessImages
                 && startTimesAfter.TryGetValue(entry.Key, out var after)
                 && before == after)
             .ToDictionary(entry => entry.Key, entry => entry.Value);
-    }
-
-    /// <summary>
-    /// <c>\Device\HarddiskVolume3\Windows\x.exe</c> as <c>C:\Windows\x.exe</c>, or null when the
-    /// volume has no drive letter or the path is on a network device, which is never followed.
-    /// </summary>
-    internal static string? ToDrivePath(string? kernelPath, IReadOnlyDictionary<string, string> volumes)
-    {
-        if (kernelPath is null || !kernelPath.StartsWith(DevicePrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-        // The device is exactly one segment. A letter mapped to a directory or a share has a longer
-        // target, so it can never match here.
-        var end = kernelPath.IndexOf('\\', DevicePrefix.Length);
-        return end > 0 && end < kernelPath.Length - 1 && volumes.TryGetValue(kernelPath[..end], out var drive)
-            ? drive + kernelPath[end..]
-            : null;
     }
 }

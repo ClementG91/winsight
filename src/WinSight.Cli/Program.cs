@@ -24,6 +24,16 @@ if (CliContract.HasOption(args, "--help") || CliContract.HasOption(args, "-h"))
     return 0;
 }
 
+// `--days N` is the one option with a value. It is read first, because its number would otherwise be
+// taken for a command.
+var (argumentsWithoutDays, usageDays) = CliContract.ReadDays(args);
+args = [.. argumentsWithoutDays];
+if (usageDays is null)
+{
+    Console.Error.WriteLine($"usage: winsight usage [--days 1..{WinSight.NetUsage.UsagePeriod.MaxDays}]");
+    return CliContract.UsageError;
+}
+
 // An option WinSight does not know is a usage error, not something to ignore. `--jsonn` used to
 // produce human output silently, which in a pipeline is an empty parse rather than a failure.
 if (CliContract.FirstUnknownOption(args) is { } unknownOption)
@@ -256,6 +266,8 @@ try
 {
     reports = command == "all"
         ? Adapters.RunOverview(flaggedOnly, progress: null, allowNetworkLookups)
+        : command == CliContract.UsageVerb
+        ? Adapters.NetworkUsage(usageDays.Value).Reports
         : [Adapters.Run(command, flaggedOnly, allowNetworkLookups)];
 }
 catch (ArgumentOutOfRangeException)

@@ -19,6 +19,7 @@ winsight/
     WinSight.Ransomware/      # decoys, burst/entropy detection
     WinSight.AvMonitor/       # camera/mic history + live transitions
     WinSight.NetMonitor/      # IP Helper connections + DNS cache/ETW
+    WinSight.NetUsage/        # traffic per application over time, from Windows' own history
     WinSight.Attribution/     # elevated ETW write attribution
     WinSight.Processes/       # process inventory
     WinSight.Modules/         # loaded-module inventory
@@ -68,6 +69,10 @@ Paths, process names, domains and other forensic values are never rewritten.
   `Microsoft-Windows-Kernel-Network`). Map socket → PID → signed binary. DNS caller delivery is
   isolated from the ETW callback through a bounded non-blocking queue; native and queue loss share
   the sensor-health coverage counter.
+- **Network usage**, the history behind Settings > Network > Data usage, read through
+  `Windows.Networking.Connectivity` (`GetAttributedNetworkUsageAsync`, `GetNetworkUsageAsync`). No
+  capture, driver, service or elevation. Windows has no per-application timeline: the dashboard asks
+  for each day or hour separately, on demand, and can be stopped.
 - **Firewall (Phase 2)**, **WFP** (Windows Filtering Platform) user-mode filters
   keyed by app id. A user-mode WFP filter cannot hold a connection while a user decides, so an unknown application is recorded as pending after it connects. The pending view is a bounded 128-app
   LRU window: later arrivals cannot be permanently excluded by pre-filling it, while capacity

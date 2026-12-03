@@ -80,6 +80,7 @@ $engineAssemblies = @(
     "WinSight.Browser"
     "WinSight.Processes"
     "WinSight.NetMonitor"
+    "WinSight.NetUsage"
     "WinSight.Attribution"
     "WinSight.InputHooks"
     "WinSight.Presence"
@@ -118,6 +119,7 @@ $engineAssemblies = @(
 # own harness. What keeps them honest is section 3 of docs/validation/VM_QUALIFICATION_KIT.md, which
 # drives the real dashboard. Everything these files call into - the presenter, the settings stores,
 # the localization manager, the palette - is ordinary code and is held to the bar like the rest.
+# UsageChart only draws what UsageChartLayout computed, which is tested.
 #
 # The MSIX package-content verifier is excluded on terms of a third kind: its trusted path is reachable
 # only where a Store-signed package without per-file signatures is installed, which a developer machine
@@ -134,6 +136,7 @@ $engineExcludedFiles = @{
     "WinSight.Application" = @("RunningImageSource.cs")
     "winsight-dashboard" = @(
         "MainWindow.xaml.cs", "MainWindow.Monitors.cs", "MainWindow.Scan.cs", "MainWindow.Firewall.cs",
+        "MainWindow.Usage.cs", "UsageChart.cs",
         "App.xaml.cs", "VirusTotalSettingsWindow.xaml.cs")
 }
 
