@@ -87,10 +87,17 @@ public sealed class ProtectedProcessImagesTests
     [InlineData(SignatureState.Unsigned, true)]
     [InlineData(SignatureState.SignedUntrusted, true)]
     [InlineData(SignatureState.Missing, true)]
-    public void AProtectedOwnerIsClearedOnlyByAVerifiedSignature(SignatureState state, bool noteworthy) =>
-        Assert.Equal(noteworthy, new Connection(
+    public void AProtectedOwnerIsClearedOnlyByAVerifiedSignature(SignatureState state, bool noteworthy)
+    {
+        var connection = new Connection(
             "TCP", "192.168.1.10:50000", "93.184.216.34:443", "ESTABLISHED", Pid, "svchost",
-            @"C:\Users\Public\svchost.exe", new SignatureVerdict(state, null)) { ImagePathFromKernel = true }.Noteworthy);
+            @"C:\Users\Public\svchost.exe", new SignatureVerdict(state, null))
+        {
+            ImagePathFromKernel = true,
+        };
+
+        Assert.Equal(noteworthy, connection.Noteworthy);
+    }
 
     [Fact]
     public void AnOwnerWithoutAnyPathIsStillNoteworthy() =>
