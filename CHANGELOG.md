@@ -1,4 +1,4 @@
-## Unreleased
+## 0.15.0 - 2026-12-03
 
 ### Added
 
@@ -7,10 +7,15 @@
   `winsight av --watch` names the process and pid for these apps too, instead of reporting
   "process mapping by package family is not implemented". A look-alike executable outside the
   package is never taken for the app, several processes of one package are reported as ambiguous,
-  and a pid recycled in between is still refused.
+  and a pid recycled in between is still refused. The Windows `RuntimeBroker.exe` that runs with the
+  package's identity is never named as the app. Locating no longer hashes
+  each image: on a package with 12 processes it took 12 seconds and now takes milliseconds.
 
 ### Fixed
 
+- Connections: a listening TCP socket and every UDP socket are titled by their local address and port in
+  the CLI, the dashboard and MCP. They used to read `TCP 0.0.0.0:0` and `UDP *:*`, which hid the open
+  port. The JSON fields `local` and `remote` are unchanged.
 - Response rules: durable atomic revocation, honest Allow rollback and typed storage diagnostics.
   Null/keyless or unsupported individual rules no longer disable valid neighbors; ignored entries
   are visible and removed only by a successful write. Corrupt/unknown envelopes remain preserved.
@@ -54,12 +59,12 @@
   System.Diagnostics.EventLog, System.Security.Cryptography.Pkcs and Microsoft.Extensions.Hosting(.WindowsServices)
   → 10.0.15.
 
-These change shipped bytes after the 2026-11-14 qualification of `f2d4ef7`: the next release
-candidate needs its own x64 Hyper-V run.
+These change shipped bytes after the 2026-11-14 qualification of `f2d4ef7`. The published v0.15.0
+bytes have not passed an x64 Hyper-V campaign: no qualification is claimed for them.
 
 See the [October 5 regression and qualification record](docs/validation/2026-10-05-readiness-regressions.md).
 Final-byte CI, protected harness installation and remaining VM/load/platform evidence are required
-before claiming their acceptance. No release or version bump is made here.
+before claiming their acceptance.
 
 ## 0.14.2 - 2026-09-27
 

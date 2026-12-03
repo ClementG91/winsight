@@ -114,6 +114,61 @@ public sealed class CaptureDeviceProcessLocatorTests
         Assert.Equal([20, 22], match.Processes.Select(p => p.Identity.Pid).Order());
     }
 
+    /// <summary>
+    /// Windows starts a RuntimeBroker.exe with the package's identity beside a Store app. Seen
+    /// with Sound Recorder: the app read as ambiguous beside its broker, and the broker alone was
+    /// named as the app while no process of the app was listed.
+    /// </summary>
+    [Fact]
+    public void TheWindowsRuntimeBrokerIsNeverTakenForThePackagedApp()
+    {
+        var broker = Path.Combine(Environment.SystemDirectory, "RuntimeBroker.exe");
+        var inspector = new FakeInspector();
+        inspector.Add(20, new ProcessIdentity(20, 1, CameraImage, null));
+        inspector.Add(23, new ProcessIdentity(23, 2, broker, null));
+        var brokerImage = new RunningImage(23, broker, CameraFamily);
+
+        var open = new CaptureDeviceProcessLocator(
+            new FakeSource(brokerImage, new RunningImage(20, CameraImage, CameraFamily)), inspector)
+            .Locate(Packaged(CameraFamily));
+        var absent = new CaptureDeviceProcessLocator(new FakeSource(brokerImage), inspector)
+            .Locate(Packaged(CameraFamily));
+
+        Assert.Equal(DeviceProcessResolution.Resolved, open.Resolution);
+        Assert.Equal(20, Assert.Single(open.Processes).Identity.Pid);
+        Assert.Equal(DeviceProcessResolution.NotRunning, absent.Resolution);
+    }
+
+    /// <summary>A packaged program that merely carries the broker's file name is still reported.</summary>
+    [Fact]
+    public void AnotherFileNamedRuntimeBrokerInThePackageIsStillReported()
+    {
+        const string lookalike = @"C:\Program Files\WindowsApps\Vendor.App_1.0.0.0_x64__8wekyb3d8bbwe\RuntimeBroker.exe";
+        var inspector = new FakeInspector();
+        inspector.Add(24, new ProcessIdentity(24, 1, lookalike, null));
+
+        var match = new CaptureDeviceProcessLocator(
+            new FakeSource(new RunningImage(24, lookalike, CameraFamily)), inspector).Locate(Packaged(CameraFamily));
+
+        Assert.Equal(DeviceProcessResolution.Resolved, match.Resolution);
+    }
+
+    /// <summary>
+    /// Naming a process needs no image hash. Hashing every process of one Electron package took
+    /// twelve seconds, during which the live watch could not report the next event.
+    /// </summary>
+    [Fact]
+    public void LocatingDoesNotHashTheImages()
+    {
+        var inspector = new FakeInspector();
+        inspector.Add(20, new ProcessIdentity(20, 1, CameraImage, null));
+
+        _ = new CaptureDeviceProcessLocator(
+            new FakeSource(new RunningImage(20, CameraImage, CameraFamily)), inspector).Locate(Packaged(CameraFamily));
+
+        Assert.Equal(0, inspector.HashedCaptures);
+    }
+
     [Fact]
     public void AnUnpackagedProcessIsNeverTakenForAPackagedDeviceUser()
     {
@@ -170,7 +225,8 @@ public sealed class CaptureDeviceProcessLocatorTests
     {
         // Desktop sessions run packaged shell processes (StartMenuExperienceHost, SearchHost and the
         // like); a runner without one has nothing to check, as the other real-source test does.
-        var packaged = new RunningImageSource().All().FirstOrDefault(p => p.PackageFamily is not null);
+        var packaged = new RunningImageSource().All().FirstOrDefault(p => p.PackageFamily is not null
+            && !p.ImagePath.EndsWith(@"\RuntimeBroker.exe", StringComparison.OrdinalIgnoreCase));
         if (packaged is null)
         {
             return;
@@ -221,7 +277,12 @@ public sealed class CaptureDeviceProcessLocatorTests
     {
         private readonly Dictionary<int, ProcessIdentity?> _map = [];
         public void Add(int pid, ProcessIdentity id) => _map[pid] = id;
-        public ProcessIdentity? Capture(int pid, bool hashImage = false) => _map.TryGetValue(pid, out var v) ? v : null;
+        public int HashedCaptures { get; private set; }
+        public ProcessIdentity? Capture(int pid, bool hashImage = false)
+        {
+            HashedCaptures += hashImage ? 1 : 0;
+            return _map.TryGetValue(pid, out var v) ? v : null;
+        }
         public string? ImageFileName(int pid) => null;
     }
 }

@@ -234,7 +234,7 @@ yourself: [`docs/CODE_SIGNING.md`](docs/CODE_SIGNING.md).
 
 | Target | Status |
 |---|---|
-| **Windows 11 x64** | **Published v0.14.2 passed 32 distinct VM gates on 2026-09-28**, including the two-VM network gate, with the authenticated launcher and protected verifier. Current revocation, journal and VirusTotal corrections need qualification on their own bytes. Disk-full/UI recovery, load/endurance and adverse/session trials remain open. See the [current matrix](docs/validation/2026-10-03-readiness-remediation.md) and [published-byte record](docs/validation/2026-09-28-v0.14.2-x64-qualification.md). Distribution remains unsigned. |
+| **Windows 11 x64** | **Published v0.14.2 passed 32 distinct VM gates on 2026-09-28**, including the two-VM network gate, with the authenticated launcher and protected verifier. v0.15.0, which carries the revocation, journal and VirusTotal corrections, still needs qualification on its own bytes. Disk-full/UI recovery, load/endurance and adverse/session trials remain open. See the [current matrix](docs/validation/2026-10-03-readiness-remediation.md) and [published-byte record](docs/validation/2026-09-28-v0.14.2-x64-qualification.md). Distribution remains unsigned. |
 | **Arm64 (native)** | Build, tests, packaging and installer are delegated to native Arm64 CI; privileged runtime remains a VM gate; **product readiness not established** |
 
 > **CodeQL runs through GitHub's default setup, not a workflow in this repository.** The run IDs

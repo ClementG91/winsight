@@ -38,4 +38,16 @@ public sealed class ConnectionTriageTests
         Assert.False(Established(
             new SignatureVerdict(SignatureState.SignedTrusted, "CN=x", SignatureTrustAnchor.UserInstalledRoot),
             remote: "127.0.0.1:8080").Noteworthy);
+
+    /// <summary>A socket without a peer is named by its open port, a connected one by its peer.</summary>
+    [Theory]
+    [InlineData("TCP", "0.0.0.0:445", "0.0.0.0:0", "LISTENING", "0.0.0.0:445")]
+    [InlineData("TCP", "[::]:445", "[::]:0", "LISTENING", "[::]:445")]
+    [InlineData("UDP", "192.168.1.10:5353", "*:*", "", "192.168.1.10:5353")]
+    [InlineData("TCP", "192.168.1.10:50000", "93.184.216.34:443", "ESTABLISHED", "93.184.216.34:443")]
+    [InlineData("TCP", "192.168.1.10:50000", "93.184.216.34:443", "TIME_WAIT", "93.184.216.34:443")]
+    public void TheDisplayEndpointIsThePeerOrElseTheOpenPort(
+        string protocol, string local, string remote, string state, string expected) =>
+        Assert.Equal(expected, new Connection(
+            protocol, local, remote, state, 1234, "thing.exe", null, SignatureVerdict.Unknown).DisplayEndpoint);
 }

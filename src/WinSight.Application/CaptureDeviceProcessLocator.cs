@@ -60,9 +60,22 @@ public sealed record RunningImage(int Pid, string ImagePath, string? PackageFami
 /// program in between is not offered as the device user. Naming the wrong process would be worse
 /// than naming none.
 /// </para>
+/// <para>
+/// The identities carry no image hash: naming a process does not need it, and hashing every process
+/// of a large package held the live watch for seconds. A caller that acts on one captures it again
+/// with the hash first.
+/// </para>
 /// </remarks>
 public sealed class CaptureDeviceProcessLocator
 {
+    /// <summary>
+    /// The Windows permission broker. It runs with the identity of the Store app it serves and can
+    /// be running when the app is not, but it is never the app. Only this exact file is left out: other system hosts,
+    /// such as <c>backgroundTaskHost.exe</c>, can run the package's own code.
+    /// </summary>
+    private static readonly string RuntimeBrokerPath =
+        Path.Combine(Environment.SystemDirectory, "RuntimeBroker.exe");
+
     private readonly IRunningImageSource _processes;
     private readonly IProcessInspector _inspector;
 
@@ -84,6 +97,7 @@ public sealed class CaptureDeviceProcessLocator
 
         Func<RunningImage, bool> belongs = usage.Packaged
             ? candidate => string.Equals(candidate.PackageFamily, usage.App, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(candidate.ImagePath, RuntimeBrokerPath, StringComparison.OrdinalIgnoreCase)
             : candidate => string.Equals(candidate.ImagePath, usage.App, StringComparison.OrdinalIgnoreCase);
         var matched = new List<CaptureDeviceProcess>();
         foreach (var candidate in _processes.All())
@@ -92,7 +106,7 @@ public sealed class CaptureDeviceProcessLocator
             {
                 continue;
             }
-            var identity = _inspector.Capture(candidate.Pid, hashImage: true);
+            var identity = _inspector.Capture(candidate.Pid);
             if (identity is not null
                 && string.Equals(
                     identity.ImagePath,
