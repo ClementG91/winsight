@@ -34,6 +34,7 @@ public static class DashboardTools
     private static IReadOnlyList<DashboardTool> Build() =>
     [
         Tool("Overview", "all", "all"),
+        Tool("Changes", "changes", "changes"),
         Tool("Persistence", "persistence", "persistence", DashboardWindowsAction.StartupApps),
         Tool("Av", "av", "camera-mic", DashboardWindowsAction.Privacy),
         Tool("AvHistory", "av-history", "camera-mic-history", DashboardWindowsAction.Privacy),

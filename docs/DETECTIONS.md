@@ -13,6 +13,7 @@ VirusTotal lookup, analysis stays on the device.
 | Camera and microphone | Current and historical Capability Access usage, with the readable name of Store apps beside their package family; live alerts in the CLI and dashboard that name the process when it can be identified; a timeline of past uses (`winsight av --history`). | Identify the application and open Windows privacy settings. |
 | Network connections | IPv4/IPv6 TCP and UDP owner, process image and signature; external established connections with unsigned/untrusted owners, owners trusted only through a user-installed root, or owners whose image cannot be named, are notable. | Inspect the executable and open Resource Monitor. |
 | Network usage | What each application received and sent over 1 to 60 days, with its signature, and the total per day or hour (`winsight usage`, dashboard chart, MCP). Every item is informational: a volume is not a detection. | Check an application you do not recognize, or one that sends far more than it receives. |
+| Changes | Items added, removed or modified since a saved reference, in ten checks: persistence, camera/microphone, extensions, certificates, hosts, input drivers, protections, kernel drivers, hijack exposure and firewall rules (`winsight changes`, dashboard, MCP), or between two saved JSON reports (`winsight diff`). A change keeps the severity of the item; a removed item is informational. | Compare with what you installed or updated since. |
 | DNS | Resolver-cache records and administrator-only live ETW queries. | Correlate domains with activity and open Windows network settings. |
 | Browser extensions | Chromium-family extension identity and high-reach permissions such as all-sites (including content scripts that match every site), cookies, debugger or native messaging, across Chrome, Edge and Brave with their pre-release channels, Chromium, Vivaldi, Opera and Opera GX. Extensions loaded from a folder (developer-mode "Load unpacked", `--load-extension`, or a sideloader's forged preferences entry) are read from the profile's preferences and always flagged; one on a network share is named without being opened. | Review the extension and open Windows installed apps when relevant. |
 | Hosts file | Redirects to an external or private network address and blackholed security/update domains; common local ad-block sinks, and names reserved for private use (`.internal`, `.local`, `.home.arpa`, `.test`, `.localhost`) on a private address, are ignored. | Open the validated location and review the mapping. |
@@ -161,6 +162,11 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
   addresses or content, for up to 60 days. Traffic through a VPN is counted twice, for the application
   and for the VPN program. Some traffic has no application in this history and is listed as such. A volume proves nothing by itself, so nothing is
   flagged and the exit code does not change.
+- **A comparison is only as good as its reference.** The reference is a file of the user, so a program
+  running as that user can rewrite it and make its own traces look old. Keep a `--json` report elsewhere
+  and use `winsight diff` when that matters. An elevated and an unelevated scan do not read the same
+  things: a check that was not read completely is said to be so. Fields that move by themselves, such as
+  pids and peers, are not compared, and a signature that could not be checked contradicts nothing.
 - **A use left open before Windows last started is not called live.** An app that is killed never
   records its stop. Such a use is listed as unverified (`startedBeforeBoot`) instead of "in use now".
 - **The camera/microphone timeline is what the dashboard recorded.** It is rebuilt from the alert journal,

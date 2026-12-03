@@ -20,7 +20,9 @@ public partial class MainWindow : Window, IDisposable
     private readonly Forms.ToolStripItem _exitTrayItem;
     private readonly Forms.ToolStripItem _retryGuardianTrayItem;
     private readonly DashboardReportCache _reportCache = new();
+    private readonly SystemReference _reference = SystemReference.CreateDefault();
     private IReadOnlyList<ToolReport> _visibleReports = [];
+    private DateTimeOffset _visibleReportsTakenAt;
     private string? _progressCommand;
     private FirewallServiceView? _latestFirewallView;
     private CancellationTokenSource? _scanCancellation;

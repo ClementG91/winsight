@@ -17,6 +17,7 @@ Everything WinSight produces stays on your machine:
 | Data | Where it lives | Why |
 |---|---|---|
 | Scan findings | In memory, and in a file only when **you** export one | The report you asked for |
+| Reference of this computer | `%LocalAppData%\WinSight\reference.json`, only once **you** save one. It holds the full result of ten checks, including command lines and paths | So `winsight changes` can compare with it |
 | Alert journal | `%LocalAppData%\WinSight\alerts.log`, capped at 500 entries and 16 MiB before an oversized file is preserved aside. A camera/microphone entry holds the app, its name and the processes found | So a detection survives a notification Windows suppressed |
 | Crash reports | `%LocalAppData%\WinSight\crashes`, at most 20 reports of 256 KiB | So a crash can be diagnosed by its owner |
 | Firewall policy | The service's own state, on this machine | So your rules survive a reboot |
@@ -45,6 +46,12 @@ decoys.
 This check reads the history behind Windows' own "Data usage" page: totals per application, without
 addresses or content. WinSight does not read the name of your Wi-Fi network, keeps no copy of this
 history, and only shows it when you run the check, or when an AI client you configured asks for it.
+
+### Files you export
+
+A JSON, HTML or CSV report holds what the scan found: user names, program paths and, for startup items,
+full command lines, which can contain a password somebody put there. Read it before you share it. The
+HTML page has no script and loads nothing.
 
 ## The one thing that leaves your machine
 

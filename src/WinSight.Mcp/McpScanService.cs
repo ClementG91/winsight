@@ -108,6 +108,15 @@ public sealed class McpScanService : IDisposable
         ExecuteAsync(scanCancellation => Adapters.NetworkUsage(days, scanCancellation).Reports, cancellationToken);
 
     /// <summary>
+    /// Runs the checks of the reference again and compares. The reference itself is only ever read here.
+    /// </summary>
+    public Task<IReadOnlyList<ToolReport>> RunChangesAsync(bool flaggedOnly, CancellationToken cancellationToken) =>
+        ExecuteAsync(
+            scanCancellation =>
+                [SystemReference.CreateDefault().Changes(flaggedOnly, progress: null, scanCancellation)],
+            cancellationToken);
+
+    /// <summary>
     /// Runs <paramref name="work"/> under the single-scan gate, cancelling it when the request is
     /// cancelled or the timeout expires.
     /// </summary>

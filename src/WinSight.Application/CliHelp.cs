@@ -58,6 +58,9 @@ public static partial class CliHelp
           winsight rules                          allow rules in force (read-only)
           winsight [restore|revoke] <id>          undo a block or an allow (needs --confirm)
           winsight usage [--days 1..60]           what each application received and sent (default: 7 days)
+          winsight reference [--save]             the remembered state of this computer; --save replaces it
+          winsight changes                        what changed since the reference was saved
+          winsight diff <old.json> [new.json]     what changed between two --json reports, or since the first
           winsight presence                       when this machine woke, and whether anyone was there
           winsight mcp                            local read-only MCP stdio server
           winsight av --watch                     live camera/mic alerts, naming the process
@@ -71,6 +74,8 @@ public static partial class CliHelp
           --unsigned    only items whose file is unsigned or untrusted
           --nonmicrosoft only items not proven signed by Microsoft itself
           --json        machine-readable output (versioned envelope, schemaVersion 1)
+          --html <file> write the report as a web page instead of printing it (a new file)
+          --csv <file>  write the report as a table instead of printing it (a new file)
           --no-network  never contact VirusTotal, whatever WINSIGHT_VT_KEY is set to
           --confirm     required by every response command (process actions, restore, revoke)
           --version     print version

@@ -95,6 +95,8 @@ public sealed class LocalizationTests
     {
         // Pure format strings: placeholders and punctuation only, no words to translate.
         "AntivirusStateGroup",
+        "ChangeTitle",
+        "ChangeValue",
         "ConnectionProcessState",
         "FindingSelectionFormat",
         "FirewallRuleTitle",
@@ -112,6 +114,8 @@ public sealed class LocalizationTests
         "PersistenceVectorBootExecute",
         "PersistenceVectorWinlogon",
         // Words that are genuinely spelled the same in the target language.
+        "ChangeFieldSignature",
+        "ChangeFieldVersion",
         "InfoSeverity",
         "RansomwareProtectionShort",
         "SensorMicrophone",

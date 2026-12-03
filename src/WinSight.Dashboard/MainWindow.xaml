@@ -311,6 +311,19 @@
                     </StackPanel>
                 </Border>
 
+                <Border x:Name="ReferencePanel" Grid.Row="3" Margin="0,0,0,12" Visibility="Collapsed"
+                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SurfaceEdgeBrush}"
+                        BorderThickness="1" CornerRadius="12" Padding="14,12">
+                    <WrapPanel Margin="{StaticResource ButtonGutterCompensation}" TextElement.Foreground="{DynamicResource TextBrush}">
+                        <Button x:Name="ReferenceSaveButton" Margin="{StaticResource ButtonGutterMargin}"
+                                Content="{Binding [ReferenceSave], Source={x:Static local:LocalizationManager.Instance}}"
+                                ToolTip="{Binding [ReferenceSaveTooltip], Source={x:Static local:LocalizationManager.Instance}}"
+                                automation:AutomationProperties.HelpText="{Binding [ReferenceSaveTooltip], Source={x:Static local:LocalizationManager.Instance}}"
+                                Click="ReferenceSaveButton_Click" />
+                        <TextBlock x:Name="ReferenceStatus" Margin="4,0,0,8" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </WrapPanel>
+                </Border>
+
                 <Border x:Name="ResultsPanel" Grid.Row="4" MinHeight="220" Background="White" BorderBrush="#E2E8F0"
                         BorderThickness="1" CornerRadius="12">
                     <DataGrid x:Name="ResultsGrid" AutoGenerateColumns="False" IsReadOnly="True"
@@ -383,7 +396,7 @@
                                     Content="{Binding [CopyDetails], Source={x:Static local:LocalizationManager.Instance}}"
                                     Click="CopyButton_Click" />
                             <Button x:Name="ExportButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
-                                    Content="{Binding [ExportJson], Source={x:Static local:LocalizationManager.Instance}}"
+                                    Content="{Binding [ExportReport], Source={x:Static local:LocalizationManager.Instance}}"
                                     Click="ExportButton_Click" />
                         </WrapPanel>
                     </Grid>

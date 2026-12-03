@@ -177,6 +177,45 @@ public sealed class WinSightMcpTools(
     }
 
     [McpServerTool(
+        Name = "winsight_changes",
+        Title = "Read what changed on this computer",
+        ReadOnly = true,
+        Idempotent = true,
+        Destructive = false,
+        OpenWorld = false,
+        UseStructuredContent = true)]
+    [Description(
+        "What was added, removed or modified on this computer since its operator saved a reference: startup items, " +
+        "browser extensions, certificates, drivers, firewall rules, protections and the like. It runs those checks " +
+        "again, which takes around 40 seconds. Each item has 'change' (added, removed, modified) and 'tool', and a " +
+        "modified one has 'changedFields' with the old value of each in 'previous…'. Not a verdict: installing or " +
+        "updating software changes these too. It cannot save or replace the reference, only the operator can; when " +
+        "none exists the single item says so, which is not a finding that nothing changed. The reference is a file " +
+        "of the user, so a program running as that user could have rewritten it.")]
+    public async Task<McpScanResult> ChangesAsync(
+        [Description("Return only the changes that need attention. False returns every change.")]
+        bool flaggedOnly = false,
+        [Description("Include each change. False returns the counts only.")]
+        bool includeEvidence = false,
+        [Description("Include raw command lines and user paths. Requires WINSIGHT_MCP_ALLOW_SENSITIVE=1 on the server.")]
+        bool includeSensitive = false,
+        [Description("Maximum changes returned, from 1 to 200.")]
+        int maxItems = 50,
+        [Description("Index of the first change to return, for reading in pages.")]
+        int offset = 0,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateDisclosure(includeEvidence, includeSensitive, maxItems, offset);
+
+        return await ProjectAsync(
+            () => scans.RunChangesAsync(flaggedOnly, cancellationToken),
+            includeEvidence,
+            includeSensitive,
+            maxItems,
+            offset).ConfigureAwait(false);
+    }
+
+    [McpServerTool(
         Name = "winsight_overview",
         Title = "Run the balanced WinSight overview",
         ReadOnly = true,

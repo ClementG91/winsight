@@ -130,6 +130,8 @@ public static partial class Adapters
             "alerts" => Alerts(),
             // `winsight av --history`. Like "alerts", WinSight's own record rather than a snapshot.
             "av-history" => CameraMicHistory(),
+            "reference" => SystemReference.CreateDefault().Describe(),
+            "changes" => SystemReference.CreateDefault().Changes(flaggedOnly, progress: null, cancellationToken),
             "actions" => Actions(),
             "rules" => Rules(),
             _ => throw new ArgumentOutOfRangeException(nameof(command), command, "Unknown WinSight tool."),
