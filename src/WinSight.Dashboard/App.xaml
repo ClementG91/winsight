@@ -14,6 +14,8 @@
         <SolidColorBrush x:Key="TextBrush" Color="#0F172A" />
         <SolidColorBrush x:Key="DangerBrush" Color="#B91C1C" />
         <SolidColorBrush x:Key="SuccessBrush" Color="#15803D" />
+        <!-- Sent traffic, beside AccentBrush for received: told apart by every common colour vision. -->
+        <SolidColorBrush x:Key="SentTrafficBrush" Color="#EA580C" />
 
         <!--
             The gutter every group of buttons uses. Buttons carry it as a right/bottom margin and

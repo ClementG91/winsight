@@ -1,3 +1,6 @@
+using System.Globalization;
+
+using WinSight.NetUsage;
 using WinSight.Reporting;
 
 namespace WinSight.Application;
@@ -45,7 +48,7 @@ public static class CliContract
     private static readonly HashSet<string> GlobalOptions = new(StringComparer.OrdinalIgnoreCase)
     {
         "--json", "--flagged", "--watch", "--help", "-h", "--version", "--no-network",
-        "--unsigned", "--nonmicrosoft", "--confirm", "--history",
+        "--unsigned", "--nonmicrosoft", "--confirm", "--history", DaysOption,
     };
 
     /// <summary>
@@ -132,6 +135,8 @@ public static class CliContract
             ? "--watch"
             : HasOption(args, "--history") && !HistoryVerbs.Contains(verb)
             ? "--history"
+            : HasOption(args, DaysOption) && !UsageVerb.Equals(verb, StringComparison.OrdinalIgnoreCase)
+            ? DaysOption
             : null;
     }
 
@@ -143,7 +148,37 @@ public static class CliContract
 
     /// <summary>The verbs an option works with, for the usage message that refuses it elsewhere.</summary>
     public static string VerbsSupporting(string option) =>
-        "--history".Equals(option, StringComparison.OrdinalIgnoreCase) ? "av" : WatchableVerbList;
+        "--history".Equals(option, StringComparison.OrdinalIgnoreCase) ? "av"
+        : DaysOption.Equals(option, StringComparison.OrdinalIgnoreCase) ? UsageVerb
+        : WatchableVerbList;
+
+    /// <summary>The verb that reports network usage, and the only one <c>--days</c> works with.</summary>
+    public const string UsageVerb = "usage";
+
+    private const string DaysOption = "--days";
+
+    /// <summary>
+    /// Reads <c>--days N</c>, the one option that takes a value, and returns the arguments without that
+    /// value: left in place, the number would be taken for a command.
+    /// </summary>
+    /// <returns>No days when the value is missing, repeated, not a number or outside the history.</returns>
+    public static (IReadOnlyList<string> Arguments, int? Days) ReadDays(IReadOnlyList<string> args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        var at = args.ToList().FindIndex(argument => argument.Equals(DaysOption, StringComparison.OrdinalIgnoreCase));
+        if (at < 0)
+        {
+            return (args, Adapters.DefaultUsageDays);
+        }
+        var rest = args.Where((_, index) => index != at + 1).ToList();
+        var once = rest.Count(argument => argument.Equals(DaysOption, StringComparison.OrdinalIgnoreCase)) == 1;
+        return once
+            && at + 1 < args.Count
+            && int.TryParse(args[at + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var days)
+            && days is >= 1 and <= UsagePeriod.MaxDays
+            ? (rest, days)
+            : (rest, null);
+    }
 
     /// <summary>
     /// Whether both the live watch and the recorded past are asked for. Either one winning would drop

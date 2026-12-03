@@ -61,8 +61,8 @@ public sealed class McpProtocolIntegrationTests
             // added without touching either leaves the project advertising a surface it no longer
             // has, which is the drift this suite already caught twice in the descriptions.
             Assert.True(
-                listedTools.Count == 6,
-                $"The server publishes {listedTools.Count} tools; README.md and docs/MCP.md say 6. "
+                listedTools.Count == 7,
+                $"The server publishes {listedTools.Count} tools; README.md and docs/MCP.md say 7. "
                 + "Update both and this assertion together.");
             Assert.All(listedTools, tool =>
             {
@@ -152,6 +152,24 @@ public sealed class McpProtocolIntegrationTests
                 """);
             using var refused = await ReadAsync(process);
             Assert.True(IsFailure(refused), "winsight_process accepted pid 0.");
+
+            // A machine with no recorded traffic, which a CI runner may be, still answers with both
+            // reports: the applications, then today cut by the hour.
+            await SendAsync(process, """
+                {"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"winsight_network_usage","arguments":{"days":1}}}
+                """);
+            using var usage = await ReadAsync(process);
+            var usageResult = usage.RootElement.GetProperty("result").GetProperty("structuredContent");
+            Assert.False(usageResult.GetProperty("evidenceIncluded").GetBoolean());
+            Assert.Equal(
+                ["network-usage", "network-usage-timeline"],
+                usageResult.GetProperty("reports").EnumerateArray().Select(report => report.GetProperty("tool").GetString()));
+
+            await SendAsync(process, """
+                {"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"winsight_network_usage","arguments":{"days":61}}}
+                """);
+            using var tooLong = await ReadAsync(process);
+            Assert.True(IsFailure(tooLong), "winsight_network_usage accepted 61 days.");
 
             await SendAsync(process, """{"jsonrpc":"2.0","id":5,"method":"resources/list","params":{}}""");
             using var resources = await ReadAsync(process);

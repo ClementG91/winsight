@@ -1,6 +1,7 @@
 using System.Globalization;
 using WinSight.Application;
 using WinSight.Firewall;
+using WinSight.NetUsage;
 using WinSight.Reporting;
 
 namespace WinSight.Dashboard;
@@ -22,6 +23,8 @@ public static class DashboardFindingPresenter
             "persistence" => Persistence(item, text),
             "camera-mic" => CameraMic(item, text),
             "camera-mic-history" => CameraMicSession(item, text),
+            "network-usage" => NetworkUsage(item, text),
+            "network-usage-timeline" => NetworkUsageMoment(item, text),
             "processes" => Process(item, text),
             "modules" => Module(item, text),
             "hosts" => Hosts(item, text),
@@ -286,6 +289,63 @@ public static class DashboardFindingPresenter
             Field(item, "app") is { } app
                 ? AvPresenter.Label(app, Field(item, "appName"))
                 : text["UnknownValue"]);
+
+    /// <summary>One application: what it moved, where it is, and its signature.</summary>
+    private static FindingPresentation NetworkUsage(ReportItem item, LocalizationManager text)
+    {
+        if (Field(item, "kind") == CoverageKind)
+        {
+            return IncompleteRead(text);
+        }
+        var app = Field(item, "app") ?? text["UnknownValue"];
+        var executable = Field(item, "kind") == "executable";
+        var title = Field(item, "kind") switch
+        {
+            "executable" => System.IO.Path.GetFileName(app),
+            "system" => text["UsageSystem"],
+            "unattributed" => text["UsageUnattributed"],
+            _ => AvPresenter.Label(app, Field(item, "appName")),
+        };
+        var volumes = UsageVolumes(UsageAmountOf(item), text);
+        return new FindingPresentation(title, WithSignature(executable ? $"{volumes}, {app}" : volumes, item, text));
+    }
+
+    /// <summary>One day or hour, all applications together.</summary>
+    private static FindingPresentation NetworkUsageMoment(ReportItem item, LocalizationManager text)
+    {
+        if (Field(item, "kind") == CoverageKind)
+        {
+            return IncompleteRead(text);
+        }
+        return new FindingPresentation(
+            DateTimeOffset.TryParse(
+                Field(item, "start"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var start)
+                ? UsageMoment(start, Field(item, "kind") == "hour", text)
+                : item.Title,
+            UsageVolumes(UsageAmountOf(item), text));
+    }
+
+    /// <summary>
+    /// The start of a slice, in the clock it was cut in: its offset is the machine's on that day.
+    /// </summary>
+    internal static string UsageMoment(DateTimeOffset start, bool hourly, LocalizationManager text) =>
+        start.ToString(hourly ? "g" : "D", text.Culture);
+
+    internal static string UsageVolumes(UsageAmount amount, LocalizationManager text) =>
+        text.Format("UsageVolumes", Bytes(amount.Received, text), Bytes(amount.Sent, text));
+
+    internal static string Bytes(ulong amount, LocalizationManager text) =>
+        ByteText.Format(amount, text.Culture, text["UsageByteUnits"].Split(' '));
+
+    /// <summary>For an axis, whose amounts are round: "20 GB" rather than "20.0 GB".</summary>
+    internal static string RoundBytes(ulong amount, LocalizationManager text) =>
+        ByteText.Format(amount, text.Culture, text["UsageByteUnits"].Split(' '), "0.#");
+
+    private static UsageAmount UsageAmountOf(ReportItem item) =>
+        new(BytesField(item, "receivedBytes"), BytesField(item, "sentBytes"));
+
+    private static ulong BytesField(ReportItem item, string field) =>
+        ulong.TryParse(Field(item, field), NumberStyles.None, CultureInfo.InvariantCulture, out var bytes) ? bytes : 0;
 
     private static string? LocalTime(ReportItem item, string field, LocalizationManager text) =>
         DateTimeOffset.TryParse(

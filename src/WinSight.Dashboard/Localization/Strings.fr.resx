@@ -165,6 +165,32 @@
   <data name="ToolNetworkShort" xml:space="preserve"><value>Programmes connectés à Internet</value></data>
   <data name="ToolNetworkDescription" xml:space="preserve"><value>Relie les connexions TCP/UDP aux programmes qui les ont ouvertes et à leur signature numérique.</value></data>
   <data name="ToolNetworkGuidance" xml:space="preserve"><value>Une connexion externe n’est pas forcément malveillante. Vérifiez d’abord le programme, son chemin et sa signature.</value></data>
+  <data name="ToolUsageLabel" xml:space="preserve"><value>Trafic réseau</value></data>
+  <data name="ToolUsageShort" xml:space="preserve"><value>Ce que chaque application a reçu et envoyé</value></data>
+  <data name="ToolUsageDescription" xml:space="preserve"><value>Le volume reçu et envoyé par chaque application, par jour ou par heure, d’après l’historique que Windows tient déjà. WinSight ne capture rien : cet historique ne contient ni adresse ni contenu.</value></data>
+  <data name="ToolUsageGuidance" xml:space="preserve"><value>Un gros volume ne prouve rien à lui seul : une sauvegarde ou le téléchargement d’un jeu se ressemblent. Regardez d’abord une application inconnue, ou une application qui envoie bien plus qu’elle ne reçoit, puis vérifiez sa signature et son emplacement.</value></data>
+  <data name="UsageByteUnits" xml:space="preserve"><value>o Ko Mo Go To</value></data>
+  <data name="UsageVolumes" xml:space="preserve"><value>reçu {0}, envoyé {1}</value></data>
+  <data name="UsageSystem" xml:space="preserve"><value>Noyau Windows (System)</value></data>
+  <data name="UsageUnattributed" xml:space="preserve"><value>Trafic que Windows n’attribue à aucune application</value></data>
+  <data name="UsagePeriod" xml:space="preserve"><value>Période</value></data>
+  <data name="UsagePeriodTooltip" xml:space="preserve"><value>La nouvelle période s’applique quand vous relancez l’analyse.</value></data>
+  <data name="UsagePeriodToday" xml:space="preserve"><value>Aujourd’hui, par heure</value></data>
+  <data name="UsagePeriodDays" xml:space="preserve"><value>{0} derniers jours</value></data>
+  <data name="UsageDayFormat" xml:space="preserve"><value>d MMM</value></data>
+  <data name="UsageAllApps" xml:space="preserve"><value>Toutes les applications</value></data>
+  <data name="UsageFollowApp" xml:space="preserve"><value>Graphique de l’application choisie</value></data>
+  <data name="UsageFollowAppTooltip" xml:space="preserve"><value>Choisissez d’abord une application dans la liste. La première fois, WinSight lit chaque jour ou chaque heure, ce qui prend quelques secondes ; ensuite, il suffit de choisir une autre application.</value></data>
+  <data name="UsageReadingTimelines" xml:space="preserve"><value>Lecture du trafic de chaque application dans le temps…</value></data>
+  <data name="UsageChartTitle" xml:space="preserve"><value>{0} : {1}</value></data>
+  <data name="UsageChartPerDay" xml:space="preserve"><value>Graphique du trafic par jour. {0}. Les valeurs sont aussi dans la liste des résultats.</value></data>
+  <data name="UsageChartPerHour" xml:space="preserve"><value>Graphique du trafic par heure. {0}. Les valeurs sont aussi dans la liste des résultats.</value></data>
+  <data name="UsageReceived" xml:space="preserve"><value>Reçu</value></data>
+  <data name="UsageSent" xml:space="preserve"><value>Envoyé</value></data>
+  <data name="UsageReadout" xml:space="preserve"><value>{0} : {1}</value></data>
+  <data name="UsageReadoutHint" xml:space="preserve"><value>Survolez une colonne, ou utilisez les flèches du clavier, pour lire ses valeurs.</value></data>
+  <data name="UsageVpnNote" xml:space="preserve"><value>Plusieurs connexions ont transporté du trafic. Avec un VPN, les mêmes données comptent deux fois : pour l’application et pour le programme du VPN.</value></data>
+  <data name="UsageIncompleteNote" xml:space="preserve"><value>Windows a refusé une partie de cet historique : les volumes réels sont plus élevés.</value></data>
   <data name="ToolDnsLabel" xml:space="preserve"><value>Noms de domaine (DNS)</value></data>
   <data name="ToolDnsShort" xml:space="preserve"><value>Sites récemment contactés</value></data>
   <data name="ToolDnsDescription" xml:space="preserve"><value>Affiche le cache DNS Windows : les noms de domaine récemment résolus par la machine.</value></data>

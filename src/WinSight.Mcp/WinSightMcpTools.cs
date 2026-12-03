@@ -2,6 +2,7 @@ using System.ComponentModel;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using WinSight.Application;
+using WinSight.NetUsage;
 using WinSight.Reporting;
 
 namespace WinSight.Mcp;
@@ -126,6 +127,49 @@ public sealed class WinSightMcpTools(
         // known condition into an unexplained protocol failure.
         return await ProjectAsync(
             async () => [await scans.RunProcessAsync(pid, cancellationToken).ConfigureAwait(false)],
+            includeEvidence,
+            includeSensitive,
+            maxItems,
+            offset).ConfigureAwait(false);
+    }
+
+    [McpServerTool(
+        Name = "winsight_network_usage",
+        Title = "Read network traffic per application",
+        ReadOnly = true,
+        Idempotent = true,
+        Destructive = false,
+        OpenWorld = false,
+        UseStructuredContent = true)]
+    [Description(
+        "How much each application received and sent over the last days, from the history Windows keeps, and the " +
+        "total per day, or per hour when days is 1. Two reports: 'network-usage' lists applications, largest first; " +
+        "'network-usage-timeline' lists the days or hours, oldest first. Nothing is captured, and there is no " +
+        "address or content in this history: use winsight_scan with 'net' for current connections. A volume is not " +
+        "evidence of exfiltration, so every item is informational. Traffic through a VPN is counted twice, for the " +
+        "application and for the VPN program.")]
+    public async Task<McpScanResult> NetworkUsageAsync(
+        [Description("Today and the days before it, from 1 to 60.")]
+        int days = Adapters.DefaultUsageDays,
+        [Description("Include each application and each day or hour. False returns the summaries only.")]
+        bool includeEvidence = false,
+        [Description("Include raw user paths. Requires WINSIGHT_MCP_ALLOW_SENSITIVE=1 on the server.")]
+        bool includeSensitive = false,
+        [Description("Maximum evidence items returned per report, from 1 to 200.")]
+        int maxItems = 50,
+        [Description("Index of the first evidence item to return per report, for reading in pages.")]
+        int offset = 0,
+        CancellationToken cancellationToken = default)
+    {
+        if (days is < 1 or > UsagePeriod.MaxDays)
+        {
+            throw new McpException($"Days must be between 1 and {UsagePeriod.MaxDays}.");
+        }
+
+        ValidateDisclosure(includeEvidence, includeSensitive, maxItems, offset);
+
+        return await ProjectAsync(
+            () => scans.RunNetworkUsageAsync(days, cancellationToken),
             includeEvidence,
             includeSensitive,
             maxItems,

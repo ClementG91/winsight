@@ -10,6 +10,12 @@
 - `winsight av --history` and a new dashboard view: when the camera and microphone were used, by what and
   for how long. It is rebuilt from the alert journal, and a start or an end that was not recorded is said to be missing.
 
+- Network usage: `winsight usage [--days 1..60]`, a dashboard view with a chart, and the MCP tool
+  `winsight_network_usage` show what each application received and sent, per day or per hour, from the
+  history Windows already keeps. Nothing is captured, elevation is not needed, and there is no address or
+  content in it. The dashboard can also chart one application. Every item is informational: a volume is
+  not a detection.
+
 ### Changed
 
 - Alert journal: when it is full, camera/microphone entries beyond 200 are removed first, so an app that

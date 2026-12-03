@@ -47,6 +47,10 @@ public partial class MainWindow
                     cancellation.Token);
                 _reportCache.StoreOverview(reports, flaggedOnly);
             }
+            else if (IsUsage(tool))
+            {
+                await ScanUsageAsync(cancellation.Token);
+            }
             else
             {
                 var report = await Task.Run(
@@ -65,33 +69,21 @@ public partial class MainWindow
         }
         catch (OperationCanceledException)
         {
-            _reportCache.Remove(tool, flaggedOnly);
-            if (tool.Command == FirewallServiceAdapter.ReportTool)
-            {
-                _latestFirewallView = null;
-            }
+            ForgetResult(tool, flaggedOnly);
             ShowToolContext(tool);
             SummaryText.Text = Text["ScanCancelledSummary"];
             ProgressText.Text = Text["ProgressCancelled"];
         }
         catch (UnauthorizedAccessException)
         {
-            _reportCache.Remove(tool, flaggedOnly);
-            if (tool.Command == FirewallServiceAdapter.ReportTool)
-            {
-                _latestFirewallView = null;
-            }
+            ForgetResult(tool, flaggedOnly);
             ShowToolContext(tool);
             SummaryText.Text = Text["InsufficientSummary"];
             ProgressText.Text = Text["ProgressInsufficient"];
         }
         catch (Exception ex)
         {
-            _reportCache.Remove(tool, flaggedOnly);
-            if (tool.Command == FirewallServiceAdapter.ReportTool)
-            {
-                _latestFirewallView = null;
-            }
+            ForgetResult(tool, flaggedOnly);
             ShowToolContext(tool);
             SummaryText.Text = Text.Format(
                 "ScanFailed", UntrustedDisplayText.Neutralize(ex.Message));
@@ -108,8 +100,25 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>Drops the result a failed or stopped scan would otherwise leave looking current.</summary>
+    private void ForgetResult(DashboardTool tool, bool flaggedOnly)
+    {
+        _reportCache.Remove(tool, flaggedOnly);
+        if (tool.Command == FirewallServiceAdapter.ReportTool)
+        {
+            _latestFirewallView = null;
+        }
+        if (IsUsage(tool))
+        {
+            _reportCache.Remove(tool, !flaggedOnly);
+            ForgetUsage();
+        }
+    }
+
     private void SetScanningState(DashboardTool tool, bool scanning)
     {
+        UsagePeriodPicker.IsEnabled = !scanning;
+        OfferToFollow(!scanning);
         ScanButton.IsEnabled = !scanning;
         ToolPicker.IsEnabled = !scanning;
         FlaggedOnly.IsEnabled = !scanning;
@@ -228,6 +237,8 @@ public partial class MainWindow
             UpdateFirewallEnableControl(_latestFirewallView);
         }
 
+        ShowUsagePanel(tool);
+
         if (!selection.Available)
         {
             _visibleReports = [];
@@ -310,6 +321,7 @@ public partial class MainWindow
 
     private void ResultsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        FollowSelectedUsage(ResultsGrid.SelectedItem as FindingView);
         if (ResultsGrid.SelectedItem is not FindingView finding)
         {
             CopyButton.IsEnabled = false;

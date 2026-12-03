@@ -103,6 +103,9 @@ public sealed class LocalizationTests
         "ProgressFormat",
         "ResultsSummary",
         "SensorItemTitle",
+        "UsageByteUnits", // Spanish writes B, KB, MB as English does
+        "UsageChartTitle",
+        "UsageReadout",
         // Windows mechanism names. Translating these would stop an operator finding them in
         // regedit, Autoruns or Microsoft's own documentation.
         "PersistenceVectorActiveSetup",

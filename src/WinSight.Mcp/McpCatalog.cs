@@ -42,6 +42,8 @@ public static class McpCatalog
         "protection already flagged (history, not a fresh scan). winsight_process gathers everything known about " +
         "one pid — image, signature, parent, loaded modules and live connections — and is the right way to follow " +
         "up a process another scanner named, rather than re-running whole scanners and joining them by hand. " +
+        "winsight_network_usage reads how much each application received and sent over past days; a large volume " +
+        "is a fact to relate, never proof of exfiltration. " +
         "The winsight://verdict-model resource states how to read a finding without overstating it; consult it " +
         "before describing a specific item. winsight_outbound_firewall reports the posture of " +
         "WinSight's own opt-in outbound firewall, which is a different subject from the 'firewall' scanner: that " +
@@ -159,6 +161,13 @@ public static class McpCatalog
         filtered only when `effectiveState` is `Active`; `Degraded` means enforcement was requested
         and is not filtering. When `available` is false, WinSight could not verify the service —
         that is not a finding that outbound filtering is off.
+
+        ## A traffic volume is not exfiltration
+
+        `network-usage` says how much an application moved, never where to or what. A backup, a game
+        download and a theft can have the same volume. Through a VPN the same data appears twice, for
+        the application and for the VPN program: do not add them. An application without a path or a
+        signature there was not checked, which is not the same as unsigned.
 
         ## An alert with no author says why it has none
 

@@ -105,6 +105,26 @@ public sealed class McpPromptsAndGuardsTests
         Assert.Contains("between 1 and 200", error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(61)]
+    public async Task NetworkUsageTool_RefusesDaysWindowsDoesNotKeep(int days)
+    {
+        var error = await Assert.ThrowsAsync<McpException>(() => Tools().NetworkUsageAsync(days));
+
+        Assert.Contains("between 1 and 60", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task NetworkUsageTool_RefusesSensitiveEvidenceWhenTheServerGateIsClosed()
+    {
+        var error = await Assert.ThrowsAsync<McpException>(() =>
+            Tools().NetworkUsageAsync(includeEvidence: true, includeSensitive: true));
+
+        Assert.Contains("WINSIGHT_MCP_ALLOW_SENSITIVE", error.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>The verdict model has to state the distinction it exists for.</summary>
     [Fact]
     public void VerdictModelResource_SaysWhatFileMissingDoesNotMean()

@@ -155,7 +155,7 @@ try
         params = @{ _meta = $statelessMeta }
     }
     $statelessTools = @((Receive-McpResponse -ExpectedId 101).result.tools | ForEach-Object { $_.name })
-    foreach ($expected in @("winsight_get_capabilities", "winsight_overview", "winsight_scan", "winsight_process", "winsight_alerts", "winsight_outbound_firewall"))
+    foreach ($expected in @("winsight_get_capabilities", "winsight_overview", "winsight_scan", "winsight_process", "winsight_network_usage", "winsight_alerts", "winsight_outbound_firewall"))
     {
         if ($statelessTools -notcontains $expected)
         {
@@ -193,7 +193,7 @@ try
     Send-McpMessage @{ jsonrpc = "2.0"; id = 2; method = "tools/list"; params = @{} }
     $toolList = Receive-McpResponse -ExpectedId 2
     $tools = @($toolList.result.tools)
-    $expectedTools = @("winsight_get_capabilities", "winsight_overview", "winsight_scan", "winsight_process", "winsight_alerts", "winsight_outbound_firewall")
+    $expectedTools = @("winsight_get_capabilities", "winsight_overview", "winsight_scan", "winsight_process", "winsight_network_usage", "winsight_alerts", "winsight_outbound_firewall")
     if ($tools.Count -ne $expectedTools.Count)
     {
         throw "Expected $($expectedTools.Count) MCP tools, got $($tools.Count)."
@@ -276,6 +276,20 @@ try
         $processReports[0].summary -notmatch "not running")
     {
         throw "MCP process tool did not report an absent pid honestly."
+    }
+
+    # Two reports, whatever the machine has recorded: the applications, then the hours of today.
+    Send-McpMessage @{
+        jsonrpc = "2.0"
+        id = 10
+        method = "tools/call"
+        params = @{ name = "winsight_network_usage"; arguments = @{ days = 1 } }
+    }
+    $usage = Receive-McpResponse -ExpectedId 10 -TimeoutMs 100000
+    $usageTools = @($usage.result.structuredContent.reports | ForEach-Object { $_.tool }) -join ","
+    if ($usage.result.structuredContent.evidenceIncluded -or $usageTools -ne "network-usage,network-usage-timeline")
+    {
+        throw "MCP network usage tool did not return its two summary-only reports."
     }
 
     # Prompts carry the two interpretation rules whose wrong answer reads as a confident one, so an

@@ -168,6 +168,32 @@
   <data name="ToolNetworkShort" xml:space="preserve"><value>Programs connected to the Internet</value></data>
   <data name="ToolNetworkDescription" xml:space="preserve"><value>Links TCP/UDP connections to the programs that opened them and to their digital signatures.</value></data>
   <data name="ToolNetworkGuidance" xml:space="preserve"><value>An external connection is not necessarily malicious. First check the program, its path and its signature.</value></data>
+  <data name="ToolUsageLabel" xml:space="preserve"><value>Network usage</value></data>
+  <data name="ToolUsageShort" xml:space="preserve"><value>What each application received and sent</value></data>
+  <data name="ToolUsageDescription" xml:space="preserve"><value>How much each application received and sent, per day or per hour, from the history Windows already keeps. WinSight captures nothing: there is no address and no content in this history.</value></data>
+  <data name="ToolUsageGuidance" xml:space="preserve"><value>A large volume proves nothing by itself: a backup or a game download looks the same. Look first at an application you do not recognize, or one that sends far more than it receives, then check its signature and location.</value></data>
+  <data name="UsageByteUnits" xml:space="preserve"><value>B KB MB GB TB</value></data>
+  <data name="UsageVolumes" xml:space="preserve"><value>received {0}, sent {1}</value></data>
+  <data name="UsageSystem" xml:space="preserve"><value>Windows kernel (System)</value></data>
+  <data name="UsageUnattributed" xml:space="preserve"><value>Traffic Windows does not attribute to any application</value></data>
+  <data name="UsagePeriod" xml:space="preserve"><value>Period</value></data>
+  <data name="UsagePeriodTooltip" xml:space="preserve"><value>The new period applies when you run the analysis again.</value></data>
+  <data name="UsagePeriodToday" xml:space="preserve"><value>Today, by the hour</value></data>
+  <data name="UsagePeriodDays" xml:space="preserve"><value>Last {0} days</value></data>
+  <data name="UsageDayFormat" xml:space="preserve"><value>MMM d</value></data>
+  <data name="UsageAllApps" xml:space="preserve"><value>All applications</value></data>
+  <data name="UsageFollowApp" xml:space="preserve"><value>Chart the selected application</value></data>
+  <data name="UsageFollowAppTooltip" xml:space="preserve"><value>Select an application in the list first. The first time, WinSight reads every day or hour, which takes a few seconds; then selecting another application is enough.</value></data>
+  <data name="UsageReadingTimelines" xml:space="preserve"><value>Reading the traffic of each application over time…</value></data>
+  <data name="UsageChartTitle" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="UsageChartPerDay" xml:space="preserve"><value>Traffic chart per day. {0}. The values are also in the results list.</value></data>
+  <data name="UsageChartPerHour" xml:space="preserve"><value>Traffic chart per hour. {0}. The values are also in the results list.</value></data>
+  <data name="UsageReceived" xml:space="preserve"><value>Received</value></data>
+  <data name="UsageSent" xml:space="preserve"><value>Sent</value></data>
+  <data name="UsageReadout" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="UsageReadoutHint" xml:space="preserve"><value>Point at a column, or use the arrow keys, to read its values.</value></data>
+  <data name="UsageVpnNote" xml:space="preserve"><value>Several connections carried traffic. Through a VPN, the same data is counted twice: for the application and for the VPN program.</value></data>
+  <data name="UsageIncompleteNote" xml:space="preserve"><value>Windows refused part of this history: the real volumes are higher.</value></data>
   <data name="ToolDnsLabel" xml:space="preserve"><value>Domain names (DNS)</value></data>
   <data name="ToolDnsShort" xml:space="preserve"><value>Sites contacted recently</value></data>
   <data name="ToolDnsDescription" xml:space="preserve"><value>Shows the Windows DNS cache: domain names recently resolved by this computer.</value></data>

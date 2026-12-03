@@ -57,6 +57,7 @@ public static partial class CliHelp
           winsight [suspend|resume|terminate] <pid>  act on a process (needs --confirm)
           winsight rules                          allow rules in force (read-only)
           winsight [restore|revoke] <id>          undo a block or an allow (needs --confirm)
+          winsight usage [--days 1..60]           what each application received and sent (default: 7 days)
           winsight presence                       when this machine woke, and whether anyone was there
           winsight mcp                            local read-only MCP stdio server
           winsight av --watch                     live camera/mic alerts, naming the process

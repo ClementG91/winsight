@@ -34,7 +34,14 @@ internal sealed class DashboardReportCache
     public void Store(ToolReport report, bool flaggedOnly)
     {
         ArgumentNullException.ThrowIfNull(report);
-        _reports[Key(report.Tool, flaggedOnly)] = new CacheEntry([report], _utcNow());
+        Store([report], flaggedOnly);
+    }
+
+    /// <summary>Several reports that are one result, kept under the name of the first.</summary>
+    public void Store(IReadOnlyList<ToolReport> reports, bool flaggedOnly)
+    {
+        ArgumentNullException.ThrowIfNull(reports);
+        _reports[Key(reports[0].Tool, flaggedOnly)] = new CacheEntry(reports, _utcNow());
     }
 
     public void Remove(DashboardTool tool, bool flaggedOnly)
