@@ -50,6 +50,7 @@ public enum McpScanner
     [JsonStringEnumMemberName("drivers")] Drivers,
     [JsonStringEnumMemberName("hijack")] Hijack,
     [JsonStringEnumMemberName("presence")] Presence,
+    [JsonStringEnumMemberName("netconfig")] NetConfig,
 }
 
 /// <summary>
@@ -68,9 +69,8 @@ internal sealed class McpScannerJsonConverter : JsonStringEnumConverter<McpScann
 public static class McpScanners
 {
     /// <summary>
-    /// The canonical command name for a scanner. Every member is a single word, so the camel-case
-    /// policy the converter applies and this lower-casing produce the same string — which
-    /// <c>McpCatalogTests</c> asserts by round-tripping rather than by assuming.
+    /// The canonical command name for a scanner: the member in lower case, which is also the wire
+    /// name spelled on it. <c>McpScannerTests</c> asserts that they agree rather than assuming it.
     /// </summary>
     public static string Command(McpScanner scanner) =>
         scanner.ToString().ToLowerInvariant();

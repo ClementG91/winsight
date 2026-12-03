@@ -12,11 +12,11 @@ namespace WinSight.Application;
 public static partial class Adapters
 {
     public static IReadOnlySet<string> SnapshotCommands { get; } = new HashSet<string>(
-        ["persistence", "av", "net", "dns", "firewall", "processes", "modules", "extensions", "certs", "hosts", "input", "drivers", "integrity", "hijack", "presence"],
+        ["persistence", "av", "net", "dns", "firewall", "processes", "modules", "extensions", "certs", "hosts", "input", "drivers", "integrity", "hijack", "presence", "netconfig"],
         StringComparer.OrdinalIgnoreCase);
 
     public static IReadOnlyList<string> OverviewCommands { get; } =
-        ["persistence", "av", "net", "dns", "extensions", "hosts", "certs", "input", "integrity", "hijack"];
+        ["persistence", "av", "net", "dns", "netconfig", "extensions", "hosts", "certs", "input", "integrity", "hijack"];
 
     // One caching verifier shared across tools, so the same system binaries checked
     // by both persistence and connections in a single `all` run are verified once.
@@ -112,6 +112,7 @@ public static partial class Adapters
             "av" or "avmonitor" => CameraMic(flaggedOnly),
             "net" or "netmonitor" => Connections(flaggedOnly, allowNetworkLookups, cancellationToken),
             "dns" => Dns(flaggedOnly),
+            "netconfig" => NetworkConfig(flaggedOnly, cancellationToken),
             "firewall" or "fw" => Firewall(flaggedOnly),
             "processes" or "ps" => Processes(flaggedOnly, cancellationToken),
             "modules" or "dll" => Modules(flaggedOnly, cancellationToken),

@@ -22,6 +22,7 @@ public partial class MainWindow
     private void StartGuardian()
     {
         StartCameraMicWatch();
+        RestoreNetworkAppAlerts();
         StartAttribution();
         SweepOrphanedDecoys();
         _guardian.Detected += OnGuardianDetected;
@@ -257,6 +258,7 @@ public partial class MainWindow
             GuardianHost.Health(_guardianStarted, _guardianStartFailed, guardianCoverage, guardianDiagnostics),
             _avWatch.Health(enabled: _cameraMicStarted),
             RansomwareHost.Health(ransomware, requestedWhenOff: 0),
+            NetworkAppWatch.Health(_networkApps),
         };
         var attributionHealth = _attribution?.Health;
         if (attributionHealth is not null)

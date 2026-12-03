@@ -41,6 +41,7 @@ public static class DashboardTools
         Tool("Network", "net", "connections", DashboardWindowsAction.Network),
         Tool("Usage", "usage", "network-usage", DashboardWindowsAction.NetworkSettings),
         Tool("Dns", "dns", "dns", DashboardWindowsAction.NetworkSettings),
+        Tool("NetConfig", "netconfig", "netconfig", DashboardWindowsAction.NetworkSettings),
         Tool("Firewall", "firewall", "firewall", DashboardWindowsAction.Firewall),
         Tool("OutboundFirewall", "outbound-firewall", "outbound-firewall", DashboardWindowsAction.Firewall),
         Tool("Processes", "processes", "processes", DashboardWindowsAction.Processes),

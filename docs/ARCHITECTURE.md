@@ -20,6 +20,7 @@ winsight/
     WinSight.AvMonitor/       # camera/mic history + live transitions
     WinSight.NetMonitor/      # IP Helper connections + DNS cache/ETW
     WinSight.NetUsage/        # traffic per application over time, from Windows' own history
+    WinSight.NetConfig/       # DNS servers, proxies and proxy scripts, from the registry
     WinSight.Attribution/     # elevated ETW write attribution
     WinSight.Processes/       # process inventory
     WinSight.Modules/         # loaded-module inventory
@@ -73,7 +74,12 @@ Paths, process names, domains and other forensic values are never rewritten.
   `Windows.Networking.Connectivity` (`GetAttributedNetworkUsageAsync`, `GetNetworkUsageAsync`). No
   capture, driver, service or elevation. Windows has no per-application timeline: the dashboard asks
   for each day or hour separately, on demand, and can be stopped.
-- **Changes**, no new reading of Windows: `SystemReference` keeps the JSON report of ten checks in
+- **New on the network**, `NetworkAppWatch` looks at the same history every minute while the dashboard runs
+  and the switch is on, and compares it with `known-network-apps.json`. The connection table would miss
+  a connection shorter than its polling; the history does not.
+- **Network settings**, registry reads only, machine and current user. When a proxy points at this
+  computer, the connection table says which program listens there and its signature is checked.
+- **Changes**, no new reading of Windows: `SystemReference` keeps the JSON report of eleven checks in
   `%LocalAppData%\WinSight\reference.json`, and `ReportComparison` compares it with the same checks run
   again. Each check has a rule that names the fields identifying an item and the few whose change
   counts. A test fails when a scanner is added without deciding whether it can be compared.

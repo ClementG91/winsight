@@ -75,8 +75,8 @@ PowerShell, `cmd.exe`, an HTTP relay or a network tunnel.
 | `winsight_scan` | Runs one named scanner, including large opt-in inventories. | Summaries/counts; noteworthy-only. |
 | `winsight_process` | Everything WinSight knows about one pid — image, signature, parent, loaded-module counts with the unsigned ones named, and live external connections — gathered in one view. | Summary and counts. |
 | `winsight_network_usage` | What each application received and sent over `days` (1 to 60, default 7), and the total per day, or per hour for one day. Read from the history Windows keeps; nothing is captured. Every item is informational. | Summaries/counts. |
-| `winsight_changes` | What was added, removed or modified since the operator saved a reference of this computer, from ten checks run again. It cannot save or replace the reference. | Summaries/counts. |
-| `winsight_alerts` | Reads WinSight's own real-time detection journal (persistence, ransomware activity and camera/microphone use its background protection recorded, including while unattended). A camera/microphone entry also carries `app`, `appName`, `processes` and `noProcess`. History, not a live scan. | Summaries/counts; noteworthy-only. |
+| `winsight_changes` | What was added, removed or modified since the operator saved a reference of this computer, from eleven checks run again. It cannot save or replace the reference. | Summaries/counts. |
+| `winsight_alerts` | Reads WinSight's own real-time detection journal (persistence, ransomware activity, camera/microphone use and applications new to the network that its background protection recorded, including while unattended). A camera/microphone entry also carries `app`, `appName`, `processes` and `noProcess`. History, not a live scan. | Summaries/counts; noteworthy-only. |
 | `winsight_outbound_firewall` | Reads the posture of WinSight's own opt-in outbound firewall service: reachability, requested mode, effective runtime state, applications awaiting a decision and stored per-application policies. Distinct from the `firewall` scanner, which inventories Microsoft Defender Firewall rules. | Posture summary and counts. |
 
 Two fields of the posture report are deliberately separate and must not be merged
@@ -170,6 +170,8 @@ user's placeholder plus a fragment of that name - and command/command-line field
 omitted. Only one scan runs at a time and a scan has a 90-second safety limit.
 The `av` scanner asks Windows for the readable name of Store apps (`appName`). Its publisher chose that
 name, so it can imitate another app: `packageFamily` is the identifier to rely on.
+The `netconfig` scanner reads the registry and contacts nothing. Passwords in a proxy address are masked
+before they reach the report, with or without `includeSensitive`.
 `winsight_alerts` reads WinSight's own journal rather than scanning, so it is not queued
 behind a running scan; it has a bound of its own.
 

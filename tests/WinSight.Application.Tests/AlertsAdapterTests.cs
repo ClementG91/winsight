@@ -34,10 +34,13 @@ public sealed class AlertsAdapterTests
     public void Alerts_EveryDetectionIsNotable_AndOnlyACoverageNoticeIsNot()
     {
         // Everything in the journal is something WinSight considered worth interrupting for, except
-        // Guardian's coverage notice (RA-03), which records entries it cannot date.
+        // Guardian's coverage notice (RA-03), which records entries it cannot date, and the new network
+        // applications, which have their own severities.
         var report = Adapters.Alerts(max: 50);
 
-        Assert.All(report.Items, item => Assert.Equal(
+        var others = report.Items.Where(
+            item => item.Fields.GetValueOrDefault("source") != NetworkAppAlerts.Source);
+        Assert.All(others, item => Assert.Equal(
             item.Fields.GetValueOrDefault("kind") == GuardianHost.CoverageGainKind
                 && item.Fields.GetValueOrDefault("source") == "Guardian"
                 ? Severity.Unverified

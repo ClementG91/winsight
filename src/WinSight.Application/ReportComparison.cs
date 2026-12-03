@@ -64,6 +64,8 @@ public static class ReportComparison
         ["certificates"] = new(
             "certs", Key: ["store", "thumbprint"], Compared: ["risks", "hasPrivateKey", "userInstalled"]),
         ["hosts"] = new("hosts", Key: ["hostname", "ip"], Compared: []),
+        ["netconfig"] = new(
+            "netconfig", Key: ["scope", "kind", "subject"], Compared: ["value", "image", .. Signed]),
         ["input"] = new("input", Key: ["stack", "position", "name"], Compared: ["image", .. Signed, "concern"]),
         ["integrity"] = new(
             "integrity", Key: ["protection"], Compared: ["state", "concern", "registeredAntivirus"]),

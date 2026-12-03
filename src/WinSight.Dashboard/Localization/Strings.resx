@@ -237,9 +237,29 @@
   <data name="ToolHostsShort" xml:space="preserve"><value>Local website redirects</value></data>
   <data name="ToolHostsDescription" xml:space="preserve"><value>Detects redirects that may hijack a website or block security and update services.</value></data>
   <data name="ToolHostsGuidance" xml:space="preserve"><value>Ad blockers also use this file. Check the domain and address before changing anything.</value></data>
+  <data name="ToolNetConfigLabel" xml:space="preserve"><value>DNS and proxy settings</value></data>
+  <data name="ToolNetConfigShort" xml:space="preserve"><value>Where names and traffic are sent</value></data>
+  <data name="ToolNetConfigDescription" xml:space="preserve"><value>The DNS servers, proxies and proxy scripts in force, from the Windows registry. Nothing is contacted, and passwords are never shown.</value></data>
+  <data name="ToolNetConfigGuidance" xml:space="preserve"><value>A VPN, an ad blocker or a company often sets these. Look at a proxy or a DNS server nobody here chose, and at the program behind a proxy on this computer.</value></data>
+  <data name="NetConfigManualDns" xml:space="preserve"><value>DNS servers, set by hand</value></data>
+  <data name="NetConfigDhcpDns" xml:space="preserve"><value>DNS servers, from the network</value></data>
+  <data name="NetConfigPolicyDns" xml:space="preserve"><value>DNS servers, by policy</value></data>
+  <data name="NetConfigNameRule" xml:space="preserve"><value>DNS servers for some names</value></data>
+  <data name="NetConfigProxy" xml:space="preserve"><value>Proxy</value></data>
+  <data name="NetConfigAutoConfig" xml:space="preserve"><value>Proxy script</value></data>
+  <data name="NetConfigServiceProxy" xml:space="preserve"><value>Proxy of Windows services</value></data>
+  <data name="NetConfigProxyVariable" xml:space="preserve"><value>Proxy variable</value></data>
+  <data name="NetConfigScope_user" xml:space="preserve"><value>this user</value></data>
+  <data name="NetConfigScope_machine" xml:space="preserve"><value>this computer</value></data>
+  <data name="NetConfigScope_policy" xml:space="preserve"><value>policy</value></data>
+  <data name="NetConfigConcernPlainHttpScript" xml:space="preserve"><value>fetched without encryption: whoever is on the way can choose the proxy</value></data>
+  <data name="NetConfigConcernLocalProxyIdle" xml:space="preserve"><value>on this computer, where no program listens on that port now</value></data>
+  <data name="NetConfigConcernLocalProxyUnsigned" xml:space="preserve"><value>on this computer, run by {0}, which no trusted publisher signed</value></data>
+  <data name="NetConfigConcernLocalProxyUnverified" xml:space="preserve"><value>on this computer, run by {0}, which could not be checked</value></data>
+  <data name="NetConfigConcernLocalProxySigned" xml:space="preserve"><value>on this computer, run by {0}, signed by {1}</value></data>
   <data name="ToolAlertsLabel" xml:space="preserve"><value>Recent alerts</value></data>
   <data name="ToolAlertsShort" xml:space="preserve"><value>What was detected while you were away</value></data>
-  <data name="ToolAlertsDescription" xml:space="preserve"><value>The recorded history of real-time detections: new startup items, ransomware-like file activity, and camera or microphone use. Every alert is written here the moment it fires, so one you missed is not lost.</value></data>
+  <data name="ToolAlertsDescription" xml:space="preserve"><value>The recorded history of real-time detections: new startup items, ransomware-like file activity, camera or microphone use, and applications new to the network when you asked for them. Every alert is written here the moment it fires, so one you missed is not lost.</value></data>
   <data name="ToolAlertsGuidance" xml:space="preserve"><value>Windows can hide notification banners (Do not disturb, or after several in a row), so this list is the reliable record — not the banners. It is stored only on this PC.</value></data>
   <data name="UnknownValue" xml:space="preserve"><value>Unknown</value></data>
   <data name="NoImage" xml:space="preserve"><value>Image path unavailable</value></data>
@@ -407,6 +427,23 @@
   <data name="DnsFromCache" xml:space="preserve"><value>answered from the local cache</value></data>
   <data name="DnsFromNetwork" xml:space="preserve"><value>resolved over the network</value></data>
   <data name="DnsInResolverCache" xml:space="preserve"><value>in the resolver cache</value></data>
+  <data name="NetworkAppAlertsToggle" xml:space="preserve"><value>Tell me when an application uses the network for the first time</value></data>
+  <data name="NetworkAppAlertsTooltip" xml:space="preserve"><value>Reads the usage history Windows keeps, once a minute while WinSight is open, and checks the signature of each new program. Nothing is blocked. The applications of the last 60 days are learned without an alert.</value></data>
+  <data name="NetworkAppsTitle" xml:space="preserve"><value>First network use</value></data>
+  <data name="NetworkAppsLearnedTitle" xml:space="preserve"><value>New network applications will be announced</value></data>
+  <data name="NetworkAppsMore" xml:space="preserve"><value>and {0} more</value></data>
+  <data name="NetworkAppTrustSigned" xml:space="preserve"><value>signed</value></data>
+  <data name="NetworkAppTrustPackage" xml:space="preserve"><value>Store app</value></data>
+  <data name="NetworkAppTrustUnsigned" xml:space="preserve"><value>not signed by a trusted publisher</value></data>
+  <data name="NetworkAppTrustUnverified" xml:space="preserve"><value>could not be checked</value></data>
+  <data name="AlertNetworkAppsLearned" xml:space="preserve"><value>Applications already using the network, learned without an alert: {0}</value></data>
+  <data name="AlertNewAppsNotListed" xml:space="preserve"><value>Other new applications at the same time: {0}. The Network usage tool lists them.</value></data>
+  <data name="AlertKindNewSignedApp" xml:space="preserve"><value>first network use, signed</value></data>
+  <data name="AlertKindNewStoreApp" xml:space="preserve"><value>first network use, Store app</value></data>
+  <data name="AlertKindNewUnsignedApp" xml:space="preserve"><value>first network use, not signed by a trusted publisher</value></data>
+  <data name="AlertKindNewUnverifiedApp" xml:space="preserve"><value>first network use, could not be checked</value></data>
+  <data name="AlertKindNewAppsNotListed" xml:space="preserve"><value>more new applications</value></data>
+  <data name="AlertKindNetworkAppsLearned" xml:space="preserve"><value>applications learned</value></data>
   <data name="AlertKindCanaryTouched" xml:space="preserve"><value>decoy file touched</value></data>
   <data name="AlertKindHighEntropyWrite" xml:space="preserve"><value>high-entropy write</value></data>
   <data name="AlertKindRename" xml:space="preserve"><value>rename burst</value></data>
@@ -559,6 +596,7 @@
   <data name="ChangeIncompleteAfter" xml:space="preserve"><value>Some items could not be read now: one shown as removed may still be there.</value></data>
   <data name="ChangeIncompleteBoth" xml:space="preserve"><value>Some items could not be read, then and now. They are not compared.</value></data>
   <data name="ChangeNotCompared" xml:space="preserve"><value>Not compared: the reference and this analysis do not both have it.</value></data>
+  <data name="ChangeFieldValue" xml:space="preserve"><value>Value</value></data>
   <data name="ChangeFieldSeverity" xml:space="preserve"><value>Level</value></data>
   <data name="ChangeFieldCommand" xml:space="preserve"><value>Command</value></data>
   <data name="ChangeFieldImage" xml:space="preserve"><value>File</value></data>

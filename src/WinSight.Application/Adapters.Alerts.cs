@@ -11,9 +11,10 @@ public static partial class Adapters
     /// This is the one "tool" that inspects WinSight's own record rather than the machine: it is
     /// how an operator sees an alert they were not at the screen for. Windows can suppress a tray
     /// balloon outright (Focus Assist) or throttle it, so the balloon alone is not a record —
-    /// this is. Every entry is <see cref="Severity.Notable"/> because everything in the journal is,
-    /// by definition, something WinSight considered worth interrupting the operator for; the
-    /// flagged-only filter therefore does not hide anything here.
+    /// this is. Every entry but two kinds is <see cref="Severity.Notable"/>, because it is something
+    /// WinSight considered worth interrupting the operator for: a Guardian coverage notice dates
+    /// nothing, and most applications new to the network are ordinary (see
+    /// <see cref="NetworkAppAlerts"/>). The flagged-only filter is not applied here.
     /// </remarks>
     public static ToolReport Alerts(int max = 200) => Alerts(AlertJournal.DefaultPath, max);
 
@@ -33,17 +34,21 @@ public static partial class Adapters
             b.Add(
                 SeverityOf(alert),
                 $"{alert.Source}/{alert.Kind}",
-                $"{alert.TimeUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} — {alert.Detail}",
+                $"{alert.TimeUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} — "
+                    + (alert.Source == NetworkAppAlerts.Source ? NetworkAppAlerts.Sentence(alert) : alert.Detail),
                 AlertFields(alert));
         }
-        var uncertain = alerts.Count(alert => SeverityOf(alert) == Severity.Unverified);
+        var detections = alerts.Count(alert => SeverityOf(alert) == Severity.Notable);
+        var uncertain = alerts.Count(alert => alert.Source == "Guardian" && SeverityOf(alert) == Severity.Unverified);
+        var others = alerts.Count - detections - uncertain;
         return b.Build(journal.Unreadable || journal.MalformedEntries > 0
             ? "alert journal incomplete; some detection history may be unavailable"
             : alerts.Count == 0
             ? "no real-time detections recorded yet"
-            : uncertain == 0
-            ? $"{alerts.Count} recorded detection(s), newest first"
-            : $"{alerts.Count - uncertain} recorded detection(s) and {uncertain} coverage notice(s), newest first");
+            : $"{detections} recorded detection(s)"
+                + (uncertain == 0 ? string.Empty : $" and {uncertain} coverage notice(s)")
+                + (others == 0 ? string.Empty : $", {others} other network notice(s)")
+                + ", newest first");
     }
 
     private static void AddJournalCoverageFinding(ToolReport.Builder b, AlertJournalSnapshot journal)
@@ -96,7 +101,7 @@ public static partial class Adapters
     /// therefore stays visible without driving the exit code or reading as an attack.
     /// </summary>
     private static Severity SeverityOf(SecurityAlert alert) =>
-        alert.Source == "Guardian" && alert.Kind == GuardianHost.CoverageGainKind
-            ? Severity.Unverified
+        alert.Source == NetworkAppAlerts.Source ? NetworkAppAlerts.SeverityOf(alert.Kind)
+            : alert.Source == "Guardian" && alert.Kind == GuardianHost.CoverageGainKind ? Severity.Unverified
             : Severity.Notable;
 }

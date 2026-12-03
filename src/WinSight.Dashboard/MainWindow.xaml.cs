@@ -319,6 +319,7 @@ public partial class MainWindow : Window, IDisposable
         _guardian.Dispose();
         _avWatch.Detected -= OnCameraMicDetected;
         _avWatch.Dispose();
+        StopNetworkAppAlerts();
         _attribution?.Dispose(); // closes the trace session before the process goes
         _attribution = null;
         _trayIcon.Visible = false;

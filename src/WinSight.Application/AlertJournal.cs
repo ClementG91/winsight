@@ -57,6 +57,9 @@ public static class AlertJournal
     /// </summary>
     internal const int MaxCameraMicEntries = 200;
 
+    /// <summary>The same for applications new to the network: a program can start as many as it likes.</summary>
+    internal const int MaxNetworkEntries = 100;
+
     internal const int MaxFieldCharacters = 4096;
 
     private const long MaximumJournalBytes = 16 * 1024 * 1024;
@@ -300,25 +303,22 @@ public static class AlertJournal
         }
     }
 
-    /// <summary>The newest <see cref="MaxEntries"/> lines, camera/microphone surplus removed first.</summary>
+    /// <summary>The newest <see cref="MaxEntries"/> lines, the surplus of the talkative sources removed first.</summary>
     private static List<string> Retained(List<string> lines)
     {
-        var excess = lines.Count - MaxEntries;
-        var surplus = Math.Min(excess, lines.Count(IsCameraMic) - MaxCameraMicEntries);
-        var kept = new List<string>(lines.Count);
-        foreach (var line in lines)
+        var kept = lines;
+        foreach (var (source, share) in new[]
         {
-            if (surplus > 0 && IsCameraMic(line))
-            {
-                surplus--;
-                continue;
-            }
-            kept.Add(line);
+            (CameraMicJournalDetail.Source, MaxCameraMicEntries),
+            (NetworkAppAlerts.Source, MaxNetworkEntries),
+        })
+        {
+            var surplus = Math.Min(kept.Count - MaxEntries, kept.Count(IsFrom) - share);
+            kept = kept.Where(line => surplus <= 0 || !IsFrom(line) || surplus-- <= 0).ToList();
+
+            bool IsFrom(string line) => line.Split(Separator, 3) is [_, var from, _] && from == source;
         }
         return kept.Skip(kept.Count - MaxEntries).ToList();
-
-        static bool IsCameraMic(string line) =>
-            line.Split(Separator, 3) is [_, CameraMicJournalDetail.Source, _];
     }
 
     private static int CountLines(string path)

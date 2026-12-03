@@ -237,6 +237,13 @@ as follows.
   report is untrusted input: an ordinary local file of at most 32 MB, parsed into data that is escaped
   wherever it is shown, and nothing in it is run or resolved. Exported HTML carries a policy that refuses
   every script and request, and exported CSV cells cannot start a formula.
+- **A program that makes itself known to the network.** `known-network-apps.json` is same-user writable, so
+  a program running as the user can add itself and not be announced. The file decides only what interrupts:
+  `winsight usage` and the connection table do not read it. A damaged file is learned again, and that is
+  journalled. File names and package names are attacker-chosen text; they are bounded and escaped.
+- **Hostile text in the network settings.** Registry values and the undocumented binary proxy values are
+  parsed with bounds, and what does not fit is counted as unread. Nothing is resolved or contacted, and a
+  script address is never opened. Passwords in a proxy address are masked when they are read.
 - **An untrusted path from File Explorer.** The signature verb's argument is validated as an ordinary
   local file before anything opens it: a UNC path (which would authenticate to a share) or a device
   path is refused.

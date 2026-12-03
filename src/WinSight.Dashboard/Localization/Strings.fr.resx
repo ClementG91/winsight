@@ -234,9 +234,29 @@
   <data name="ToolHostsShort" xml:space="preserve"><value>Redirections locales de sites</value></data>
   <data name="ToolHostsDescription" xml:space="preserve"><value>Détecte les redirections pouvant détourner un site ou bloquer les services de sécurité et de mise à jour.</value></data>
   <data name="ToolHostsGuidance" xml:space="preserve"><value>Les bloqueurs de publicité utilisent aussi ce fichier. Vérifiez le domaine et l’adresse avant de modifier quoi que ce soit.</value></data>
+  <data name="ToolNetConfigLabel" xml:space="preserve"><value>Réglages DNS et proxy</value></data>
+  <data name="ToolNetConfigShort" xml:space="preserve"><value>Où sont envoyés les noms et le trafic</value></data>
+  <data name="ToolNetConfigDescription" xml:space="preserve"><value>Les serveurs DNS, les proxys et les scripts de proxy en vigueur, d’après le registre Windows. Rien n’est contacté et les mots de passe ne sont jamais affichés.</value></data>
+  <data name="ToolNetConfigGuidance" xml:space="preserve"><value>Un VPN, un bloqueur de publicité ou une entreprise règle souvent ces éléments. Regardez un proxy ou un serveur DNS que personne ici n’a choisi, et le programme derrière un proxy situé sur ce PC.</value></data>
+  <data name="NetConfigManualDns" xml:space="preserve"><value>Serveurs DNS, réglés à la main</value></data>
+  <data name="NetConfigDhcpDns" xml:space="preserve"><value>Serveurs DNS, fournis par le réseau</value></data>
+  <data name="NetConfigPolicyDns" xml:space="preserve"><value>Serveurs DNS, par stratégie</value></data>
+  <data name="NetConfigNameRule" xml:space="preserve"><value>Serveurs DNS pour certains noms</value></data>
+  <data name="NetConfigProxy" xml:space="preserve"><value>Proxy</value></data>
+  <data name="NetConfigAutoConfig" xml:space="preserve"><value>Script de proxy</value></data>
+  <data name="NetConfigServiceProxy" xml:space="preserve"><value>Proxy des services Windows</value></data>
+  <data name="NetConfigProxyVariable" xml:space="preserve"><value>Variable de proxy</value></data>
+  <data name="NetConfigScope_user" xml:space="preserve"><value>cet utilisateur</value></data>
+  <data name="NetConfigScope_machine" xml:space="preserve"><value>ce PC</value></data>
+  <data name="NetConfigScope_policy" xml:space="preserve"><value>stratégie</value></data>
+  <data name="NetConfigConcernPlainHttpScript" xml:space="preserve"><value>récupéré sans chiffrement : quiconque se trouve sur le trajet peut choisir le proxy</value></data>
+  <data name="NetConfigConcernLocalProxyIdle" xml:space="preserve"><value>sur ce PC, où aucun programme n’écoute sur ce port en ce moment</value></data>
+  <data name="NetConfigConcernLocalProxyUnsigned" xml:space="preserve"><value>sur ce PC, tenu par {0}, qu’aucun éditeur de confiance n’a signé</value></data>
+  <data name="NetConfigConcernLocalProxyUnverified" xml:space="preserve"><value>sur ce PC, tenu par {0}, qui n’a pas pu être vérifié</value></data>
+  <data name="NetConfigConcernLocalProxySigned" xml:space="preserve"><value>sur ce PC, tenu par {0}, signé par {1}</value></data>
   <data name="ToolAlertsLabel" xml:space="preserve"><value>Alertes récentes</value></data>
   <data name="ToolAlertsShort" xml:space="preserve"><value>Ce qui a été détecté en votre absence</value></data>
-  <data name="ToolAlertsDescription" xml:space="preserve"><value>L’historique des détections en temps réel : nouveaux éléments de démarrage, activité de type rançongiciel et utilisation de la caméra ou du microphone. Chaque alerte est enregistrée ici dès qu’elle se déclenche, pour qu’une alerte manquée ne soit pas perdue.</value></data>
+  <data name="ToolAlertsDescription" xml:space="preserve"><value>L’historique des détections en temps réel : nouveaux éléments de démarrage, activité de type rançongiciel, utilisation de la caméra ou du microphone, et applications nouvelles sur le réseau si vous l’avez demandé. Chaque alerte est enregistrée ici dès qu’elle se déclenche, pour qu’une alerte manquée ne soit pas perdue.</value></data>
   <data name="ToolAlertsGuidance" xml:space="preserve"><value>Windows peut masquer les bannières de notification (Ne pas déranger, ou après plusieurs d’affilée) : cette liste est donc l’enregistrement fiable, pas les bannières. Elle reste uniquement sur ce PC.</value></data>
   <data name="UnknownValue" xml:space="preserve"><value>Inconnu</value></data>
   <data name="NoImage" xml:space="preserve"><value>Chemin de l’image indisponible</value></data>
@@ -404,6 +424,23 @@
   <data name="DnsFromCache" xml:space="preserve"><value>réponse du cache local</value></data>
   <data name="DnsFromNetwork" xml:space="preserve"><value>résolu sur le réseau</value></data>
   <data name="DnsInResolverCache" xml:space="preserve"><value>dans le cache du résolveur</value></data>
+  <data name="NetworkAppAlertsToggle" xml:space="preserve"><value>Me prévenir quand une application utilise le réseau pour la première fois</value></data>
+  <data name="NetworkAppAlertsTooltip" xml:space="preserve"><value>Lit l'historique d'utilisation conservé par Windows, une fois par minute tant que WinSight est ouvert, et vérifie la signature de chaque nouveau programme. Rien n'est bloqué. Les applications des 60 derniers jours sont apprises sans alerte.</value></data>
+  <data name="NetworkAppsTitle" xml:space="preserve"><value>Première utilisation du réseau</value></data>
+  <data name="NetworkAppsLearnedTitle" xml:space="preserve"><value>Les nouvelles applications réseau seront annoncées</value></data>
+  <data name="NetworkAppsMore" xml:space="preserve"><value>et {0} de plus</value></data>
+  <data name="NetworkAppTrustSigned" xml:space="preserve"><value>signée</value></data>
+  <data name="NetworkAppTrustPackage" xml:space="preserve"><value>application du Store</value></data>
+  <data name="NetworkAppTrustUnsigned" xml:space="preserve"><value>non signée par un éditeur de confiance</value></data>
+  <data name="NetworkAppTrustUnverified" xml:space="preserve"><value>vérification impossible</value></data>
+  <data name="AlertNetworkAppsLearned" xml:space="preserve"><value>Applications qui utilisaient déjà le réseau, apprises sans alerte : {0}</value></data>
+  <data name="AlertNewAppsNotListed" xml:space="preserve"><value>Autres nouvelles applications au même moment : {0}. L'outil Trafic réseau les liste.</value></data>
+  <data name="AlertKindNewSignedApp" xml:space="preserve"><value>première utilisation du réseau, signée</value></data>
+  <data name="AlertKindNewStoreApp" xml:space="preserve"><value>première utilisation du réseau, application du Store</value></data>
+  <data name="AlertKindNewUnsignedApp" xml:space="preserve"><value>première utilisation du réseau, non signée par un éditeur de confiance</value></data>
+  <data name="AlertKindNewUnverifiedApp" xml:space="preserve"><value>première utilisation du réseau, vérification impossible</value></data>
+  <data name="AlertKindNewAppsNotListed" xml:space="preserve"><value>autres nouvelles applications</value></data>
+  <data name="AlertKindNetworkAppsLearned" xml:space="preserve"><value>applications apprises</value></data>
   <data name="AlertKindCanaryTouched" xml:space="preserve"><value>fichier leurre modifié</value></data>
   <data name="AlertKindHighEntropyWrite" xml:space="preserve"><value>écriture à forte entropie</value></data>
   <data name="AlertKindRename" xml:space="preserve"><value>rafale de renommages</value></data>
@@ -556,6 +593,7 @@
   <data name="ChangeIncompleteAfter" xml:space="preserve"><value>Des éléments n’ont pas pu être lus maintenant : un élément affiché comme supprimé est peut-être toujours là.</value></data>
   <data name="ChangeIncompleteBoth" xml:space="preserve"><value>Des éléments n’ont pu être lus ni à l’époque ni maintenant. Ils ne sont pas comparés.</value></data>
   <data name="ChangeNotCompared" xml:space="preserve"><value>Non comparé : la référence et cette analyse ne l’ont pas toutes les deux.</value></data>
+  <data name="ChangeFieldValue" xml:space="preserve"><value>Valeur</value></data>
   <data name="ChangeFieldSeverity" xml:space="preserve"><value>Niveau</value></data>
   <data name="ChangeFieldCommand" xml:space="preserve"><value>Commande</value></data>
   <data name="ChangeFieldImage" xml:space="preserve"><value>Fichier</value></data>

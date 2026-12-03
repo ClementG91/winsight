@@ -176,6 +176,68 @@ public sealed class DashboardFindingPresenterTests
             Assert.Equal($"gone.exe  [{expected}]", DashboardFindingPresenter.Present("alerts", item, text).Detail);
         });
 
+    [Theory]
+    [InlineData("en", "Proxy (this user)", "127.0.0.1:8080  [on this computer, run by tool, which no trusted publisher signed]")]
+    [InlineData("fr", "Proxy (cet utilisateur)", "127.0.0.1:8080  [sur ce PC, tenu par tool, qu’aucun éditeur de confiance n’a signé]")]
+    [InlineData("es", "Proxy (este usuario)", "127.0.0.1:8080  [en este equipo, a cargo de tool, que ningún editor de confianza ha firmado]")]
+    public void NetworkSetting_IsLocalizedAndKeepsItsValue(string culture, string title, string detail) =>
+        WithCulture(culture, text =>
+        {
+            var item = Item(Severity.Notable, new()
+            {
+                ["kind"] = "Proxy",
+                ["scope"] = "user",
+                ["subject"] = "*",
+                ["value"] = "127.0.0.1:8080",
+                ["concern"] = "LocalProxyUnsigned",
+                ["process"] = "tool",
+            });
+
+            var result = DashboardFindingPresenter.Present("netconfig", item, text);
+
+            Assert.Equal((title, detail), (result.Title, result.Detail));
+        });
+
+    [Fact]
+    public void NetworkSetting_EveryKindAndConcernHasItsWords()
+    {
+        foreach (var culture in new[] { "en", "fr", "es" })
+        {
+            WithCulture(culture, text =>
+            {
+                string[] concerns =
+                    ["PlainHttpScript", "LocalProxyIdle", "LocalProxyUnsigned", "LocalProxyUnverified", "LocalProxySigned"];
+                var keys = Enum.GetNames<WinSight.NetConfig.NetworkSettingKind>()
+                    .Concat(concerns.Select(concern => "Concern" + concern))
+                    .Select(name => "NetConfig" + name);
+                Assert.All(keys, key => Assert.NotEqual("missing", text.GetOrFallback(key, "missing")));
+            });
+        }
+    }
+
+    [Theory]
+    [InlineData("en", "NewUnsignedApp", @"C:.exe", "first network use, not signed by a trusted publisher", @"C:.exe")]
+    [InlineData("fr", "NewSignedApp", @"C:.exe  [CN=A]", "première utilisation du réseau, signée", @"C:.exe  [CN=A]")]
+    [InlineData("es", "NewStoreApp", "Claude_pzs8sxrjxfjjc", "primer uso de la red, aplicación de la Store", "Claude_pzs8sxrjxfjjc")]
+    [InlineData("fr", "NetworkAppsLearned", "42", "applications apprises", "Applications qui utilisaient déjà le réseau, apprises sans alerte : 42")]
+    [InlineData("en", "NewAppsNotListed", "7", "more new applications", "Other new applications at the same time: 7. The Network usage tool lists them.")]
+    [InlineData("en", "NewAppsNotListed", "many", "more new applications", "many")]
+    public void NetworkAlert_IsLocalizedAndKeepsTheApplicationAsRecorded(
+        string culture, string kind, string recorded, string title, string detail) =>
+        WithCulture(culture, text =>
+        {
+            var item = Item(Severity.Info, new()
+            {
+                ["source"] = "Network",
+                ["kind"] = kind,
+                ["detail"] = recorded,
+            });
+
+            var result = DashboardFindingPresenter.Present("alerts", item, text);
+
+            Assert.Equal(("Network/" + title, detail), (result.Title, result.Detail));
+        });
+
     /// <summary>A missing end is said. It is not a use that never stopped.</summary>
     [Theory]
     [InlineData("en", "end not recorded")]

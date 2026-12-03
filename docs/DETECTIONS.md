@@ -13,7 +13,9 @@ VirusTotal lookup, analysis stays on the device.
 | Camera and microphone | Current and historical Capability Access usage, with the readable name of Store apps beside their package family; live alerts in the CLI and dashboard that name the process when it can be identified; a timeline of past uses (`winsight av --history`). | Identify the application and open Windows privacy settings. |
 | Network connections | IPv4/IPv6 TCP and UDP owner, process image and signature; external established connections with unsigned/untrusted owners, owners trusted only through a user-installed root, or owners whose image cannot be named, are notable. | Inspect the executable and open Resource Monitor. |
 | Network usage | What each application received and sent over 1 to 60 days, with its signature, and the total per day or hour (`winsight usage`, dashboard chart, MCP). Every item is informational: a volume is not a detection. | Check an application you do not recognize, or one that sends far more than it receives. |
-| Changes | Items added, removed or modified since a saved reference, in ten checks: persistence, camera/microphone, extensions, certificates, hosts, input drivers, protections, kernel drivers, hijack exposure and firewall rules (`winsight changes`, dashboard, MCP), or between two saved JSON reports (`winsight diff`). A change keeps the severity of the item; a removed item is informational. | Compare with what you installed or updated since. |
+| New on the network | An application the history had not shown before, announced once by the dashboard when the switch is on (off by default). Unsigned is notable, a file that is gone or could not be checked is unverified, signed and Store applications are informational. | Check an application you do not recognize; block it with the outbound firewall if needed. |
+| Network settings | DNS servers (by hand, by policy or from the network), DNS rules for some names, proxies of the user, the computer, Windows services and environment variables, and proxy scripts (`winsight netconfig`). Notable: a script fetched over plain HTTP, and a proxy on this computer whose program is unsigned, untrusted, or trusted only through a user-installed root. | Compare with what you, your employer or your VPN set. |
+| Changes | Items added, removed or modified since a saved reference, in eleven checks: persistence, camera/microphone, network settings, extensions, certificates, hosts, input drivers, protections, kernel drivers, hijack exposure and firewall rules (`winsight changes`, dashboard, MCP), or between two saved JSON reports (`winsight diff`). A change keeps the severity of the item; a removed item is informational. | Compare with what you installed or updated since. |
 | DNS | Resolver-cache records and administrator-only live ETW queries. | Correlate domains with activity and open Windows network settings. |
 | Browser extensions | Chromium-family extension identity and high-reach permissions such as all-sites (including content scripts that match every site), cookies, debugger or native messaging, across Chrome, Edge and Brave with their pre-release channels, Chromium, Vivaldi, Opera and Opera GX. Extensions loaded from a folder (developer-mode "Load unpacked", `--load-extension`, or a sideloader's forged preferences entry) are read from the profile's preferences and always flagged; one on a network share is named without being opened. | Review the extension and open Windows installed apps when relevant. |
 | Hosts file | Redirects to an external or private network address and blackholed security/update domains; common local ad-block sinks, and names reserved for private use (`.internal`, `.local`, `.home.arpa`, `.test`, `.localhost`) on a private address, are ignored. | Open the validated location and review the mapping. |
@@ -24,7 +26,7 @@ VirusTotal lookup, analysis stays on the device.
 | Antivirus protection | Antivirus products returned by the documented **Windows Security Center** `IWSCProductList`/`IWscProduct` interface: `On`, `Off`, `Snoozed`, `Expired`, signature currency, and explicit unknown future values. Unknown activity or signature evidence stays indeterminate and notable; it is never strengthened into active, inactive, current or stale. | Open Windows Security or the product's own console. The API is supported on Windows desktop clients, not Windows Server; provider failure is reported as unavailable, distinct from a successful zero-product result. |
 
 The default **Overview** intentionally runs the balanced, lower-noise set:
-persistence, camera/microphone, connections, DNS, extensions, hosts, certificates,
+persistence, camera/microphone, connections, DNS, network settings, extensions, hosts, certificates,
 input-path drivers, code integrity and hijack exposure. Large process, module and
 firewall inventories remain explicit checks in the dashboard and CLI.
 
@@ -162,6 +164,13 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
   addresses or content, for up to 60 days. Traffic through a VPN is counted twice, for the application
   and for the VPN program. Some traffic has no application in this history and is listed as such. A volume proves nothing by itself, so nothing is
   flagged and the exit code does not change.
+- **A first network use is announced, not blocked**, about a minute or two later. The list of known
+  applications is a file of the user: a program running as that user can add itself to it. What already used
+  the network when the switch is turned on is taken as known. A signed application that loads somebody
+  else's code is still the same application, and so is a script run by an interpreter that is already known.
+- **Network settings are what the registry says.** DNS set inside a browser, a VPN or a filter driver is not
+  there. A DNS server or a remote proxy is listed but never judged: no list says which ones are good. Only the
+  current user's proxy is read. The program behind a local proxy is the one listening at that moment.
 - **A comparison is only as good as its reference.** The reference is a file of the user, so a program
   running as that user can rewrite it and make its own traces look old. Keep a `--json` report elsewhere
   and use `winsight diff` when that matters. An elevated and an unelevated scan do not read the same
@@ -171,8 +180,8 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
   records its stop. Such a use is listed as unverified (`startedBeforeBoot`) instead of "in use now".
 - **The camera/microphone timeline is what the dashboard recorded.** It is rebuilt from the alert journal,
   which is written only while the dashboard runs, so a start or an end can be missing and is then said to
-  be. The journal keeps 500 entries; when it is full, camera/microphone entries beyond 200 go first, so
-  they cannot evict the other detections.
+  be. The journal keeps 500 entries; when it is full, camera/microphone entries beyond 200 go first,
+  then network entries beyond 100, so they cannot evict the other detections.
 - **A Store app's name is not proof of what it is.** Its publisher chooses it, so the package family is
   always shown beside it. Process names in an alert are candidates running at that moment: when several
   match, all are listed and none is singled out.

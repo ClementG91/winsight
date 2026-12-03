@@ -19,6 +19,7 @@
     <ProjectReference Include="..\WinSight.Browser\WinSight.Browser.csproj" />
     <ProjectReference Include="..\WinSight.Certificates\WinSight.Certificates.csproj" />
     <ProjectReference Include="..\WinSight.Hosts\WinSight.Hosts.csproj" />
+    <ProjectReference Include="..\WinSight.NetConfig\WinSight.NetConfig.csproj" />
     <ProjectReference Include="..\WinSight.InputHooks\WinSight.InputHooks.csproj" />
     <ProjectReference Include="..\WinSight.CodeIntegrity\WinSight.CodeIntegrity.csproj" />
     <ProjectReference Include="..\WinSight.Attribution\WinSight.Attribution.csproj" />
