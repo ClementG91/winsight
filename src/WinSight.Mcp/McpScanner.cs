@@ -51,6 +51,7 @@ public enum McpScanner
     [JsonStringEnumMemberName("hijack")] Hijack,
     [JsonStringEnumMemberName("presence")] Presence,
     [JsonStringEnumMemberName("netconfig")] NetConfig,
+    [JsonStringEnumMemberName("remote")] Remote,
 }
 
 /// <summary>

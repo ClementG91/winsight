@@ -98,11 +98,14 @@ public sealed class LocalizationTests
         "ChangeTitle",
         "ChangeValue",
         "ConnectionProcessState",
+        "ExtensionOriginDetail",
         "FindingSelectionFormat",
         "FirewallRuleTitle",
         "ModuleLoadedByProcess",
         "ProcessWithPid",
         "ProgressFormat",
+        "RemoteAccessTitle",
+        "RemoteSettingFormat",
         "ResultsSummary",
         "SensorItemTitle",
         "UsageByteUnits", // Spanish writes B, KB, MB as English does
@@ -119,6 +122,9 @@ public sealed class LocalizationTests
         "InfoSeverity",
         "NetConfigProxy",
         "RansomwareProtectionShort",
+        "RemoteSetting_control", // "control" is the same word in Spanish
+        "RemoteSetting_port", // "port" is the same word in French
+        "RemoteValue_manual", // "manual" is the same word in Spanish
         "SensorMicrophone",
         "SignatureStateLabel", // "Signature" is the same word in French
     };

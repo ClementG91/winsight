@@ -41,7 +41,7 @@ public sealed class SystemReference
     /// </summary>
     public static IReadOnlyList<string> Commands { get; } =
         ["persistence", "av", "extensions", "certs", "hosts", "input", "integrity", "drivers", "hijack", "firewall",
-            "netconfig"];
+            "netconfig", "remote"];
 
     public static SystemReference CreateDefault() => new(
         Path.Combine(

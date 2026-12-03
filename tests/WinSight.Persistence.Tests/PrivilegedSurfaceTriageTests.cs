@@ -57,7 +57,8 @@ public sealed class PrivilegedSurfaceTriageTests
         AutostartVector.NetshHelper,
         AutostartVector.Winlogon,
         AutostartVector.WmiSubscription,
-        AutostartVector.ProfilerInjection);
+        AutostartVector.ProfilerInjection,
+        AutostartVector.NetworkProvider);
 
     /// <summary>Where ordinary software lives, in its thousands.</summary>
     public static TheoryData<AutostartVector> OrdinarySurfaces() => Data(
@@ -69,7 +70,15 @@ public sealed class PrivilegedSurfaceTriageTests
         AutostartVector.ComHijack,
         AutostartVector.BrowserHelperObject,
         AutostartVector.ActiveSetup,
-        AutostartVector.Screensaver);
+        AutostartVector.Screensaver,
+        AutostartVector.LogonScript,
+        AutostartVector.CommandProcessorAutoRun,
+        AutostartVector.GroupPolicyScript,
+        AutostartVector.OfficeAddin,
+        AutostartVector.OfficeTest,
+        AutostartVector.MultimediaDriver,
+        AutostartVector.SharedTaskScheduler,
+        AutostartVector.RemoteDesktopProgram);
 
     private static TheoryData<AutostartVector> Data(params AutostartVector[] vectors)
     {
@@ -182,6 +191,6 @@ public sealed class PrivilegedSurfaceTriageTests
         var privileged = Enum.GetValues<AutostartVector>()
             .Count(PrivilegedSurfaceTriage.IsPrivilegedSurface);
 
-        Assert.Equal(13, privileged);
+        Assert.Equal(14, privileged);
     }
 }

@@ -1033,6 +1033,72 @@ public sealed class DashboardFindingPresenterTests
         });
     }
 
+    [Theory]
+    [InlineData("en", "Temporary", "False", "loaded for this session from about:debugging, without a signature; storage")]
+    [InlineData("en", "Sideloaded", "False", "placed outside the profile by another program; storage")]
+    [InlineData("en", "Profile", "True", "its signature is missing or broken; storage")]
+    [InlineData("fr", "Temporary", "False", "chargée pour cette session depuis about:debugging, sans signature ; storage")]
+    [InlineData("fr", "Sideloaded", "False", "déposée hors du profil par un autre programme ; storage")]
+    [InlineData("fr", "Profile", "True", "sa signature manque ou est cassée ; storage")]
+    [InlineData("es", "Temporary", "False", "cargada para esta sesión desde about:debugging, sin firma; storage")]
+    [InlineData("es", "Sideloaded", "False", "colocada fuera del perfil por otro programa; storage")]
+    [InlineData("es", "Profile", "True", "su firma falta o está rota; storage")]
+    public void AFirefoxExtensionSaysWhereItCameFrom(string culture, string location, string unsigned, string expected) =>
+        WithCulture(culture, text => Assert.Equal(
+            expected,
+            DashboardFindingPresenter.Present("extensions", Item(Severity.Notable, new()
+            {
+                ["permissions"] = "storage",
+                ["location"] = location,
+                ["unsigned"] = unsigned,
+            }), text).Detail));
+
+    [Theory]
+    [InlineData("en", "Remote Desktop: on", "Network Level Authentication: not required; port: 13389  [the sign-in screen opens for anyone who reaches it, before they prove who they are]")]
+    [InlineData("fr", "Bureau à distance : activé", "authentification au niveau du réseau : non exigée; port : 13389  [l'écran de connexion s'ouvre pour quiconque l'atteint, avant qu'il prouve qui il est]")]
+    [InlineData("es", "Escritorio remoto: activado", "autenticación a nivel de red: no obligatoria; puerto: 13389  [la pantalla de inicio de sesión se abre para cualquiera que llegue, antes de que demuestre quién es]")]
+    public void AWayInIsSaidInEveryLanguage(string culture, string title, string detail) =>
+        WithCulture(culture, text =>
+        {
+            var shown = DashboardFindingPresenter.Present("remote", Item(Severity.Notable, new()
+            {
+                ["kind"] = "RemoteDesktop",
+                ["state"] = "on",
+                ["settings"] = "nla: not required; port: 13389",
+                ["concern"] = "NoNetworkLevelAuthentication",
+            }), text);
+            Assert.Equal((title, detail), (shown.Title, shown.Detail));
+        });
+
+    [Theory]
+    [InlineData("en", "Windows Remote Management (WinRM): not checked", "startup: automatic; listeners: not readable without administrator rights")]
+    [InlineData("fr", "Gestion à distance de Windows (WinRM) : non vérifié", "démarrage : automatique; écouteurs : illisibles sans droits d'administrateur")]
+    [InlineData("es", "Administración remota de Windows (WinRM): no comprobado", "inicio: automático; escuchas: no legibles sin derechos de administrador")]
+    public void AWayInThatCouldNotBeCheckedSaysSo(string culture, string title, string detail) =>
+        WithCulture(culture, text =>
+        {
+            var shown = DashboardFindingPresenter.Present("remote", Item(Severity.Unverified, new()
+            {
+                ["kind"] = "RemoteManagement",
+                ["state"] = "unknown",
+                ["settings"] = "startup: automatic; listeners: not readable without administrator rights",
+            }), text);
+            Assert.Equal((title, detail), (shown.Title, shown.Detail));
+        });
+
+    [Fact]
+    public void AnUnknownRemoteSettingKeepsItsText() =>
+        WithCulture("fr", text =>
+        {
+            var shown = DashboardFindingPresenter.Present("remote", Item(Severity.Info, new()
+            {
+                ["kind"] = "SecureShell",
+                ["state"] = "off",
+                ["settings"] = "future: thing; odd",
+            }), text);
+            Assert.Equal(("Serveur OpenSSH : désactivé", "future : thing; odd"), (shown.Title, shown.Detail));
+        });
+
     private static ReportItem Item(Severity severity, Dictionary<string, string?> fields) =>
         new(severity, "raw-title", "raw-detail", fields);
 

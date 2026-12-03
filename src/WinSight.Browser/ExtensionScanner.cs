@@ -5,11 +5,12 @@ namespace WinSight.Browser;
 
 /// <summary>
 /// Scans the Chromium-family browsers' on-disk profiles for installed extensions and
-/// reads each one's manifest (name, version, declared permissions). Read-only; a
+/// reads each one's manifest (name, version, declared permissions), and the list each
+/// Firefox-family profile keeps of its add-ons. Read-only; a
 /// browser or profile that isn't present is simply absent from the result, never
 /// guessed. Roots are injectable so the manifest parsing is testable without a browser.
 /// </summary>
-public sealed class ExtensionScanner(IReadOnlyList<ExtensionScanner.Root>? roots = null)
+public sealed partial class ExtensionScanner(IReadOnlyList<ExtensionScanner.Root>? roots = null)
 {
     private const long MaximumJsonBytes = 1024 * 1024;
 
@@ -30,7 +31,15 @@ public sealed class ExtensionScanner(IReadOnlyList<ExtensionScanner.Root>? roots
     /// <param name="ProfileDir">
     /// The profile whose preferences list the extensions loaded from a folder; null to skip them.
     /// </param>
-    public readonly record struct Root(string Browser, string ExtensionsDir, string? ProfileDir = null);
+    public readonly record struct Root(string Browser, string ExtensionsDir, string? ProfileDir = null)
+    {
+        /// <summary>A Firefox-family profile, whose add-ons are listed in its <c>extensions.json</c>.</summary>
+        public bool IsGecko { get; private init; }
+
+        public static Root Gecko(string browser, string profileDir) =>
+            new(browser, string.Empty, profileDir) { IsGecko = true };
+    }
+
 
     private readonly IReadOnlyList<Root>? _roots = roots;
 
@@ -103,6 +112,7 @@ public sealed class ExtensionScanner(IReadOnlyList<ExtensionScanner.Root>? roots
                 }
             }
         }
+        AddGeckoRoots(roaming, roots, ref unreadableSources);
         return new AcquisitionSnapshot<Root>(roots, unreadableSources);
     }
 
@@ -118,6 +128,11 @@ public sealed class ExtensionScanner(IReadOnlyList<ExtensionScanner.Root>? roots
         var unreadableItems = 0;
         foreach (var root in rootAcquisition.Items)
         {
+            if (root.IsGecko)
+            {
+                ScanGeckoProfile(root, results, ref unreadableSources, ref unreadableItems);
+                continue;
+            }
             ScanExtensionsFolder(root, results, ref unreadableSources, ref unreadableItems);
             if (root.ProfileDir is not null)
             {

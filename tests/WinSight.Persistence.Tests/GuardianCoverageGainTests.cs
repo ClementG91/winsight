@@ -65,6 +65,31 @@ public sealed class GuardianCoverageGainTests
         Assert.True(core.CurrentCoverage!.Covers(Tasks, protectedOne.Location));
     }
 
+    /// <summary>
+    /// An upgrade that reads a surface the previous version did not know: what that surface already
+    /// held is a baseline, not nine kinds of new startup items announced at once.
+    /// </summary>
+    [Fact]
+    public void ASurfaceAddedByAnUpgradeIsBaselinedNotAnnounced()
+    {
+        var known = Task("Updater");
+        var addin = Entries.Signed(AutostartVector.OfficeAddin, @"Word\Corp.Addin", @"C:\Corp\addin.dll") with
+        {
+            Location = @"HKCU\SOFTWARE\Microsoft\Office\Word\Addins\Corp.Addin",
+            Source = "Office add-ins",
+        };
+        var core = new PersistenceMonitorCore();
+
+        var saved = PersistenceCoverageMap.FromScan(Complete(Tasks, known));
+        var current = new PersistenceScanResult(
+            [known, addin], PersistenceCoverage.Complete, new HashSet<string> { Tasks, "Office add-ins" });
+        var detected = core.ReconcileFromPersistedBaseline(Ids(known), saved, current, T0);
+
+        Assert.Empty(detected);
+        Assert.Equal(1, core.AbsorbedOnCoverageGain);
+        Assert.Contains(PersistenceIdentity.FromEntry(addin), core.CurrentBaseline);
+    }
+
     [Fact]
     public void ANewEntryInASourceTheBaselineAlreadyCoveredIsStillAnnounced()
     {

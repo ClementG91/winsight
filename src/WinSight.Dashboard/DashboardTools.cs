@@ -11,6 +11,7 @@ public enum DashboardWindowsAction
     Processes,
     InstalledApps,
     Certificates,
+    RemoteDesktop,
 }
 
 public sealed record DashboardTool(
@@ -42,6 +43,7 @@ public static class DashboardTools
         Tool("Usage", "usage", "network-usage", DashboardWindowsAction.NetworkSettings),
         Tool("Dns", "dns", "dns", DashboardWindowsAction.NetworkSettings),
         Tool("NetConfig", "netconfig", "netconfig", DashboardWindowsAction.NetworkSettings),
+        Tool("Remote", "remote", "remote", DashboardWindowsAction.RemoteDesktop),
         Tool("Firewall", "firewall", "firewall", DashboardWindowsAction.Firewall),
         Tool("OutboundFirewall", "outbound-firewall", "outbound-firewall", DashboardWindowsAction.Firewall),
         Tool("Processes", "processes", "processes", DashboardWindowsAction.Processes),

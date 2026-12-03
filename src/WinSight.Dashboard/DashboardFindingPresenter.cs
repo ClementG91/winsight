@@ -43,6 +43,7 @@ public static class DashboardFindingPresenter
             "presence" => Presence(item, text),
             "dns" => Dns(item, text),
             "netconfig" => NetworkConfig(item, text),
+            "remote" => RemoteAccess(item, text),
             "alerts" => Alert(item, text),
             ReportComparison.Tool => ChangePresenter.Present(item, text),
             _ => new FindingPresentation(item.Title, item.Detail),
@@ -456,6 +457,39 @@ public static class DashboardFindingPresenter
                 : value);
     }
 
+    /// <summary>A way in from elsewhere: on or off, and what about it is worth a look.</summary>
+    private static FindingPresentation RemoteAccess(ReportItem item, LocalizationManager text)
+    {
+        var kind = Field(item, "kind");
+        if (kind == CoverageKind)
+        {
+            return IncompleteRead(text);
+        }
+        var state = Field(item, "state") switch
+        {
+            "on" => text["RemoteAccessOn"],
+            "off" => text["RemoteAccessOff"],
+            "unknown" => text["RemoteAccessUnknown"],
+            var other => other ?? string.Empty,
+        };
+        var title = text.Format("RemoteAccessTitle", text.GetOrFallback($"RemoteAccess{kind}", item.Title), state);
+        var settings = string.Join(
+            "; ",
+            (Field(item, "settings") ?? string.Empty)
+                .Split("; ", StringSplitOptions.RemoveEmptyEntries)
+                .Select(setting => setting.Split(": ", 2) is [var name, var value]
+                    ? text.Format(
+                        "RemoteSettingFormat",
+                        text.GetOrFallback($"RemoteSetting_{name}", name),
+                        text.GetOrFallback($"RemoteValue_{new string([.. value.Where(char.IsAsciiLetter)])}", value))
+                    : setting));
+        return new FindingPresentation(
+            title,
+            Field(item, "concern") is { } concern
+                ? $"{settings}  [{text.GetOrFallback($"RemoteAccessConcern{concern}", concern)}]"
+                : settings);
+    }
+
     private static FindingPresentation HostsFileRow(ReportItem item, LocalizationManager text)
     {
         var path = Field(item, "path") ?? text["UnknownValue"];
@@ -518,9 +552,17 @@ public static class DashboardFindingPresenter
         {
             detail = text["NoDeclaredPermissions"];
         }
-        if (Field(item, "location") is "Unpacked" or "CommandLine")
+        var origin = Field(item, "location") switch
         {
-            detail = text["ExtensionLoadedFromFolderRisk"] + "; " + detail;
+            "Unpacked" or "CommandLine" => text["ExtensionLoadedFromFolderRisk"],
+            "Temporary" => text["ExtensionTemporaryRisk"],
+            "Sideloaded" => text["ExtensionSideloadedRisk"],
+            _ when BoolField(item, "unsigned") => text["ExtensionUnsignedRisk"],
+            _ => null,
+        };
+        if (origin is not null)
+        {
+            detail = text.Format("ExtensionOriginDetail", origin, detail);
         }
         return new FindingPresentation(item.Title, detail);
     }

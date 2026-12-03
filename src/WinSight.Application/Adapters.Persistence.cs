@@ -258,6 +258,7 @@ public static partial class Adapters
         AutostartVector.Winlogon => "Winlogon",
         AutostartVector.WmiSubscription => "WMI, as SYSTEM",
         AutostartVector.ProfilerInjection => "the CLR, into managed processes",
+        AutostartVector.NetworkProvider => "logon, which hands it every password typed",
         _ => "a privileged process",
     };
 

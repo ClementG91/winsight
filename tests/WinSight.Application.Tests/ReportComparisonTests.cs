@@ -193,6 +193,27 @@ public sealed class ReportComparisonTests
     }
 
     [Fact]
+    public void AFirefoxExtensionThatLosesItsSignatureIsAModification()
+    {
+        const string Xpi = @"C:\U\Profiles\a.default\extensions\helper@example.org.xpi";
+        var before = Extension(Xpi, "1.0", "storage", unsigned: "False");
+        var after = Extension(Xpi, "1.1", "storage", unsigned: "True");
+
+        var change = Assert.Single(Compare(Report("extensions", before), Report("extensions", after)).Items);
+
+        Assert.Equal("unsigned, version", change.Fields["changedFields"]);
+    }
+
+    [Fact]
+    public void AReferenceSavedBeforeSignaturesWereReadSeesNoChange()
+    {
+        var before = Extension(@"C:\P\Default\Extensions\abc\1.0_0", "1.0", "tabs");
+        var after = Extension(@"C:\P\Default\Extensions\abc\1.0_0", "1.0", "tabs", unsigned: "False");
+
+        Assert.Empty(Compare(Report("extensions", before), Report("extensions", after)).Items);
+    }
+
+    [Fact]
     public void AnUnpackedExtensionMovedToAnotherFolderIsAnotherExtension() =>
         Assert.Equal(2, Compare(
             Report("extensions", Extension(@"C:\Dev\one", "1.0", "tabs", "Unpacked")),
@@ -391,8 +412,10 @@ public sealed class ReportComparisonTests
             ["external"] = "False",
         });
 
-    private static ReportItem Extension(string path, string version, string permissions, string location = "Profile") =>
-        new(Severity.Info, "Brave/Sample", permissions, new Dictionary<string, string?>
+    private static ReportItem Extension(
+        string path, string version, string permissions, string location = "Profile", string? unsigned = null)
+    {
+        var fields = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
             ["browser"] = "Brave",
             ["id"] = "abc",
@@ -402,7 +425,13 @@ public sealed class ReportComparisonTests
             ["highRisk"] = "False",
             ["location"] = location,
             ["path"] = path,
-        });
+        };
+        if (unsigned is not null)
+        {
+            fields["unsigned"] = unsigned;
+        }
+        return new(Severity.Info, "Brave/Sample", permissions, fields);
+    }
 
     private static ReportItem Sensor(string app, bool active) =>
         new(Severity.Info, $"mic/{app}", "used", new Dictionary<string, string?>
