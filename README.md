@@ -52,6 +52,17 @@ traffic at the kernel filtering layer.
 >
 > The firewall blocks only what you tell it to.
 
+<p align="center">
+  <img src="assets/screenshots/persistence.webp" width="800" alt="WinSight dashboard listing Windows startup entries with their file path and signature verdict" />
+</p>
+<p align="center">
+  <img src="assets/screenshots/outbound-firewall.webp" width="800" alt="WinSight outbound firewall screen reporting that the service is unavailable" />
+</p>
+
+<p align="center"><sub>Real scans from a development build after v0.14.2, with real-time monitors off. The startup list
+hides third-party and personal entries; its totals count the whole scan. Setup does not install the
+firewall service. More, in English, French and Spanish: <a href="https://winsight.edeveloppe.com/">winsight.edeveloppe.com</a>.</sub></p>
+
 ---
 
 ## What it does
@@ -223,7 +234,7 @@ yourself: [`docs/CODE_SIGNING.md`](docs/CODE_SIGNING.md).
 
 | Target | Status |
 |---|---|
-| **Windows 11 x64** | **Published v0.14.2 passed 32 distinct VM gates on 2026-09-28**, including the two-VM network gate, with the authenticated launcher and protected verifier. Current revocation, journal and VirusTotal corrections need qualification on their own bytes. Disk-full/UI recovery, load/endurance and adverse/session trials remain open. See the [current matrix](docs/validation/2026-10-03-readiness-remediation.md) and [published-byte record](docs/validation/2026-09-28-v0.14.2-x64-qualification.md). Distribution remains unsigned. |
+| **Windows 11 x64** | **Published v0.14.2 passed 32 distinct VM gates on 2026-09-28**, including the two-VM network gate, with the authenticated launcher and protected verifier. v0.15.0, which carries the revocation, journal and VirusTotal corrections, still needs qualification on its own bytes. Disk-full/UI recovery, load/endurance and adverse/session trials remain open. See the [current matrix](docs/validation/2026-10-03-readiness-remediation.md) and [published-byte record](docs/validation/2026-09-28-v0.14.2-x64-qualification.md). Distribution remains unsigned. |
 | **Arm64 (native)** | Build, tests, packaging and installer are delegated to native Arm64 CI; privileged runtime remains a VM gate; **product readiness not established** |
 
 > **CodeQL runs through GitHub's default setup, not a workflow in this repository.** The run IDs
@@ -301,7 +312,8 @@ does not substitute a cross-published binary for that native evidence.
 
 ## Contributing
 
-Issues and pull requests are welcome. The rules this codebase actually enforces are in
+Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) for the setup and
+the pull-request workflow, and follow the [Code of Conduct](CODE_OF_CONDUCT.md). The rules this codebase actually enforces are in
 [CODING_STANDARDS.md](docs/CODING_STANDARDS.md), and most of them are checked by CI rather than by
 review: formatting, a dependency vulnerability audit, the full test suite on **three** Windows images
 including native Arm64, an 80% line-coverage floor on every detection-engine library and on the

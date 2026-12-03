@@ -31,6 +31,14 @@ public sealed record Connection(
     public bool External => NetstatParser.IsExternal(NetstatParser.RemoteAddress(Remote));
 
     /// <summary>
+    /// The endpoint that identifies this socket to a reader: the peer when there is one, otherwise
+    /// the local address and port. A listener's remote is always <c>0.0.0.0:0</c> or <c>[::]:0</c>
+    /// and a UDP row's always <c>*:*</c>, so showing it would hide which port is open.
+    /// </summary>
+    public string DisplayEndpoint =>
+        Remote == "*:*" || State.Equals("LISTENING", StringComparison.OrdinalIgnoreCase) ? Local : Remote;
+
+    /// <summary>
     /// A triage hint: an ESTABLISHED connection to the outside world owned by a
     /// process whose executable is unsigned, untrusted, unresolved, or trusted only through a
     /// root an unprivileged account can install.

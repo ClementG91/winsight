@@ -223,7 +223,7 @@ public static partial class Adapters
             var owner = WithUserRootNote($"{c.Process} (pid {c.Pid}), {c.State}", userRootTrust);
             b.Add(
                 c.Noteworthy ? Severity.Notable : Severity.Info,
-                $"{c.Protocol} {c.Remote}",
+                $"{c.Protocol} {c.DisplayEndpoint}",
                 report is not null
                     ? $"{owner}  [VT {report.Malicious}/{report.Total}]"
                     : owner,
