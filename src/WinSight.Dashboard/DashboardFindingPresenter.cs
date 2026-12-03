@@ -42,6 +42,7 @@ public static class DashboardFindingPresenter
             "hijack" => Hijack(item, text),
             "presence" => Presence(item, text),
             "dns" => Dns(item, text),
+            "netconfig" => NetworkConfig(item, text),
             "alerts" => Alert(item, text),
             ReportComparison.Tool => ChangePresenter.Present(item, text),
             _ => new FindingPresentation(item.Title, item.Detail),
@@ -155,7 +156,10 @@ public static class DashboardFindingPresenter
             ? source
             : $"{source}/{text.GetOrFallback($"AlertKind{kind}", kind)}";
         var when = Field(item, "time");
-        var detail = CameraMicAlertDetail(item, text) ?? Field(item, "detail") ?? item.Detail;
+        var detail = CameraMicAlertDetail(item, text)
+            ?? NetworkAlertDetail(source, kind, Field(item, "detail"), text)
+            ?? Field(item, "detail")
+            ?? item.Detail;
         return new FindingPresentation(
             title,
             DateTimeOffset.TryParse(
@@ -163,6 +167,14 @@ public static class DashboardFindingPresenter
                 ? $"{moment.ToLocalTime().ToString("g", text.Culture)} - {detail}"
                 : detail);
     }
+
+    /// <summary>The two network entries whose detail is a count. Null for every other alert.</summary>
+    private static string? NetworkAlertDetail(string source, string? kind, string? detail, LocalizationManager text) =>
+        source == NetworkAppAlerts.Source
+            && kind is NetworkAppAlerts.Learned or NetworkAppAlerts.NotListed
+            && int.TryParse(detail, NumberStyles.None, CultureInfo.InvariantCulture, out var count)
+            ? text.Format($"Alert{kind}", count)
+            : null;
 
     /// <summary>
     /// A camera/microphone entry from its parts, so the words WinSight adds are translated and the
@@ -422,6 +434,26 @@ public static class DashboardFindingPresenter
                     ? text["HostPrivateRedirect"]
                     : text["HostExternalRedirect"];
         return new FindingPresentation(item.Title, detail);
+    }
+
+    /// <summary>A setting that decides where names and traffic go. Its value is shown as it is.</summary>
+    private static FindingPresentation NetworkConfig(ReportItem item, LocalizationManager text)
+    {
+        var kind = Field(item, "kind");
+        if (kind == CoverageKind)
+        {
+            return IncompleteRead(text);
+        }
+        var value = Field(item, "value") ?? item.Detail;
+        var scope = text.GetOrFallback($"NetConfigScope_{Field(item, "scope")}", Field(item, "scope") ?? string.Empty);
+        var subject = FirstNonEmpty(item, "subject", "adapter");
+        var title = $"{text.GetOrFallback($"NetConfig{kind}", item.Title)} ({scope})"
+            + (subject is null or "*" ? string.Empty : $" {subject}");
+        return new FindingPresentation(
+            title,
+            Field(item, "concern") is { } concern
+                ? $"{value}  [{text.Format($"NetConfigConcern{concern}", Field(item, "process") ?? text["UnknownValue"], Field(item, "signer") ?? text["UnknownValue"])}]"
+                : value);
     }
 
     private static FindingPresentation HostsFileRow(ReportItem item, LocalizationManager text)

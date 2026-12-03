@@ -40,7 +40,8 @@ public sealed class SystemReference
     /// it. Connections, processes and loaded modules come and go by themselves.
     /// </summary>
     public static IReadOnlyList<string> Commands { get; } =
-        ["persistence", "av", "extensions", "certs", "hosts", "input", "integrity", "drivers", "hijack", "firewall"];
+        ["persistence", "av", "extensions", "certs", "hosts", "input", "integrity", "drivers", "hijack", "firewall",
+            "netconfig"];
 
     public static SystemReference CreateDefault() => new(
         Path.Combine(

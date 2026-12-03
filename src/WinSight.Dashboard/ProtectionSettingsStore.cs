@@ -5,7 +5,7 @@ using WinSight.Core;
 namespace WinSight.Dashboard;
 
 /// <summary>
-/// Remembers whether the operator turned real-time ransomware protection on.
+/// Remembers which optional protections the operator turned on.
 /// </summary>
 /// <remarks>
 /// <b>What was broken.</b> Nothing read or wrote the checkbox's state, so every launch started with
@@ -21,7 +21,9 @@ namespace WinSight.Dashboard;
 /// </remarks>
 public sealed class ProtectionSettingsStore
 {
-    private const string EnabledMarker = "ransomware=on";
+    private const string RansomwareMarker = "ransomware=on";
+    private const string NetworkAppsMarker = "networkapps=on";
+    private static readonly string[] Markers = [RansomwareMarker, NetworkAppsMarker];
     private const int MaximumBytes = 4 * 1024;
 
     private readonly string _path;
@@ -35,50 +37,63 @@ public sealed class ProtectionSettingsStore
     public static ProtectionSettingsStore Default { get; } = new();
 
     /// <summary>Whether ransomware protection was on when WinSight last ran. False if unknown.</summary>
-    public bool RansomwareProtectionEnabled
-    {
-        get
-        {
-            try
-            {
-                using var lease = AutomaticFileAccess.TryAcquire(_path);
-                if (lease is null || lease.IsDirectory || lease.Length > MaximumBytes)
-                {
-                    return false;
-                }
-                using var stream = lease.OpenRead(FileOptions.SequentialScan);
-                using var reader = new StreamReader(stream);
-                var enabled = false;
-                while (reader.ReadLine() is { } line)
-                {
-                    if (line.Trim().Equals(EnabledMarker, StringComparison.OrdinalIgnoreCase))
-                    {
-                        enabled = true;
-                    }
-                }
-                return enabled && lease.IsCurrent();
-            }
-            catch (Exception ex) when (ex is IOException
-                                         or UnauthorizedAccessException
-                                         or System.Security.SecurityException)
-            {
-                // Unreadable state means off, which plants nothing.
-            }
-            return false;
-        }
-    }
+    public bool RansomwareProtectionEnabled => Read().Contains(RansomwareMarker);
+
+    /// <summary>Whether new network applications were announced when WinSight last ran. False if unknown.</summary>
+    public bool NetworkAppAlertsEnabled => Read().Contains(NetworkAppsMarker);
 
     /// <summary>Records the operator's choice. Best-effort: a failure never blocks the toggle.</summary>
-    public void SetRansomwareProtectionEnabled(bool enabled)
+    public void SetRansomwareProtectionEnabled(bool enabled) => Set(RansomwareMarker, enabled);
+
+    /// <inheritdoc cref="SetRansomwareProtectionEnabled"/>
+    public void SetNetworkAppAlertsEnabled(bool enabled) => Set(NetworkAppsMarker, enabled);
+
+    /// <summary>The settings that are on. Unreadable state means off, which plants nothing.</summary>
+    private HashSet<string> Read()
+    {
+        var enabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using var lease = AutomaticFileAccess.TryAcquire(_path);
+            if (lease is null || lease.IsDirectory || lease.Length > MaximumBytes)
+            {
+                return enabled;
+            }
+            using var stream = lease.OpenRead(FileOptions.SequentialScan);
+            using var reader = new StreamReader(stream);
+            while (reader.ReadLine() is { } line)
+            {
+                if (Markers.FirstOrDefault(
+                    known => known.Equals(line.Trim(), StringComparison.OrdinalIgnoreCase)) is { } marker)
+                {
+                    enabled.Add(marker);
+                }
+            }
+            if (lease.IsCurrent())
+            {
+                return enabled;
+            }
+        }
+        catch (Exception ex) when (ex is IOException
+                                     or UnauthorizedAccessException
+                                     or System.Security.SecurityException)
+        {
+            // Off, as above.
+        }
+        return [];
+    }
+
+    /// <summary>Changes one setting and keeps the other.</summary>
+    private void Set(string marker, bool enabled)
     {
         try
         {
+            var lines = Read().Where(known => known != marker).Concat(enabled ? [marker] : Array.Empty<string>());
             // Replaced atomically: a torn write read back as "off" and silently left ransomware
             // protection disabled after the next launch.
             _ = AtomicFile.TryWrite(
                 _path,
-                System.Text.Encoding.UTF8.GetBytes(
-                    enabled ? EnabledMarker + Environment.NewLine : string.Empty));
+                System.Text.Encoding.UTF8.GetBytes(string.Concat(lines.Select(line => line + Environment.NewLine))));
         }
         catch (Exception ex) when (ex is IOException
                                      or UnauthorizedAccessException

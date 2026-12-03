@@ -74,6 +74,47 @@ public sealed class ProtectionSettingsStoreTests
         }
     }
 
+    /// <summary>Turning one thing on or off must never change the other.</summary>
+    [Fact]
+    public void TheTwoChoicesAreKeptApart()
+    {
+        var path = TempPath();
+        try
+        {
+            var store = new ProtectionSettingsStore(path);
+            store.SetNetworkAppAlertsEnabled(true);
+            Assert.False(store.RansomwareProtectionEnabled);
+
+            store.SetRansomwareProtectionEnabled(true);
+            store.SetRansomwareProtectionEnabled(true);
+            Assert.Equal((true, true), (store.NetworkAppAlertsEnabled, store.RansomwareProtectionEnabled));
+
+            store.SetNetworkAppAlertsEnabled(false);
+            Assert.Equal((false, true), (store.NetworkAppAlertsEnabled, store.RansomwareProtectionEnabled));
+            Assert.Single(File.ReadAllLines(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void TheFileOfAnEarlierVersionIsStillRead()
+    {
+        var path = TempPath();
+        File.WriteAllText(path, "ransomware=on" + Environment.NewLine);
+        try
+        {
+            var store = new ProtectionSettingsStore(path);
+            Assert.Equal((false, true), (store.NetworkAppAlertsEnabled, store.RansomwareProtectionEnabled));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public void AMissingFileIsOff() =>
         Assert.False(new ProtectionSettingsStore(TempPath()).RansomwareProtectionEnabled);

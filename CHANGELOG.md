@@ -24,10 +24,20 @@
   export, translated there. The page has no script and loads nothing, cells that would start a formula in a
   spreadsheet are neutralised, and an existing file is never replaced by the CLI.
 
+- Network alerts: the dashboard can announce an application the first time it uses the network, off by
+  default, with the switch in the network usage view. It reads Windows' own usage history every minute, so a
+  connection that lasted a second counts too. The last 60 days are learned in silence first. Signed
+  applications are recognised by signer and file, so an update is not announced again. Every new application is
+  in the alert journal; nothing is blocked.
+- Network settings: `winsight netconfig`, a dashboard view and the MCP scanner `netconfig` list the DNS
+  servers, DNS rules, proxies and proxy scripts of this computer, read from the registry. Flagged: a
+  script fetched over plain HTTP, and a proxy on this computer whose program no trusted publisher signed.
+  It is part of the overview and of `winsight changes`. A password in a proxy address is never shown.
+
 ### Changed
 
-- Alert journal: when it is full, camera/microphone entries beyond 200 are removed first, so an app that
-  flickers on the microphone can no longer push out Guardian and ransomware detections.
+- Alert journal: when it is full, camera/microphone entries beyond 200 are removed first, then network
+  entries beyond 100, so neither can push out Guardian and ransomware detections.
 
 ### Fixed
 

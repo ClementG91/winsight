@@ -122,6 +122,31 @@ public sealed class NetworkUsageReaderTests
     }
 
     [Fact]
+    public async Task AppsAloneAreReadForAWindow()
+    {
+        var connection = new FakeConnection((Now.AddMinutes(-30), Chrome, 100, 10), (Now.AddHours(-2), "old_x", 9, 9))
+        {
+            HoursFailure = new InvalidOperationException("the hours are not needed"),
+        };
+        var broken = new FakeConnection { AppsFailure = _ => new InvalidOperationException("broken") };
+
+        var apps = await Reader(connection, broken).ReadAppsAsync(new(Now.AddHours(-1), Now), CancellationToken.None);
+
+        Assert.Equal(@"C:\program files\chrome\chrome.exe", Assert.Single(apps.Items).Path);
+        Assert.Equal(1, apps.UnreadableSources);
+    }
+
+    [Fact]
+    public async Task AppsAloneWithoutAConnectionListAreNotAnEmptyHistory()
+    {
+        var reader = new NetworkUsageReader(new BrokenSource(), () => Volumes);
+
+        Assert.False((await reader.ReadAppsAsync(new(Now.AddHours(-1), Now), CancellationToken.None)).IsComplete);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => reader.ReadAppsAsync(new(Now.AddHours(-1), Now), new CancellationToken(true)));
+    }
+
+    [Fact]
     public async Task AReadThatNeverEndsIsGivenUp()
     {
         var reader = new NetworkUsageReader(

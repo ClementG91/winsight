@@ -73,6 +73,30 @@ public sealed class NetworkUsageReader
     }
 
     /// <summary>
+    /// Only which applications used the network in a window, without the hours a chart needs. Every
+    /// connection that answered counts here, since there is no chart to disagree with.
+    /// </summary>
+    public async Task<AcquisitionSnapshot<AppUsage>> ReadAppsAsync(
+        UsageBucket window, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IReadOnlyList<INetworkUsageConnection> connections;
+        try
+        {
+            connections = _source.Connections();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return new AcquisitionSnapshot<AppUsage>([], unreadableSources: 1);
+        }
+        var reads = await Task.WhenAll(connections.Select(connection => TryAsync(
+            () => connection.ReadAppsAsync(window, cancellationToken), cancellationToken))).ConfigureAwait(false);
+        return new AcquisitionSnapshot<AppUsage>(
+            Apps(reads.OfType<IReadOnlyList<AttributedUsage>>().SelectMany(apps => apps)),
+            unreadableSources: reads.Count(read => read is null));
+    }
+
+    /// <summary>
     /// Every application over time. Windows has no such question, so each slice is asked separately:
     /// about a second for a week, several for a day by the hour.
     /// </summary>

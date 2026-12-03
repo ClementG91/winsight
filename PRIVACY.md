@@ -17,11 +17,12 @@ Everything WinSight produces stays on your machine:
 | Data | Where it lives | Why |
 |---|---|---|
 | Scan findings | In memory, and in a file only when **you** export one | The report you asked for |
-| Reference of this computer | `%LocalAppData%\WinSight\reference.json`, only once **you** save one. It holds the full result of ten checks, including command lines and paths | So `winsight changes` can compare with it |
+| Reference of this computer | `%LocalAppData%\WinSight\reference.json`, only once **you** save one. It holds the full result of eleven checks, including command lines and paths | So `winsight changes` can compare with it |
 | Alert journal | `%LocalAppData%\WinSight\alerts.log`, capped at 500 entries and 16 MiB before an oversized file is preserved aside. A camera/microphone entry holds the app, its name and the processes found | So a detection survives a notification Windows suppressed |
+| Known network applications | `%LocalAppData%\WinSight\known-network-apps.json`, only once **you** turn the alert on. It holds the applications that used the network, by path or signer, and when the history was last read | So an application is announced once |
 | Crash reports | `%LocalAppData%\WinSight\crashes`, at most 20 reports of 256 KiB | So a crash can be diagnosed by its owner |
 | Firewall policy | The service's own state, on this machine | So your rules survive a reboot |
-| Ransomware protection state | `%LocalAppData%\WinSight\protection.txt` and `canary-manifest.txt` | So the choice survives a restart, and decoys left by a crash can be removed |
+| Protection choices | `%LocalAppData%\WinSight\protection.txt` (ransomware, network alert) and `canary-manifest.txt` | So the choice survives a restart, and decoys left by a crash can be removed |
 | Decoy naming seed | `%LocalAppData%\WinSight\canary-seed.bin`, 32 random bytes, never transmitted | So decoy names cannot be recognised from this repository's source |
 | UI language | `%LocalAppData%\WinSight\ui-language.txt` | So the app opens in your language |
 
@@ -46,6 +47,8 @@ decoys.
 This check reads the history behind Windows' own "Data usage" page: totals per application, without
 addresses or content. WinSight does not read the name of your Wi-Fi network, keeps no copy of this
 history, and only shows it when you run the check, or when an AI client you configured asks for it.
+If you turn on the alert for new applications, it reads that history every minute while the dashboard runs, and
+keeps the list of applications described above.
 
 ### Files you export
 

@@ -45,6 +45,7 @@ public static partial class CliHelp
           winsight extensions                     browser extensions + risky permissions
           winsight certs                          trusted root CAs + rogue-root signals
           winsight hosts                          hosts-file hijack / AV-block detection
+          winsight netconfig                      DNS servers, proxies and proxy scripts in force
           winsight input                          kernel drivers on the keyboard/mouse path
           winsight integrity                      driver signing, memory integrity, Secure Boot
           winsight drivers                        registered kernel drivers + signature verdicts
@@ -52,7 +53,7 @@ public static partial class CliHelp
           winsight process <pid>                  one process: lineage, modules, connections
           winsight sign <path>                    one file: Authenticode standing + identification hashes
           winsight holders <path>                 which processes hold this file open
-          winsight alerts                         alert journal: Guardian, ransomware, camera/mic, newest first
+          winsight alerts                         alert journal: Guardian, ransomware, camera/mic, network
           winsight actions                        response-action history (read-only), newest first
           winsight [suspend|resume|terminate] <pid>  act on a process (needs --confirm)
           winsight rules                          allow rules in force (read-only)

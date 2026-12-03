@@ -117,6 +117,7 @@ public sealed class LocalizationTests
         "ChangeFieldSignature",
         "ChangeFieldVersion",
         "InfoSeverity",
+        "NetConfigProxy",
         "RansomwareProtectionShort",
         "SensorMicrophone",
         "SignatureStateLabel", // "Signature" is the same word in French

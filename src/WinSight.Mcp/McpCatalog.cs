@@ -87,6 +87,7 @@ public static class McpCatalog
         Describe(McpScanner.Drivers, "Registered kernel-mode drivers, their load disposition and signature verdicts.", false),
         Describe(McpScanner.Hijack, "Services whose unquoted command line lets an earlier executable run in their place.", true),
         Describe(McpScanner.Presence, "Resume-from-sleep history, and which wakes indicate someone was physically at the machine.", false),
+        Describe(McpScanner.NetConfig, "Where names and traffic are sent: DNS servers, name rules, proxies and proxy scripts, with the program behind a proxy on this computer.", true),
     ];
 
     private static McpScannerCapability Describe(McpScanner scanner, string purpose, bool inOverview) =>

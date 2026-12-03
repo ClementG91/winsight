@@ -81,6 +81,7 @@ $engineAssemblies = @(
     "WinSight.Processes"
     "WinSight.NetMonitor"
     "WinSight.NetUsage"
+    "WinSight.NetConfig"
     "WinSight.Attribution"
     "WinSight.InputHooks"
     "WinSight.Presence"

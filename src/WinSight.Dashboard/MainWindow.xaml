@@ -292,6 +292,14 @@
                                     Content="{Binding [UsageAllApps], Source={x:Static local:LocalizationManager.Instance}}"
                                     Click="UsageAllAppsButton_Click" />
                         </WrapPanel>
+                        <CheckBox x:Name="NetworkAppAlertsToggle" VerticalContentAlignment="Center"
+                                  Foreground="{DynamicResource TextBrush}"
+                                  Checked="NetworkAppAlertsToggle_Checked" Unchecked="NetworkAppAlertsToggle_Unchecked"
+                                  ToolTip="{Binding [NetworkAppAlertsTooltip], Source={x:Static local:LocalizationManager.Instance}}"
+                                  automation:AutomationProperties.HelpText="{Binding [NetworkAppAlertsTooltip], Source={x:Static local:LocalizationManager.Instance}}">
+                            <TextBlock TextWrapping="Wrap"
+                                       Text="{Binding [NetworkAppAlertsToggle], Source={x:Static local:LocalizationManager.Instance}}" />
+                        </CheckBox>
                         <StackPanel x:Name="UsageChartPanel" Margin="0,10,0,0" Visibility="Collapsed">
                             <TextBlock x:Name="UsageTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
                             <StackPanel Orientation="Horizontal" Margin="0,6,0,4">
