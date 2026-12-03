@@ -43,6 +43,7 @@ public static class DashboardFindingPresenter
             "presence" => Presence(item, text),
             "dns" => Dns(item, text),
             "alerts" => Alert(item, text),
+            ReportComparison.Tool => ChangePresenter.Present(item, text),
             _ => new FindingPresentation(item.Title, item.Detail),
         };
 

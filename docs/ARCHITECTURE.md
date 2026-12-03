@@ -73,6 +73,10 @@ Paths, process names, domains and other forensic values are never rewritten.
   `Windows.Networking.Connectivity` (`GetAttributedNetworkUsageAsync`, `GetNetworkUsageAsync`). No
   capture, driver, service or elevation. Windows has no per-application timeline: the dashboard asks
   for each day or hour separately, on demand, and can be stopped.
+- **Changes**, no new reading of Windows: `SystemReference` keeps the JSON report of ten checks in
+  `%LocalAppData%\WinSight\reference.json`, and `ReportComparison` compares it with the same checks run
+  again. Each check has a rule that names the fields identifying an item and the few whose change
+  counts. A test fails when a scanner is added without deciding whether it can be compared.
 - **Firewall (Phase 2)**, **WFP** (Windows Filtering Platform) user-mode filters
   keyed by app id. A user-mode WFP filter cannot hold a connection while a user decides, so an unknown application is recorded as pending after it connects. The pending view is a bounded 128-app
   LRU window: later arrivals cannot be permanently excluded by pre-filling it, while capacity

@@ -44,6 +44,8 @@ public static class McpCatalog
         "up a process another scanner named, rather than re-running whole scanners and joining them by hand. " +
         "winsight_network_usage reads how much each application received and sent over past days; a large volume " +
         "is a fact to relate, never proof of exfiltration. " +
+        "winsight_changes compares this computer with the reference its operator saved; a change is a fact to " +
+        "explain, often an update or an installation, and without a reference nothing was compared. " +
         "The winsight://verdict-model resource states how to read a finding without overstating it; consult it " +
         "before describing a specific item. winsight_outbound_firewall reports the posture of " +
         "WinSight's own opt-in outbound firewall, which is a different subject from the 'firewall' scanner: that " +
@@ -168,6 +170,14 @@ public static class McpCatalog
         download and a theft can have the same volume. Through a VPN the same data appears twice, for
         the application and for the VPN program: do not add them. An application without a path or a
         signature there was not checked, which is not the same as unsigned.
+
+        ## A change is not an intrusion, and no change is not a proof
+
+        `winsight_changes` says what differs from the reference the operator saved. Updates and
+        installations make most of it: name what changed and ask whether it was expected. A check
+        marked as not read completely can show an item as added or removed when it was only
+        unreadable. The reference is a file of the user, so a comparison with nothing in it does not
+        clear a computer somebody already controls.
 
         ## An alert with no author says why it has none
 

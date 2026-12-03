@@ -34,6 +34,16 @@ if (usageDays is null)
     return CliContract.UsageError;
 }
 
+// So do the two that write the report to a file, for the same reason.
+(argumentsWithoutDays, var htmlFile, var htmlValid) = CliContract.ReadValue(args, CliContract.HtmlOption);
+(argumentsWithoutDays, var csvFile, var csvValid) = CliContract.ReadValue(argumentsWithoutDays, CliContract.CsvOption);
+args = [.. argumentsWithoutDays];
+if (!htmlValid || !csvValid)
+{
+    Console.Error.WriteLine("usage: winsight <command> [--html <new file>] [--csv <new file>]");
+    return CliContract.UsageError;
+}
+
 // An option WinSight does not know is a usage error, not something to ignore. `--jsonn` used to
 // produce human output silently, which in a pipeline is an empty parse rather than a failure.
 if (CliContract.FirstUnknownOption(args) is { } unknownOption)
@@ -57,7 +67,7 @@ var command = args.FirstOrDefault(a => !a.StartsWith('-'))?.ToLowerInvariant() ?
 // said nothing about the word the operator also typed, so they got a report for a tool they had not
 // asked about. `process <pid>` legitimately takes an argument and is validated on its own below.
 // These verbs legitimately take an argument (a pid or a path), so a second bare word is theirs.
-string[] verbsTakingAnArgument = ["process", "sign", "holders", "suspend", "resume", "terminate", "restore", "revoke"];
+string[] verbsTakingAnArgument = ["process", "sign", "holders", "suspend", "resume", "terminate", "restore", "revoke", "diff"];
 if (!verbsTakingAnArgument.Contains(command)
     && CliContract.ExtraVerbs(args, command) is { Count: > 0 } extraVerbs)
 {
@@ -82,6 +92,28 @@ if (CliContract.AsksForHistoryAndWatch(args))
 {
     Console.Error.WriteLine("'--watch' and '--history' cannot be combined — run one at a time");
     return CliContract.UsageError;
+}
+
+// Where the report is to be written is checked before the scan, not after the minute it can take.
+var exports = new List<(string Path, Func<IReadOnlyList<ToolReport>, byte[]> Render)>();
+foreach (var (requested, render) in new (string?, Func<IReadOnlyList<ToolReport>, byte[]>)[]
+{
+    (htmlFile, selected => ReportExport.Html(selected, DateTimeOffset.UtcNow)),
+    (csvFile, selected => ReportExport.Csv(selected)),
+})
+{
+    if (requested is null)
+    {
+        continue;
+    }
+    if (ReportExport.NewLocalFile(requested) is not { } newFile)
+    {
+        Console.Error.WriteLine(
+            $"cannot write '{UntrustedDisplayText.Neutralize(requested)}' — it must be a file that does not exist yet, "
+            + "in an existing folder of a local drive");
+        return CliContract.UsageError;
+    }
+    exports.Add((newFile, render));
 }
 
 // MCP owns stdout completely: no banner or CLI renderer may run in this mode.
@@ -172,15 +204,7 @@ if (command == "process")
         return CliContract.UsageError;
     }
     var drillDown = Adapters.ProcessDrillDown(pid);
-    if (json)
-    {
-        ReportRenderer.RenderJson([drillDown], Console.Out);
-    }
-    else
-    {
-        ReportRenderer.RenderText(drillDown, Console.Out);
-    }
-    return drillDown.NotableCount > 0 ? CliContract.Notable : CliContract.Clean;
+    return Publish([drillDown]);
 }
 
 // `sign <path>` reports one file's Authenticode standing and identification hashes, the What's Your
@@ -197,15 +221,7 @@ if (command == "sign")
         return CliContract.UsageError;
     }
     var signatureReport = Adapters.DescribeSignature(pathArgument);
-    if (json)
-    {
-        ReportRenderer.RenderJson([signatureReport], Console.Out);
-    }
-    else
-    {
-        ReportRenderer.RenderText(signatureReport, Console.Out);
-    }
-    return signatureReport.NotableCount > 0 ? CliContract.Notable : CliContract.Clean;
+    return Publish([signatureReport]);
 }
 
 // `holders <path>` names the processes holding a file open. Read-only, like `sign`.
@@ -220,15 +236,7 @@ if (command == "holders")
         return CliContract.UsageError;
     }
     var holderReport = Adapters.DescribeHolders(holderPath);
-    if (json)
-    {
-        ReportRenderer.RenderJson([holderReport], Console.Out);
-    }
-    else
-    {
-        ReportRenderer.RenderText(holderReport, Console.Out);
-    }
-    return holderReport.NotableCount > 0 ? CliContract.Notable : CliContract.Clean;
+    return Publish([holderReport]);
 }
 
 // The operator-confirmed process actions. Each revalidates the target, refuses protected processes
@@ -261,10 +269,45 @@ if (command is "restore" or "revoke")
         : Adapters.RevokeRule(idArgument, confirmed);
 }
 
+// `diff <old.json> [new.json]`: both files are somebody's, so they are opened as untrusted ones.
+ReportEnvelope? older = null;
+ReportEnvelope? newer = null;
+if (command == "diff")
+{
+    var files = CliContract.ExtraVerbs(args, command);
+    if (files.Count is not (1 or 2))
+    {
+        Console.Error.WriteLine("usage: winsight diff <old.json> [new.json]");
+        return CliContract.UsageError;
+    }
+    var read = files.Select(file => (File: file, Result: SavedReportFile.Read(Path.GetFullPath(file)))).ToList();
+    foreach (var (file, (_, error)) in read)
+    {
+        if (error is not null)
+        {
+            Console.Error.WriteLine($"cannot use '{UntrustedDisplayText.Neutralize(file)}': {error}");
+            return CliContract.UsageError;
+        }
+    }
+    older = read[0].Result.Report;
+    newer = read.Count == 2 ? read[1].Result.Report : null;
+}
+
 IReadOnlyList<ToolReport> reports;
 try
 {
-    reports = command == "all"
+    if (command == CliContract.ReferenceVerb && CliContract.HasOption(args, CliContract.SaveOption))
+    {
+        if (SystemReference.CreateDefault().Save() is not { } saved)
+        {
+            Console.Error.WriteLine("the reference could not be written");
+            return CliContract.UnexpectedFailure;
+        }
+        return Publish([saved]);
+    }
+    reports = older is not null
+        ? [Adapters.Diff(older, newer, flaggedOnly, allowNetworkLookups)]
+        : command == "all"
         ? Adapters.RunOverview(flaggedOnly, progress: null, allowNetworkLookups)
         : command == CliContract.UsageVerb
         ? Adapters.NetworkUsage(usageDays.Value).Reports
@@ -297,22 +340,47 @@ if (viewTokens.Count > 0)
         .ToList();
 }
 
-if (json)
-{
-    ReportRenderer.RenderJson(reports, Console.Out);
-}
-else
-{
-    for (var i = 0; i < reports.Count; i++)
-    {
-        if (i > 0)
-        {
-            Console.WriteLine();
-        }
-        ReportRenderer.RenderText(reports[i], Console.Out);
-    }
-}
+return Publish(reports);
 
-// Non-zero exit when anything is noteworthy, tray/CI/automation friendly. Findings stay in 0/1 so
-// every existing caller keeps working; failures are 10 and above (see CliContract).
-return reports.Sum(r => r.NotableCount) > 0 ? CliContract.Notable : CliContract.Clean;
+// Prints the reports, or writes them where --html and --csv say. JSON is still printed beside a file:
+// something is reading it.
+int Publish(IReadOnlyList<ToolReport> selected)
+{
+    foreach (var (path, render) in exports)
+    {
+        if (!ReportExport.TryWrite(path, render(selected)))
+        {
+            Console.Error.WriteLine($"could not write '{UntrustedDisplayText.Neutralize(path)}'");
+            return CliContract.UnexpectedFailure;
+        }
+    }
+    if (json)
+    {
+        ReportRenderer.RenderJson(selected, Console.Out);
+    }
+    else if (exports.Count > 0)
+    {
+        foreach (var (path, _) in exports)
+        {
+            Console.WriteLine($"written: {UntrustedDisplayText.Neutralize(path)}");
+        }
+    }
+    else
+    {
+        for (var i = 0; i < selected.Count; i++)
+        {
+            if (i > 0)
+            {
+                Console.WriteLine();
+            }
+            ReportRenderer.RenderText(selected[i], Console.Out);
+        }
+    }
+
+    // Non-zero exit when anything is noteworthy, tray/CI/automation friendly. Findings stay in 0/1 so
+    // every existing caller keeps working; failures are 10 and above (see CliContract). A comparison
+    // without a reference looked at nothing, which must not read as a clean result.
+    return selected.Any(SystemReference.IsUnavailable) ? CliContract.ObservationFailed
+        : selected.Any(report => report.NotableCount > 0) ? CliContract.Notable
+        : CliContract.Clean;
+}

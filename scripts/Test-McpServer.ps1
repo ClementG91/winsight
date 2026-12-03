@@ -155,7 +155,7 @@ try
         params = @{ _meta = $statelessMeta }
     }
     $statelessTools = @((Receive-McpResponse -ExpectedId 101).result.tools | ForEach-Object { $_.name })
-    foreach ($expected in @("winsight_get_capabilities", "winsight_overview", "winsight_scan", "winsight_process", "winsight_network_usage", "winsight_alerts", "winsight_outbound_firewall"))
+    foreach ($expected in @("winsight_get_capabilities", "winsight_overview", "winsight_scan", "winsight_process", "winsight_network_usage", "winsight_changes", "winsight_alerts", "winsight_outbound_firewall"))
     {
         if ($statelessTools -notcontains $expected)
         {
@@ -193,7 +193,7 @@ try
     Send-McpMessage @{ jsonrpc = "2.0"; id = 2; method = "tools/list"; params = @{} }
     $toolList = Receive-McpResponse -ExpectedId 2
     $tools = @($toolList.result.tools)
-    $expectedTools = @("winsight_get_capabilities", "winsight_overview", "winsight_scan", "winsight_process", "winsight_network_usage", "winsight_alerts", "winsight_outbound_firewall")
+    $expectedTools = @("winsight_get_capabilities", "winsight_overview", "winsight_scan", "winsight_process", "winsight_network_usage", "winsight_changes", "winsight_alerts", "winsight_outbound_firewall")
     if ($tools.Count -ne $expectedTools.Count)
     {
         throw "Expected $($expectedTools.Count) MCP tools, got $($tools.Count)."
@@ -290,6 +290,21 @@ try
     if ($usage.result.structuredContent.evidenceIncluded -or $usageTools -ne "network-usage,network-usage-timeline")
     {
         throw "MCP network usage tool did not return its two summary-only reports."
+    }
+
+    # One report whether or not this machine has a reference, and no way for a client to save one.
+    Send-McpMessage @{
+        jsonrpc = "2.0"
+        id = 11
+        method = "tools/call"
+        params = @{ name = "winsight_changes"; arguments = @{} }
+    }
+    $changes = Receive-McpResponse -ExpectedId 11 -TimeoutMs 100000
+    $changeReports = @($changes.result.structuredContent.reports)
+    if ($changes.result.structuredContent.evidenceIncluded -or
+        $changeReports.Count -ne 1 -or $changeReports[0].tool -ne "changes")
+    {
+        throw "MCP changes tool did not return its single summary-only report."
     }
 
     # Prompts carry the two interpretation rules whose wrong answer reads as a confident one, so an

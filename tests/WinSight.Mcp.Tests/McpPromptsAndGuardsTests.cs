@@ -1,6 +1,9 @@
+using System.Text.Json;
+
 using ModelContextProtocol;
 using WinSight.Application;
 using WinSight.Firewall;
+using WinSight.Reporting;
 using Xunit;
 
 namespace WinSight.Mcp.Tests;
@@ -123,6 +126,39 @@ public sealed class McpPromptsAndGuardsTests
             Tools().NetworkUsageAsync(includeEvidence: true, includeSensitive: true));
 
         Assert.Contains("WINSIGHT_MCP_ALLOW_SENSITIVE", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ChangesTool_RefusesSensitiveEvidenceWhenTheServerGateIsClosed()
+    {
+        var error = await Assert.ThrowsAsync<McpException>(() =>
+            Tools().ChangesAsync(includeEvidence: true, includeSensitive: true));
+
+        Assert.Contains("WINSIGHT_MCP_ALLOW_SENSITIVE", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A changed command line is withheld like any other: the old one, the new one and the text.</summary>
+    [Fact]
+    public void AChangedCommandLineIsWithheldInBothStates()
+    {
+        static ToolReport Startup(string command) => new("persistence", "s", [
+            new ReportItem(Severity.Info, "RunKey/Sync", "d", new Dictionary<string, string?>
+            {
+                ["vector"] = "RunKey",
+                ["location"] = "HKCU",
+                ["name"] = "Sync",
+                ["command"] = command,
+            }),
+        ]);
+        var changes = ReportComparison.Compare(
+            [Startup("sync /token:first")], DateTimeOffset.UtcNow, [Startup("sync /token:second")]);
+
+        var result = McpResultProjector.Project(
+            [changes], includeEvidence: true, includeSensitive: false, sensitiveEnabled: false, maxItemsPerReport: 10);
+
+        var item = Assert.Single(Assert.Single(result.Reports).Items);
+        Assert.Equal("command", item.Fields["changedFields"]);
+        Assert.DoesNotContain("token", JsonSerializer.Serialize(result), StringComparison.Ordinal);
     }
 
     /// <summary>The verdict model has to state the distinction it exists for.</summary>

@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
+using WinSight.Application;
 using WinSight.Core;
 
 using Xunit;
@@ -181,6 +182,7 @@ public sealed class McpSideEffectBoundaryTests
     private static readonly string[] ReviewedTools =
     [
         "WinSight.Mcp.WinSightMcpTools.AlertsAsync",
+        "WinSight.Mcp.WinSightMcpTools.ChangesAsync",
         "WinSight.Mcp.WinSightMcpTools.GetCapabilities",
         "WinSight.Mcp.WinSightMcpTools.NetworkUsageAsync",
         "WinSight.Mcp.WinSightMcpTools.OutboundFirewallAsync",
@@ -300,6 +302,8 @@ public sealed class McpSideEffectBoundaryTests
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
         var sources = Directory.GetFiles(Path.Combine(root, "src", "WinSight.Mcp"), "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            // winsight_changes runs its checks through this one.
+            .Append(Path.Combine(root, "src", "WinSight.Application", "SystemReference.cs"))
             .ToDictionary(path => path, File.ReadAllText);
         var calls = 0;
         foreach (var (path, text) in sources)
@@ -312,7 +316,7 @@ public sealed class McpSideEffectBoundaryTests
                     $"{Path.GetFileName(path)}: {call.Value} without allowNetworkLookups: false");
             }
         }
-        Assert.True(calls >= 2, "the MCP adapter call sites were not found");
+        Assert.True(calls >= 3, "the MCP adapter call sites were not found");
     }
 
     private static string ArgumentsFrom(string text, int start)
@@ -398,6 +402,23 @@ public sealed class McpSideEffectBoundaryTests
         Assert.Empty(unrelated.Unresolved);
         Assert.NotEmpty(Violations(unrelated));
         Assert.DoesNotContain(unrelated.Reached, method => method.DeclaringType == typeof(WinSight.Response.RuleStore));
+    }
+
+    /// <summary>
+    /// Saving the reference is a write, and the walk from MCP, which reads changes, does not reach it: a
+    /// client could otherwise make the changes it is asked about disappear.
+    /// </summary>
+    [Fact]
+    public void McpReadsChangesAndCannotSaveTheReference()
+    {
+        var save = typeof(SystemReference).GetMethod(nameof(SystemReference.Save));
+        var changes = typeof(SystemReference).GetMethod(nameof(SystemReference.Changes));
+        Assert.Contains(Violations(StrictWalk([save!])), violation => violation.StartsWith("write gateway:", StringComparison.Ordinal));
+
+        var reached = StrictWalk(McpRoots.AllMethodsOf(typeof(McpScanService).Assembly)).Reached;
+
+        Assert.Contains(changes, reached);
+        Assert.DoesNotContain(save, reached);
     }
 
     [Fact]

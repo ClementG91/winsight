@@ -16,6 +16,14 @@
   content in it. The dashboard can also chart one application. Every item is informational: a volume is
   not a detection.
 
+- Changes: `winsight reference --save` remembers the result of ten checks, and `winsight changes`, the
+  dashboard and the new MCP tool `winsight_changes` say what was added, removed or modified since.
+  `winsight diff <old.json> [new.json]` compares two saved JSON reports, or one with this computer. MCP
+  cannot save the reference. A check that was not read completely is said to be so.
+- Reports as a file: `--html <file>` and `--csv <file>` in the CLI, and both beside JSON in the dashboard's
+  export, translated there. The page has no script and loads nothing, cells that would start a formula in a
+  spreadsheet are neutralised, and an existing file is never replaced by the CLI.
+
 ### Changed
 
 - Alert journal: when it is full, camera/microphone entries beyond 200 are removed first, so an app that

@@ -28,7 +28,7 @@ MCP reaches but switched off at runtime by `allowNetworkLookups: false`, which t
 every MCP call site. These are targeted guards, not a proof: reflection with
 a computed name, native callbacks and the framework's own internals are outside what the walk sees.
 All exposed tools are declared read-only, idempotent, non-destructive and
-closed-world, and the test pins that list of seven. MCP never exposes process termination, file deletion, quarantine,
+closed-world, and the test pins that list of eight. MCP never exposes process termination, file deletion, quarantine,
 registry editing, firewall mutation or WFP policy changes. VirusTotal and every
 other network lookup are disabled inside MCP scans even when `WINSIGHT_VT_KEY` is
 present in the parent environment.
@@ -75,6 +75,7 @@ PowerShell, `cmd.exe`, an HTTP relay or a network tunnel.
 | `winsight_scan` | Runs one named scanner, including large opt-in inventories. | Summaries/counts; noteworthy-only. |
 | `winsight_process` | Everything WinSight knows about one pid — image, signature, parent, loaded-module counts with the unsigned ones named, and live external connections — gathered in one view. | Summary and counts. |
 | `winsight_network_usage` | What each application received and sent over `days` (1 to 60, default 7), and the total per day, or per hour for one day. Read from the history Windows keeps; nothing is captured. Every item is informational. | Summaries/counts. |
+| `winsight_changes` | What was added, removed or modified since the operator saved a reference of this computer, from ten checks run again. It cannot save or replace the reference. | Summaries/counts. |
 | `winsight_alerts` | Reads WinSight's own real-time detection journal (persistence, ransomware activity and camera/microphone use its background protection recorded, including while unattended). A camera/microphone entry also carries `app`, `appName`, `processes` and `noProcess`. History, not a live scan. | Summaries/counts; noteworthy-only. |
 | `winsight_outbound_firewall` | Reads the posture of WinSight's own opt-in outbound firewall service: reachability, requested mode, effective runtime state, applications awaiting a decision and stored per-application policies. Distinct from the `firewall` scanner, which inventories Microsoft Defender Firewall rules. | Posture summary and counts. |
 
@@ -105,6 +106,14 @@ nothing notable — and `pid 0`, the System Idle Process, is refused rather than
 first. A volume is not evidence of exfiltration, and traffic through a VPN is counted twice. It checks
 the signature of every application it lists, so 60 days takes longer than 7: 18 to 33 seconds
 on the development machine. It shares the single-scan gate and its 90-second limit.
+
+`winsight_changes` returns one report, `changes`. Each item has `change` (`added`, `removed` or
+`modified`) and `tool`; a modified one lists `changedFields`, with each old value in `previous…`. Old
+command lines are withheld like current ones. When no reference exists, the single item has
+`kind: referenceUnavailable`, which is not a finding that nothing changed. A check that was not read
+completely is said to be so. Only the operator can save the reference (`winsight reference --save` or
+the dashboard), so a client cannot make the changes it is asked about disappear. It took 8 to 21
+seconds on the development machine and shares the single-scan gate and its 90-second limit.
 
 ### Reading a large report
 

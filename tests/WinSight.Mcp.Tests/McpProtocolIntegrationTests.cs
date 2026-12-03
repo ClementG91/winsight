@@ -61,8 +61,8 @@ public sealed class McpProtocolIntegrationTests
             // added without touching either leaves the project advertising a surface it no longer
             // has, which is the drift this suite already caught twice in the descriptions.
             Assert.True(
-                listedTools.Count == 7,
-                $"The server publishes {listedTools.Count} tools; README.md and docs/MCP.md say 7. "
+                listedTools.Count == 8,
+                $"The server publishes {listedTools.Count} tools; README.md and docs/MCP.md say 8. "
                 + "Update both and this assertion together.");
             Assert.All(listedTools, tool =>
             {

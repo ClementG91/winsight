@@ -73,7 +73,7 @@ internal static class McpJson
 internal static class McpResultProjector
 {
     private static readonly HashSet<string> SensitiveFieldNames = new(
-        ["command", "commandLine"],
+        ["command", "commandLine", "previousCommand"],
         StringComparer.OrdinalIgnoreCase);
 
     /// <summary>

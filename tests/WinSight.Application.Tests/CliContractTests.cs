@@ -110,6 +110,56 @@ public sealed class CliContractTests
         Assert.Equal("usage", CliContract.VerbsSupporting("--days"));
     }
 
+    [Theory]
+    [InlineData("hosts --html a.html", "a.html", "hosts --html")]
+    [InlineData("--HTML a.html hosts", "a.html", "--HTML hosts")]
+    [InlineData("hosts", null, "hosts")]
+    public void AnExportFileIsReadAndIsNotACommand(string commandLine, string? file, string rest)
+    {
+        var (arguments, value, valid) = CliContract.ReadValue(commandLine.Split(' '), CliContract.HtmlOption);
+
+        Assert.True(valid);
+        Assert.Equal(file, value);
+        Assert.Equal(rest.Split(' '), arguments);
+    }
+
+    [Theory]
+    [InlineData("hosts --html")]
+    [InlineData("hosts --html --json")]
+    [InlineData("hosts --html a --html b")]
+    public void AnExportWithoutItsFileIsRefused(string commandLine) =>
+        Assert.Equal((null, false), Read(commandLine));
+
+    private static (string? Value, bool Valid) Read(string commandLine)
+    {
+        var (_, value, valid) = CliContract.ReadValue(commandLine.Split(' '), CliContract.HtmlOption);
+        return (value, valid);
+    }
+
+    /// <summary>An option that would write nothing must not be accepted in silence.</summary>
+    [Theory]
+    [InlineData("--html", "hosts", null)]
+    [InlineData("--csv", "diff", null)]
+    [InlineData("--html", "mcp", "--html")]
+    [InlineData("--csv", "terminate", "--csv")]
+    [InlineData("--CSV", "remove-decoys", "--csv")]
+    [InlineData("--save", "reference", null)]
+    [InlineData("--save", "changes", "--save")]
+    public void SavingAndExportingWorkOnlyWhereTheyMeanSomething(string option, string verb, string? refused)
+    {
+        Assert.Null(CliContract.FirstUnknownOption([verb, option]));
+        Assert.Equal(refused, CliContract.FirstUnsupportedOption([verb, option], verb));
+    }
+
+    /// <summary>A live watch never ends, so there is no report to write.</summary>
+    [Fact]
+    public void ALiveWatchCannotBeExported()
+    {
+        Assert.Equal("--html", CliContract.FirstUnsupportedOption(["dns", "--watch", "--html"], "dns"));
+        Assert.Equal("reference", CliContract.VerbsSupporting("--save"));
+        Assert.Equal("every command that prints a report and ends", CliContract.VerbsSupporting("--html"));
+    }
+
     /// <summary>A bare word is a verb, validated by the dispatcher that owns the catalogue.</summary>
     [Fact]
     public void BareWordsAreNotTreatedAsOptions() =>

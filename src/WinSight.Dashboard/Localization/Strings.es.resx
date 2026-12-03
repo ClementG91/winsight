@@ -65,7 +65,7 @@
   <data name="DefaultGuidance" xml:space="preserve"><value>Una alerta es una pista, no una prueba de infección.</value></data>
   <data name="OpenFile" xml:space="preserve"><value>Ver archivo</value></data>
   <data name="CopyDetails" xml:space="preserve"><value>Copiar detalles</value></data>
-  <data name="ExportJson" xml:space="preserve"><value>Exportar como JSON</value></data>
+  <data name="ExportReport" xml:space="preserve"><value>Exportar…</value></data>
   <data name="ReadOnlyFooter" xml:space="preserve"><value>WinSight nunca elimina ni bloquea automáticamente; los cambios del firewall son siempre su elección explícita. VirusTotal es opcional en Ajustes.</value></data>
   <data name="FirewallControlsTitle" xml:space="preserve"><value>Controles del firewall</value></data>
   <data name="FirewallControlsHint" xml:space="preserve"><value>Bloquea una app, o selecciona una fila de política abajo para permitirla, bloquearla o quitarla. Desmarca «Mostrar solo lo que merece atención» para ver todas las políticas.</value></data>
@@ -124,7 +124,7 @@
   <data name="FindingSelectionFormat" xml:space="preserve"><value>{0}, {1}&#xA;{2}</value></data>
   <data name="Copied" xml:space="preserve"><value>Detalles copiados al portapapeles.</value></data>
   <data name="ExportDialogTitle" xml:space="preserve"><value>Exportar informe de WinSight</value></data>
-  <data name="JsonFilter" xml:space="preserve"><value>Informe JSON (*.json)|*.json</value></data>
+  <data name="ExportFilter" xml:space="preserve"><value>Página web (*.html)|*.html|Tabla (*.csv)|*.csv|Informe JSON (*.json)|*.json</value></data>
   <data name="Exported" xml:space="preserve"><value>Informe exportado: {0}</value></data>
   <data name="LocationOpened" xml:space="preserve"><value>Ubicación abierta en el Explorador de archivos.</value></data>
   <data name="WindowsToolOpened" xml:space="preserve"><value>Herramienta de Windows abierta.</value></data>
@@ -531,4 +531,56 @@
   <data name="ResponseRuleUnsupportedIdentityCollision" xml:space="preserve"><value>Esa identidad pertenece a una regla conservada de semántica desconocida. Use una versión compatible o revóquela explícitamente antes de reemplazarla.</value></data>
   <data name="ResponseRuleTargetChanged" xml:space="preserve"><value>La regla esperada o sus bytes cambiaron, o su identidad es ambigua. Se conservó el reemplazo.</value></data>
   <data name="ResponseRuleUnknown" xml:space="preserve"><value>No se reconoce el estado del almacenamiento de reglas. Consulte winsight rules y RECOVERY.md.</value></data>
+  <data name="ToolChangesLabel" xml:space="preserve"><value>Cambios</value></data>
+  <data name="ToolChangesShort" xml:space="preserve"><value>Lo que difiere de su referencia</value></data>
+  <data name="ToolChangesDescription" xml:space="preserve"><value>Lo que se añadió, eliminó o modificó desde que guardó una referencia: elementos de inicio, acceso a la cámara y al micrófono, extensiones, certificados, archivo hosts, controladores, reglas de firewall y protecciones.</value></data>
+  <data name="ToolChangesGuidance" xml:space="preserve"><value>Guarde una referencia cuando confíe en este PC y vuelva aquí después de una instalación o ante una duda. Una actualización o una aplicación nueva explica la mayoría de los cambios. La referencia es un archivo de su cuenta: un programa que se ejecute con ella podría reescribirla, así que una lista vacía no demuestra nada en un PC ya comprometido.</value></data>
+  <data name="ReferenceSave" xml:space="preserve"><value>Guardar como referencia</value></data>
+  <data name="ReferenceSaveTooltip" xml:space="preserve"><value>Lee el estado de este PC ahora, en unos 40 segundos, y reemplaza la referencia anterior. Se queda en este PC.</value></data>
+  <data name="ReferenceSaving" xml:space="preserve"><value>Lectura de este PC para la nueva referencia…</value></data>
+  <data name="ReferenceSaved" xml:space="preserve"><value>Referencia guardada. Inicie el análisis más adelante para ver qué cambió.</value></data>
+  <data name="ReferenceSaveFailed" xml:space="preserve"><value>No se pudo escribir la referencia. La anterior no cambió.</value></data>
+  <data name="ReferenceSaveStopped" xml:space="preserve"><value>Detenido. La referencia anterior no cambió.</value></data>
+  <data name="ReferenceSavedAt" xml:space="preserve"><value>Referencia guardada el {0:g}</value></data>
+  <data name="ReferenceNone" xml:space="preserve"><value>Aún no hay ninguna referencia guardada</value></data>
+  <data name="ReferenceUnusable" xml:space="preserve"><value>No se puede leer la referencia guardada</value></data>
+  <data name="ReferenceNeeded" xml:space="preserve"><value>No se comparó nada. Guarde una referencia y vuelva a iniciar el análisis más adelante.</value></data>
+  <data name="ChangeTitle" xml:space="preserve"><value>{0} · {1} · {2}</value></data>
+  <data name="ChangeAdded" xml:space="preserve"><value>Añadido</value></data>
+  <data name="ChangeRemoved" xml:space="preserve"><value>Eliminado</value></data>
+  <data name="ChangeModified" xml:space="preserve"><value>Modificado</value></data>
+  <data name="ChangeValue" xml:space="preserve"><value>{0}: {1} → {2}</value></data>
+  <data name="ChangeNoValue" xml:space="preserve"><value>ninguno</value></data>
+  <data name="ChangeIncompleteTitle" xml:space="preserve"><value>{0}: lectura incompleta</value></data>
+  <data name="ChangeIncompleteBefore" xml:space="preserve"><value>A la referencia le faltan elementos que entonces no se pudieron leer: uno mostrado como añadido podía estar ya.</value></data>
+  <data name="ChangeIncompleteAfter" xml:space="preserve"><value>Algunos elementos no se pudieron leer ahora: uno mostrado como eliminado puede seguir ahí.</value></data>
+  <data name="ChangeIncompleteBoth" xml:space="preserve"><value>Algunos elementos no se pudieron leer ni entonces ni ahora. No se comparan.</value></data>
+  <data name="ChangeNotCompared" xml:space="preserve"><value>No comparado: la referencia y este análisis no lo tienen los dos.</value></data>
+  <data name="ChangeFieldSeverity" xml:space="preserve"><value>Nivel</value></data>
+  <data name="ChangeFieldCommand" xml:space="preserve"><value>Comando</value></data>
+  <data name="ChangeFieldImage" xml:space="preserve"><value>Archivo</value></data>
+  <data name="ChangeFieldStatus" xml:space="preserve"><value>Estado</value></data>
+  <data name="ChangeFieldSignature" xml:space="preserve"><value>Firma</value></data>
+  <data name="ChangeFieldSigner" xml:space="preserve"><value>Firmado por</value></data>
+  <data name="ChangeFieldUserInstalledTrust" xml:space="preserve"><value>De confianza solo por una raíz añadida</value></data>
+  <data name="ChangeFieldCommandLineConcern" xml:space="preserve"><value>Línea de comandos sospechosa</value></data>
+  <data name="ChangeFieldPrivilegedHost" xml:space="preserve"><value>Anfitrión con privilegios</value></data>
+  <data name="ChangeFieldOverridesMachineClass" xml:space="preserve"><value>Sustituye un componente del equipo</value></data>
+  <data name="ChangeFieldVersion" xml:space="preserve"><value>Versión</value></data>
+  <data name="ChangeFieldPermissions" xml:space="preserve"><value>Permisos</value></data>
+  <data name="ChangeFieldHostPermissions" xml:space="preserve"><value>Sitios accesibles</value></data>
+  <data name="ChangeFieldHighRisk" xml:space="preserve"><value>Riesgo alto</value></data>
+  <data name="ChangeFieldLocation" xml:space="preserve"><value>Ubicación</value></data>
+  <data name="ChangeFieldRisks" xml:space="preserve"><value>Riesgos</value></data>
+  <data name="ChangeFieldHasPrivateKey" xml:space="preserve"><value>Clave privada presente</value></data>
+  <data name="ChangeFieldUserInstalled" xml:space="preserve"><value>Añadido por un usuario</value></data>
+  <data name="ChangeFieldConcern" xml:space="preserve"><value>Evaluación</value></data>
+  <data name="ChangeFieldState" xml:space="preserve"><value>Estado</value></data>
+  <data name="ChangeFieldRegisteredAntivirus" xml:space="preserve"><value>Antivirus registrado</value></data>
+  <data name="ChangeFieldStart" xml:space="preserve"><value>Inicio</value></data>
+  <data name="ChangeFieldExposure" xml:space="preserve"><value>Exposición</value></data>
+  <data name="ChangeFieldActionablePath" xml:space="preserve"><value>Ruta modificable</value></data>
+  <data name="HtmlTitle" xml:space="preserve"><value>Informe de WinSight</value></data>
+  <data name="HtmlNotice" xml:space="preserve"><value>Observaciones de solo lectura de un PC en un momento dado. Algo por revisar no es prueba de malware. Este archivo puede nombrar usuarios, programas y carpetas: léalo antes de compartirlo.</value></data>
+  <data name="HtmlFields" xml:space="preserve"><value>Todos los campos</value></data>
 </root>

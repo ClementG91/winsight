@@ -51,6 +51,10 @@ public partial class MainWindow
             {
                 await ScanUsageAsync(cancellation.Token);
             }
+            else if (IsChanges(tool))
+            {
+                await ScanChangesAsync(cancellation.Token);
+            }
             else
             {
                 var report = await Task.Run(
@@ -108,9 +112,12 @@ public partial class MainWindow
         {
             _latestFirewallView = null;
         }
-        if (IsUsage(tool))
+        if (IsUsage(tool) || IsChanges(tool))
         {
             _reportCache.Remove(tool, !flaggedOnly);
+        }
+        if (IsUsage(tool))
+        {
             ForgetUsage();
         }
     }
@@ -118,6 +125,7 @@ public partial class MainWindow
     private void SetScanningState(DashboardTool tool, bool scanning)
     {
         UsagePeriodPicker.IsEnabled = !scanning;
+        ReferenceSaveButton.IsEnabled = !scanning;
         OfferToFollow(!scanning);
         ScanButton.IsEnabled = !scanning;
         ToolPicker.IsEnabled = !scanning;
@@ -238,6 +246,7 @@ public partial class MainWindow
         }
 
         ShowUsagePanel(tool);
+        ShowReferencePanel(tool);
 
         if (!selection.Available)
         {
@@ -266,6 +275,7 @@ public partial class MainWindow
         DateTimeOffset capturedAt)
     {
         _visibleReports = reports;
+        _visibleReportsTakenAt = capturedAt;
         var findings = reports.SelectMany(report => report.Items.Select(item =>
         {
             var presentation = DashboardFindingPresenter.Present(report.Tool, item, Text);
@@ -391,9 +401,9 @@ public partial class MainWindow
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Title = Text["ExportDialogTitle"],
-            FileName = $"winsight-{DateTime.Now:yyyyMMdd-HHmmss}.json",
-            DefaultExt = ".json",
-            Filter = Text["JsonFilter"],
+            FileName = $"winsight-{DateTime.Now:yyyyMMdd-HHmmss}",
+            DefaultExt = ".html",
+            Filter = Text["ExportFilter"],
             AddExtension = true,
             OverwritePrompt = true,
         };
@@ -402,11 +412,11 @@ public partial class MainWindow
             return;
         }
 
-        TryUserAction(() =>
-        {
-            using var writer = File.CreateText(dialog.FileName);
-            ReportRenderer.RenderJson(_visibleReports, writer);
-        }, Text.Format("Exported", dialog.FileName));
+        TryUserAction(
+            () => File.WriteAllBytes(
+                dialog.FileName,
+                DashboardExport.Render(dialog.FileName, _visibleReports, _visibleReportsTakenAt, Text)),
+            Text.Format("Exported", dialog.FileName));
     }
 
     private void OpenLocationButton_Click(object sender, RoutedEventArgs e)

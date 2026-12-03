@@ -48,7 +48,7 @@ public partial class MainWindow
     {
         var usage = IsUsage(tool);
         UsagePanel.Visibility = usage ? Visibility.Visible : Visibility.Collapsed;
-        FlaggedOnly.Visibility = usage ? Visibility.Hidden : Visibility.Visible;
+        FlaggedOnly.Visibility = usage || IsChanges(tool) ? Visibility.Hidden : Visibility.Visible;
         if (!usage)
         {
             return;

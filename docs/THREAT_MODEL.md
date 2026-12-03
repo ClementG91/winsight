@@ -231,6 +231,12 @@ as follows.
 - **Journal tampering.** The action and alert journals are same-user writable too. A machine-wide
   install and tamper evidence (planned, M10) narrow this; they cannot stop an attacker already running
   as the user from rewriting that user's files.
+- **A rewritten reference, or a hostile saved report.** `reference.json` is same-user writable, so an
+  attacker running as the user can make their own additions look old; `winsight changes` with nothing in
+  it proves nothing, and the dashboard and MCP say so. Only the operator can save it, never MCP. A saved
+  report is untrusted input: an ordinary local file of at most 32 MB, parsed into data that is escaped
+  wherever it is shown, and nothing in it is run or resolved. Exported HTML carries a policy that refuses
+  every script and request, and exported CSV cells cannot start a formula.
 - **An untrusted path from File Explorer.** The signature verb's argument is validated as an ordinary
   local file before anything opens it: a UNC path (which would authenticate to a share) or a device
   path is refused.

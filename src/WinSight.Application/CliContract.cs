@@ -49,6 +49,7 @@ public static class CliContract
     {
         "--json", "--flagged", "--watch", "--help", "-h", "--version", "--no-network",
         "--unsigned", "--nonmicrosoft", "--confirm", "--history", DaysOption,
+        SaveOption, HtmlOption, CsvOption,
     };
 
     /// <summary>
@@ -137,7 +138,10 @@ public static class CliContract
             ? "--history"
             : HasOption(args, DaysOption) && !UsageVerb.Equals(verb, StringComparison.OrdinalIgnoreCase)
             ? DaysOption
-            : null;
+            : HasOption(args, SaveOption) && !ReferenceVerb.Equals(verb, StringComparison.OrdinalIgnoreCase)
+            ? SaveOption
+            : ExportOptions.FirstOrDefault(option => HasOption(args, option)
+                && (HasOption(args, "--watch") || VerbsWithoutAReport.Contains(verb)));
     }
 
     /// <summary>The verbs that honour <c>--history</c>.</summary>
@@ -150,32 +154,73 @@ public static class CliContract
     public static string VerbsSupporting(string option) =>
         "--history".Equals(option, StringComparison.OrdinalIgnoreCase) ? "av"
         : DaysOption.Equals(option, StringComparison.OrdinalIgnoreCase) ? UsageVerb
+        : SaveOption.Equals(option, StringComparison.OrdinalIgnoreCase) ? ReferenceVerb
+        : ExportOptions.Contains(option, StringComparer.OrdinalIgnoreCase)
+        ? "every command that prints a report and ends"
         : WatchableVerbList;
 
     /// <summary>The verb that reports network usage, and the only one <c>--days</c> works with.</summary>
     public const string UsageVerb = "usage";
 
+    /// <summary>The verb about the remembered state of this computer, and the only one that saves it.</summary>
+    public const string ReferenceVerb = "reference";
+
+    /// <summary>Keeps the state of this computer as the reference, replacing the previous one.</summary>
+    public const string SaveOption = "--save";
+
+    /// <summary>Writes the report as an HTML file instead of printing it.</summary>
+    public const string HtmlOption = "--html";
+
+    /// <summary>Writes the report as a CSV file instead of printing it.</summary>
+    public const string CsvOption = "--csv";
+
     private const string DaysOption = "--days";
 
+    private static readonly string[] ExportOptions = [HtmlOption, CsvOption];
+
+    /// <summary>The verbs that act, serve or diagnose, and make no report that could be written.</summary>
+    private static readonly HashSet<string> VerbsWithoutAReport = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "mcp", "suspend", "resume", "terminate", "restore", "revoke", "register-signature-verb",
+        "unregister-signature-verb", "remove-decoys", "firewall-ipc-selftest", "firewall-ipc-readonly",
+    };
+
     /// <summary>
-    /// Reads <c>--days N</c>, the one option that takes a value, and returns the arguments without that
-    /// value: left in place, the number would be taken for a command.
+    /// Reads the value that follows an option, and returns the arguments without it: left in place, it
+    /// would be taken for a command.
     /// </summary>
+    /// <returns>
+    /// No value when the option is absent, and not valid when it is there without one, or twice.
+    /// </returns>
+    public static (IReadOnlyList<string> Arguments, string? Value, bool Valid) ReadValue(
+        IReadOnlyList<string> args, string option)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        var at = args.ToList().FindIndex(argument => argument.Equals(option, StringComparison.OrdinalIgnoreCase));
+        if (at < 0)
+        {
+            return (args, null, true);
+        }
+        var value = at + 1 < args.Count ? args[at + 1] : null;
+        // `--html --json` forgot the file. The next option must stay an option.
+        if (string.IsNullOrWhiteSpace(value) || value.StartsWith('-'))
+        {
+            return (args, null, false);
+        }
+        var rest = args.Where((_, index) => index != at + 1).ToList();
+        var once = rest.Count(argument => argument.Equals(option, StringComparison.OrdinalIgnoreCase)) == 1;
+        return (rest, once ? value : null, once);
+    }
+
+    /// <summary>Reads <c>--days N</c>, as <see cref="ReadValue"/> does.</summary>
     /// <returns>No days when the value is missing, repeated, not a number or outside the history.</returns>
     public static (IReadOnlyList<string> Arguments, int? Days) ReadDays(IReadOnlyList<string> args)
     {
-        ArgumentNullException.ThrowIfNull(args);
-        var at = args.ToList().FindIndex(argument => argument.Equals(DaysOption, StringComparison.OrdinalIgnoreCase));
-        if (at < 0)
-        {
-            return (args, Adapters.DefaultUsageDays);
-        }
-        var rest = args.Where((_, index) => index != at + 1).ToList();
-        var once = rest.Count(argument => argument.Equals(DaysOption, StringComparison.OrdinalIgnoreCase)) == 1;
-        return once
-            && at + 1 < args.Count
-            && int.TryParse(args[at + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var days)
-            && days is >= 1 and <= UsagePeriod.MaxDays
+        var (rest, value, valid) = ReadValue(args, DaysOption);
+        return valid && value is null
+            ? (rest, Adapters.DefaultUsageDays)
+            : int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var days)
+                && days is >= 1 and <= UsagePeriod.MaxDays
             ? (rest, days)
             : (rest, null);
     }
@@ -221,7 +266,7 @@ public static class CliContract
           {Clean}   nothing notable found
           {Notable}   something notable was found (the scan succeeded)
           {UsageError}   usage error: unknown command, argument or option
-          {ObservationFailed}  an observation could not be made (live ETW unavailable)
+          {ObservationFailed}  an observation could not be made (live ETW unavailable, no reference saved)
           {ServiceUnavailable}  the firewall service could not be reached
               (firewall-ipc-selftest / firewall-ipc-readonly only; no scanner returns this)
           {UnexpectedFailure}  the scan failed unexpectedly
