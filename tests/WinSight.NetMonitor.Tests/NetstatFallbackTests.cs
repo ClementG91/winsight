@@ -110,6 +110,14 @@ public sealed class NetstatFallbackTests
     {
         var connections = new ConnectionMonitor().Snapshot();
 
+        // The RPC endpoint mapper runs as svchost on every Windows, and an unelevated MainModule read
+        // of it is refused. That refusal used to make its external connections "noteworthy".
+        var rpc = connections.Where(c => c.Protocol == "TCP"
+            && c.State.Equals("LISTENING", StringComparison.OrdinalIgnoreCase)
+            && c.Local.EndsWith(":135", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(rpc);
+        Assert.All(rpc, c => Assert.Equal(
+            Path.Combine(Environment.SystemDirectory, "svchost.exe"), c.ImagePath, ignoreCase: true));
         Assert.All(connections, connection =>
         {
             Assert.False(string.IsNullOrWhiteSpace(connection.Process));

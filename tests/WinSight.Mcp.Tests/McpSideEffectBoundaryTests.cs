@@ -132,12 +132,13 @@ public sealed class McpSideEffectBoundaryTests
     /// </summary>
     private static readonly Dictionary<string, string> ReviewedNatives = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["ntdll.dll!NtQuerySystemInformation"] = "query (code integrity)",
+        ["ntdll.dll!NtQuerySystemInformation"] = "query (code integrity; process creation times and image paths)",
         ["ntdll.dll!NtCreateFile"] = "opens with FILE_OPEN on the read paths reached here; writes go through the gateways above",
         ["ntdll.dll!RtlNtStatusToDosError"] = "status conversion",
         ["kernel32.dll!DuplicateHandle"] = "duplicates WinSight's own read handle in its own process",
         ["kernel32.dll!GetCurrentProcess"] = "pseudo-handle",
         ["kernel32.dll!GetFileInformationByHandle"] = "query",
+        ["kernel32.dll!QueryDosDevice"] = "query (device behind a drive letter)",
         ["kernel32.dll!LocalFree"] = "frees a buffer the API above allocated",
         ["advapi32.dll!GetKernelObjectSecurity"] = "query",
         ["advapi32.dll!GetSecurityInfo"] = "query (firewall pipe owner)",

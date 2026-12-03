@@ -1,3 +1,17 @@
+## Unreleased
+
+### Fixed
+
+- Connections: without elevation, external connections of Windows services such as `svchost.exe` and
+  `MsMpEng.exe` were flagged because Windows refuses a handle to them. Their image is now read by process
+  id from the kernel (`NtQuerySystemInformation` class 88, undocumented) and its signature is checked. A
+  reused process id, an image outside a lettered local volume or an uncheckable signature clears nothing:
+  those connections stay flagged.
+- Hosts: a private or link-local target is no longer called an external address. A name reserved for
+  private use that points there, such as Docker Desktop's `host.docker.internal`, is no longer flagged; a
+  public name, a single-label name, `wpad` or a security/update name still is. New JSON field `isPrivate`.
+- Connections: the detail of a UDP row no longer ends with an empty state, in the CLI, dashboard and MCP.
+
 ## 0.15.0 - 2026-12-03
 
 ### Added

@@ -25,7 +25,11 @@ public sealed class ConnectionReportTests
         var report = Adapters.Connections(flaggedOnly: false, allowNetworkLookups: false);
 
         Assert.Equal($"TCP {tcpEndpoint}", OwnRow(report, "TCP", tcpEndpoint).Title);
-        Assert.Equal($"UDP {udpEndpoint}", OwnRow(report, "UDP", udpEndpoint).Title);
+        var udpRow = OwnRow(report, "UDP", udpEndpoint);
+        Assert.Equal($"UDP {udpEndpoint}", udpRow.Title);
+        // UDP has no state: the detail used to end with "(pid N), " and nothing after it.
+        Assert.EndsWith($"(pid {Environment.ProcessId})", udpRow.Detail, StringComparison.Ordinal);
+        Assert.EndsWith(", LISTENING", OwnRow(report, "TCP", tcpEndpoint).Detail, StringComparison.Ordinal);
     }
 
     private static ReportItem OwnRow(ToolReport report, string protocol, string? local) =>

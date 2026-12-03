@@ -1,4 +1,5 @@
 using WinSight.Attribution;
+using WinSight.Core;
 using Xunit;
 
 namespace WinSight.Attribution.Tests;

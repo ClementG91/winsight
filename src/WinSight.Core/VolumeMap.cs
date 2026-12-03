@@ -1,11 +1,11 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace WinSight.Attribution;
+namespace WinSight.Core;
 
 /// <summary>
 /// The machine's live NT device to drive-letter mapping, the piece
-/// <see cref="KernelPathNormalizer"/> needs and deliberately does not gather itself.
+/// the kernel-path translators need and deliberately do not gather themselves.
 /// </summary>
 /// <remarks>
 /// Kept apart from the normaliser so the translation stays a pure function of its inputs: the

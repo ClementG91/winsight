@@ -46,19 +46,60 @@ public sealed record HostEntry(string IpAddress, string Hostname)
         return candidate.AddressFamily == AddressFamily.InterNetwork && candidate.GetAddressBytes()[0] == 0;
     }
 
+    // Top-level domains reserved for private or local use (RFC 6761, 6762, 8375; ICANN for .internal):
+    // no public site can own a name under them, so a private address is their normal target.
+    private static readonly string[] PrivateSuffixes =
+    {
+        ".internal", ".local", ".home.arpa", ".test", ".localhost",
+    };
+
+    /// <summary>
+    /// True when the target is on a private or link-local network: 10/8, 172.16/12, 192.168/16,
+    /// 169.254/16, fc00::/7 or fe80::/10.
+    /// </summary>
+    public bool IsPrivateNetwork =>
+        IPAddress.TryParse(IpAddress, out var address) && IsPrivateAddress(address);
+
+    private static bool IsPrivateAddress(IPAddress address)
+    {
+        var candidate = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+        if (candidate.AddressFamily != AddressFamily.InterNetwork)
+        {
+            return candidate.IsIPv6UniqueLocal || candidate.IsIPv6LinkLocal;
+        }
+        var octets = candidate.GetAddressBytes();
+        return octets[0] == 10
+            || (octets[0] == 172 && octets[1] is >= 16 and <= 31)
+            || (octets[0] == 192 && octets[1] == 168)
+            || (octets[0] == 169 && octets[1] == 254);
+    }
+
+    /// <summary>
+    /// A name reserved for private use, pointed at the private network: what Docker Desktop writes
+    /// for <c>host.docker.internal</c>. A security/update name is never waved through, nor is
+    /// <c>wpad</c>, the name Windows asks for its proxy settings.
+    /// </summary>
+    private bool IsOrdinaryPrivateMapping =>
+        IsPrivateNetwork
+        && !IsSensitive
+        && !Hostname.StartsWith("wpad.", StringComparison.OrdinalIgnoreCase)
+        && PrivateSuffixes.Any(s => Hostname.TrimEnd('.').EndsWith(s, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>True when the hostname looks security- or update-related.</summary>
     public bool IsSensitive =>
         SensitiveKeywords.Any(k => Hostname.Contains(k, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Noteworthy when the entry redirects to a non-sink address (possible hijack) or
-    /// when it sinks a security/update domain (possible AV/Update blackhole).
+    /// Noteworthy when the entry redirects to a non-sink address (possible hijack), unless a private
+    /// name points at the private network, or when it sinks a security/update domain (possible
+    /// AV/Update blackhole).
     /// </summary>
-    public bool Notable => !IsSink || IsSensitive;
+    public bool Notable => IsSink ? IsSensitive : !IsOrdinaryPrivateMapping;
 
     /// <summary>Human reason for the flag, or null when benign.</summary>
     public string? Reason =>
         !Notable ? null
+        : IsPrivateNetwork ? "redirects a hostname to a private network address (possible hijack if you did not add it)"
         : !IsSink ? "redirects a hostname to an external address (possible hijack)"
         : "blackholes a security/update domain (possible AV/Update block)";
 }

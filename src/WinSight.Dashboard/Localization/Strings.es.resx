@@ -219,6 +219,7 @@
   <data name="ModuleLoadedByProcess" xml:space="preserve"><value>{0} (PID {1}) ← {2}</value></data>
   <data name="StaticMapping" xml:space="preserve"><value>Asignación estática</value></data>
   <data name="HostExternalRedirect" xml:space="preserve"><value>Redirige un nombre de host a una dirección externa (posible secuestro)</value></data>
+  <data name="HostPrivateRedirect" xml:space="preserve"><value>Redirige un nombre de host a una dirección de red privada (posible secuestro si no la añadió usted)</value></data>
   <data name="HostsUnreadableTitle" xml:space="preserve"><value>No se pudo leer el archivo hosts</value></data>
   <data name="HostsUnreadableDetail" xml:space="preserve"><value>{0} existe, pero se denegó el acceso; su contenido es desconocido.</value></data>
   <data name="HostsMalformedTitle" xml:space="preserve"><value>El archivo hosts contiene registros mal formados</value></data>
