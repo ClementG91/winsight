@@ -157,6 +157,18 @@ public sealed class McpSideEffectBoundaryTests
         ["iphlpapi.dll!GetExtendedUdpTable"] = "query",
     };
 
+    /// <summary>
+    /// Windows Runtime members reviewed as read-only where MCP reaches them. An allowlist, unlike the
+    /// framework denylist above: one type often mixes reads and changes (<c>PackageManager</c> also
+    /// installs and removes packages), so a new member fails until someone has looked at it.
+    /// </summary>
+    private static readonly Dictionary<string, string> ReviewedWindowsRuntime = new(StringComparer.Ordinal)
+    {
+        ["Windows.Management.Deployment.PackageManager..ctor"] = "process-local object, changes nothing by itself",
+        ["Windows.Management.Deployment.PackageManager.FindPackagesForUser"] = "query (the current user's installed package)",
+        ["Windows.ApplicationModel.Package.get_DisplayName"] = "query (the package's readable name)",
+    };
+
     /// <summary>The tools MCP exports; a new one is a new surface to review.</summary>
     private static readonly string[] ReviewedTools =
     [
@@ -192,6 +204,10 @@ public sealed class McpSideEffectBoundaryTests
             {
                 violations.Add($"framework write: {opened} opened by path <= {graph.PathTo(caller)}");
             }
+            else if (IsWindowsRuntime(target) && !ReviewedWindowsRuntime.ContainsKey(IlCallGraph.Describe(target)))
+            {
+                violations.Add($"unreviewed Windows Runtime call: {IlCallGraph.Describe(target)} <= {graph.PathTo(caller)}");
+            }
         }
         foreach (var method in graph.Reached)
         {
@@ -212,6 +228,10 @@ public sealed class McpSideEffectBoundaryTests
         }
         return violations;
     }
+
+    private static bool IsWindowsRuntime(MethodBase target) =>
+        target.DeclaringType?.Namespace is { } space
+        && (space == "Windows" || space.StartsWith("Windows.", StringComparison.Ordinal));
 
     private static string NativeKey(MethodBase native)
     {
@@ -330,6 +350,7 @@ public sealed class McpSideEffectBoundaryTests
     [InlineData(nameof(Canaries.OpensAPipeServer), "framework write: System.IO.Pipes.NamedPipeServerStream..ctor")]
     [InlineData(nameof(Canaries.OpensAPipeToAnotherProcess), "framework write: System.IO.Pipes.NamedPipeClientStream..ctor")]
     [InlineData(nameof(Canaries.WritesThroughAFileStreamOpenedByPath), "framework write: System.IO.FileStream opened by path")]
+    [InlineData(nameof(Canaries.RemovesAPackage), "unreviewed Windows Runtime call: Windows.Management.Deployment.PackageManager.RemovePackageAsync")]
     public void EachDetectorCatchesItsCanary(string canary, string expected)
     {
         var root = typeof(Canaries).GetMethod(canary, BindingFlags.Public | BindingFlags.Static)!;
@@ -399,6 +420,9 @@ public sealed class McpSideEffectBoundaryTests
         public static bool ReachesAWriteGatewayThroughANewPath(string path) => Relay(path);
 
         private static bool Relay(string path) => AutomaticFileAccess.TryDeleteFile(path);
+
+        public static void RemovesAPackage(string fullName) =>
+            _ = new Windows.Management.Deployment.PackageManager().RemovePackageAsync(fullName);
 
         public static void OpensAPipeServer() => new System.IO.Pipes.NamedPipeServerStream("winsight-canary").Dispose();
 

@@ -36,6 +36,7 @@ public static class DashboardTools
         Tool("Overview", "all", "all"),
         Tool("Persistence", "persistence", "persistence", DashboardWindowsAction.StartupApps),
         Tool("Av", "av", "camera-mic", DashboardWindowsAction.Privacy),
+        Tool("AvHistory", "av-history", "camera-mic-history", DashboardWindowsAction.Privacy),
         Tool("Network", "net", "connections", DashboardWindowsAction.Network),
         Tool("Dns", "dns", "dns", DashboardWindowsAction.NetworkSettings),
         Tool("Firewall", "firewall", "firewall", DashboardWindowsAction.Firewall),

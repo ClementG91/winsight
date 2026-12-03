@@ -171,6 +171,39 @@ public sealed class CliContractTests
         Assert.Null(CliContract.FirstUnsupportedOption(
             ["persistence", "--json", "--flagged", "--no-network"], "persistence"));
 
+    [Theory]
+    [InlineData("av")]
+    [InlineData("AvMonitor")]
+    public void HistoryIsAcceptedByTheCameraVerbOnly(string verb) =>
+        Assert.Null(CliContract.FirstUnsupportedOption([verb, "--history"], verb));
+
+    /// <summary>A verb that ignored the word would print a live scan to somebody who asked for the past.</summary>
+    [Theory]
+    [InlineData("alerts")]
+    [InlineData("dns")]
+    [InlineData("all")]
+    public void HistoryElsewhereIsAUsageError(string verb)
+    {
+        Assert.Null(CliContract.FirstUnknownOption([verb, "--history"]));
+        Assert.Equal("--history", CliContract.FirstUnsupportedOption([verb, "--HISTORY"], verb));
+    }
+
+    [Fact]
+    public void EachOptionNamesItsOwnVerbs()
+    {
+        Assert.Equal("av", CliContract.VerbsSupporting("--history"));
+        Assert.Equal(CliContract.WatchableVerbList, CliContract.VerbsSupporting("--watch"));
+    }
+
+    /// <summary>The past and the present are two answers; asking for both at once picks neither silently.</summary>
+    [Fact]
+    public void HistoryAndWatchCannotBeCombined()
+    {
+        Assert.True(CliContract.AsksForHistoryAndWatch(["av", "--watch", "--history"]));
+        Assert.False(CliContract.AsksForHistoryAndWatch(["av", "--watch"]));
+        Assert.False(CliContract.AsksForHistoryAndWatch(["av", "--history"]));
+    }
+
     /// <summary>
     /// The message names where the option does work, because "unsupported" on its own sends
     /// somebody back to the help text to find out.

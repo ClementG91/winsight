@@ -22,6 +22,7 @@ public static partial class Adapters
         Console.WriteLine("Watching camera/mic, Ctrl+C to stop.");
         // Event driven: a consent-store change is read at once, with the poll as the fallback.
         var locator = new CaptureDeviceProcessLocator(new RunningImageSource(), new Win32ProcessInspector());
+        var names = new PackageNameResolver(new InstalledPackageNameSource());
         new CameraMicMonitor(changeSignalFactory: () => new ConsentStoreChangeSignal()).Watch(OnEvent, cts.Token);
         return 0;
 
@@ -30,7 +31,7 @@ public static partial class Adapters
             var device = e.Usage.Kind == DeviceKind.Webcam ? "webcam" : "mic";
             var verb = e.Kind == AvEventKind.Activated ? "ON " : "OFF";
             Console.WriteLine(
-                $"  [{verb}] {device}, {UntrustedDisplayText.Neutralize(e.Usage.App)}");
+                $"  [{verb}] {device}, {UntrustedDisplayText.Neutralize(AvPresenter.Label(e.Usage.App, names.NameOf(e.Usage)))}");
             if (e.Kind != AvEventKind.Activated)
             {
                 return;

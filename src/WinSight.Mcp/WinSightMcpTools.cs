@@ -178,7 +178,7 @@ public sealed class WinSightMcpTools(
         OpenWorld = false,
         UseStructuredContent = true)]
     [Description(
-        "Read WinSight's own real-time detection journal: persistence changes and ransomware activity its " +
+        "Read WinSight's own real-time detection journal: persistence changes, ransomware activity and camera or microphone use its " +
         "background protection flagged locally, including while the operator was away from the screen. This is " +
         "WinSight's recorded history, not a fresh scan of the machine, so it is a separate tool from the scanners. " +
         "Read-only; summary-only by default. An empty journal is normal on a machine that has flagged nothing.")]

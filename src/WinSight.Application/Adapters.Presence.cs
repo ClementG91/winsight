@@ -1,4 +1,5 @@
 using WinSight.AvMonitor;
+using WinSight.Core;
 using WinSight.Presence;
 using WinSight.Reporting;
 
@@ -6,30 +7,63 @@ namespace WinSight.Application;
 
 public static partial class Adapters
 {
-    public static ToolReport CameraMic(bool flaggedOnly)
+    public static ToolReport CameraMic(bool flaggedOnly) =>
+        CameraMic(
+            new CapabilityAccessReader().ReadWithCoverage(),
+            new PackageNameResolver(new InstalledPackageNameSource()),
+            flaggedOnly,
+            DateTime.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64));
+
+    /// <summary>Room for a clock adjusted slightly after Windows started.</summary>
+    private static readonly TimeSpan BootMargin = TimeSpan.FromMinutes(5);
+
+    /// <summary>Composes the report from a given observation, so tests do not depend on this machine.</summary>
+    /// <remarks>
+    /// Windows marks a device in use by a start without a stop, and an app that is killed never writes
+    /// the stop. A start older than the last boot is therefore a leftover, not a live use: it is
+    /// <see cref="Severity.Unverified"/>, still listed because a wrong clock gives the same dates.
+    /// </remarks>
+    internal static ToolReport CameraMic(
+        AcquisitionSnapshot<DeviceUsage> acquisition,
+        PackageNameResolver names,
+        bool flaggedOnly,
+        DateTime bootUtc)
     {
-        var acquisition = new CapabilityAccessReader().ReadWithCoverage();
         var usages = acquisition.Items;
+        var nameOf = names.ForOneScan();
         var b = new ToolReport.Builder("camera-mic");
         foreach (var u in usages.Where(u => !flaggedOnly || u.Active).OrderByDescending(u => u.Active))
         {
             var device = u.Kind == DeviceKind.Webcam ? "webcam" : "mic";
+            var appName = nameOf(u);
+            var leftOpen = LeftOpen(u);
             b.Add(
-                u.Active ? Severity.Notable : Severity.Info,
-                $"{device}/{u.App}",
-                u.Active ? "in use now" : $"last used {u.LastStop?.ToString("u") ?? u.LastStart?.ToString("u") ?? "unknown"}",
+                leftOpen ? Severity.Unverified : u.Active ? Severity.Notable : Severity.Info,
+                $"{device}/{AvPresenter.Label(u.App, appName)}",
+                leftOpen
+                    ? $"no stop recorded since {u.LastStart:u}, before Windows last started: probably a leftover record"
+                    : u.Active ? "in use now" : $"last used {u.LastStop?.ToString("u") ?? u.LastStart?.ToString("u") ?? "unknown"}",
                 new Dictionary<string, string?>
                 {
                     ["kind"] = device,
                     ["app"] = u.App,
+                    ["appName"] = appName,
+                    ["packageFamily"] = u.Packaged ? u.App : null,
                     ["packaged"] = u.Packaged.ToString(),
                     ["active"] = u.Active.ToString(),
+                    ["startedBeforeBoot"] = leftOpen ? "True" : null,
                     ["lastStart"] = u.LastStart?.ToString("o"),
                     ["lastStop"] = u.LastStop?.ToString("o"),
                 });
         }
         AddCoverageFinding(b, acquisition);
-        return b.Build($"{usages.Count} recorded use(s), {usages.Count(u => u.Active)} live now{CoverageSuffix(acquisition)}");
+        var leftovers = usages.Count(LeftOpen);
+        return b.Build(
+            $"{usages.Count} recorded use(s), {usages.Count(u => u.Active) - leftovers} live now"
+            + (leftovers > 0 ? $", {leftovers} without a recorded stop" : string.Empty)
+            + CoverageSuffix(acquisition));
+
+        bool LeftOpen(DeviceUsage usage) => usage.Active && usage.LastStart < bootUtc - BootMargin;
     }
 
     /// <summary>

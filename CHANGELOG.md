@@ -1,6 +1,26 @@
 ## Unreleased
 
+### Added
+
+- Camera/microphone: Store apps are shown with their readable name beside the package family, in the CLI,
+  dashboard, alerts and MCP. New JSON fields `appName` and `packageFamily`; the existing fields are unchanged. The
+  publisher chooses the name, so the family is always kept, and a name containing a family is refused.
+- Camera/microphone: the dashboard alert and the alert journal now name the process behind an activation.
+  Every candidate is recorded, and an activation whose process was not identified says so.
+- `winsight av --history` and a new dashboard view: when the camera and microphone were used, by what and
+  for how long. It is rebuilt from the alert journal, and a start or an end that was not recorded is said to be missing.
+
+### Changed
+
+- Alert journal: when it is full, camera/microphone entries beyond 200 are removed first, so an app that
+  flickers on the microphone can no longer push out Guardian and ransomware detections.
+
 ### Fixed
+
+- Camera/microphone: a use left open before Windows last started is no longer reported as "in use now". It is
+  listed as unverified, with the new JSON field `startedBeforeBoot`, and no longer changes the exit code.
+- Dashboard: an incomplete read in the camera/microphone or alert view was drawn as an unknown app. It is
+  now a translated row saying that entries may be missing.
 
 - Connections: without elevation, external connections of Windows services such as `svchost.exe` and
   `MsMpEng.exe` were flagged because Windows refuses a handle to them. Their image is now read by process

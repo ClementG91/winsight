@@ -1,4 +1,5 @@
 using System.Globalization;
+using WinSight.Application;
 using WinSight.Firewall;
 using WinSight.Reporting;
 
@@ -20,6 +21,7 @@ public static class DashboardFindingPresenter
         {
             "persistence" => Persistence(item, text),
             "camera-mic" => CameraMic(item, text),
+            "camera-mic-history" => CameraMicSession(item, text),
             "processes" => Process(item, text),
             "modules" => Module(item, text),
             "hosts" => Hosts(item, text),
@@ -131,21 +133,49 @@ public static class DashboardFindingPresenter
             string.IsNullOrWhiteSpace(type) ? name : $"{name} ({type})", detail);
     }
 
+    private const string CoverageKind = "acquisitionCoverage";
+
+    /// <summary>The row that says part of the data could not be read.</summary>
+    private static FindingPresentation IncompleteRead(LocalizationManager text) =>
+        new(text["IncompleteReadTitle"], text["IncompleteReadDetail"]);
+
     private static FindingPresentation Alert(ReportItem item, LocalizationManager text)
     {
+        if (Field(item, "kind") == CoverageKind)
+        {
+            return IncompleteRead(text);
+        }
         var source = Field(item, "source") ?? item.Title;
         var kind = Field(item, "kind");
         var title = string.IsNullOrWhiteSpace(kind)
             ? source
             : $"{source}/{text.GetOrFallback($"AlertKind{kind}", kind)}";
         var when = Field(item, "time");
-        var detail = Field(item, "detail") ?? item.Detail;
+        var detail = CameraMicAlertDetail(item, text) ?? Field(item, "detail") ?? item.Detail;
         return new FindingPresentation(
             title,
             DateTimeOffset.TryParse(
                 when, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var moment)
                 ? $"{moment.ToLocalTime().ToString("g", text.Culture)} - {detail}"
                 : detail);
+    }
+
+    /// <summary>
+    /// A camera/microphone entry from its parts, so the words WinSight adds are translated and the
+    /// application and processes are not. Null for every other alert.
+    /// </summary>
+    private static string? CameraMicAlertDetail(ReportItem item, LocalizationManager text)
+    {
+        if (Field(item, "source") != CameraMicJournalDetail.Source || Field(item, "app") is not { } app)
+        {
+            return null;
+        }
+        var label = AvPresenter.Label(app, Field(item, "appName"));
+        return Field(item, "processes") is { } processes
+            ? $"{label}  [{text.Format("AlertProcess", processes)}]"
+            : Field(item, "noProcess") is not null
+            ? $"{label}  [{text["AlertNoProcess"]}]"
+            : label;
     }
 
     /// <summary>
@@ -207,10 +237,16 @@ public static class DashboardFindingPresenter
 
     private static FindingPresentation CameraMic(ReportItem item, LocalizationManager text)
     {
-        var kind = Field(item, "kind");
-        var device = kind == "webcam" ? text["SensorWebcam"] : text["SensorMicrophone"];
-        var app = Field(item, "app") ?? text["UnknownValue"];
-        var title = text.Format("SensorItemTitle", device, app);
+        if (Field(item, "kind") == CoverageKind)
+        {
+            return IncompleteRead(text);
+        }
+        var title = SensorTitle(item, text);
+        if (BoolField(item, "startedBeforeBoot"))
+        {
+            return new FindingPresentation(
+                title, text.Format("SensorLeftOpen", LocalTime(item, "lastStart", text) ?? text["UnknownValue"]));
+        }
         if (BoolField(item, "active"))
         {
             return new FindingPresentation(title, text["SensorInUseNow"]);
@@ -223,6 +259,39 @@ public static class DashboardFindingPresenter
         }
         return new FindingPresentation(title, text.Format("SensorLastUsed", text["UnknownValue"]));
     }
+
+    /// <summary>One recorded use: from when to when, for how long, and by which processes.</summary>
+    private static FindingPresentation CameraMicSession(ReportItem item, LocalizationManager text)
+    {
+        if (Field(item, "kind") == CoverageKind)
+        {
+            return IncompleteRead(text);
+        }
+        var start = LocalTime(item, "start", text) ?? text["SensorStartUnknown"];
+        var end = LocalTime(item, "end", text) ?? text["SensorEndUnknown"];
+        var length = long.TryParse(
+            Field(item, "durationSeconds"), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
+            ? $" ({Adapters.DurationText(TimeSpan.FromSeconds(seconds))})"
+            : string.Empty;
+        var processes = Field(item, "processes") is { } named
+            ? $"  [{text.Format("AlertProcess", named)}]"
+            : string.Empty;
+        return new FindingPresentation(SensorTitle(item, text), $"{start} → {end}{length}{processes}");
+    }
+
+    private static string SensorTitle(ReportItem item, LocalizationManager text) =>
+        text.Format(
+            "SensorItemTitle",
+            Field(item, "kind") == "webcam" ? text["SensorWebcam"] : text["SensorMicrophone"],
+            Field(item, "app") is { } app
+                ? AvPresenter.Label(app, Field(item, "appName"))
+                : text["UnknownValue"]);
+
+    private static string? LocalTime(ReportItem item, string field, LocalizationManager text) =>
+        DateTimeOffset.TryParse(
+            Field(item, field), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time)
+            ? time.ToLocalTime().ToString("g", text.Culture)
+            : null;
 
     private static FindingPresentation Process(ReportItem item, LocalizationManager text)
     {

@@ -50,6 +50,13 @@ public static class AlertJournal
 
     internal const int MaxEntries = 500;
 
+    /// <summary>
+    /// The camera/microphone share that is never evicted by its own volume. Past it, the oldest
+    /// camera/microphone entries go first: an application flickering on the microphone writes an entry
+    /// a second and would otherwise push every Guardian and ransomware detection out within minutes.
+    /// </summary>
+    internal const int MaxCameraMicEntries = 200;
+
     internal const int MaxFieldCharacters = 4096;
 
     private const long MaximumJournalBytes = 16 * 1024 * 1024;
@@ -283,7 +290,7 @@ public static class AlertJournal
             return;
         }
         var builder = new System.Text.StringBuilder();
-        foreach (var line in lines.Skip(lines.Count - MaxEntries))
+        foreach (var line in Retained(lines))
         {
             builder.AppendLine(line);
         }
@@ -291,6 +298,27 @@ public static class AlertJournal
         {
             LineCounts[path] = MaxEntries;
         }
+    }
+
+    /// <summary>The newest <see cref="MaxEntries"/> lines, camera/microphone surplus removed first.</summary>
+    private static List<string> Retained(List<string> lines)
+    {
+        var excess = lines.Count - MaxEntries;
+        var surplus = Math.Min(excess, lines.Count(IsCameraMic) - MaxCameraMicEntries);
+        var kept = new List<string>(lines.Count);
+        foreach (var line in lines)
+        {
+            if (surplus > 0 && IsCameraMic(line))
+            {
+                surplus--;
+                continue;
+            }
+            kept.Add(line);
+        }
+        return kept.Skip(kept.Count - MaxEntries).ToList();
+
+        static bool IsCameraMic(string line) =>
+            line.Split(Separator, 3) is [_, CameraMicJournalDetail.Source, _];
     }
 
     private static int CountLines(string path)

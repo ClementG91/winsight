@@ -85,6 +85,17 @@ public sealed class UnlocalizedToolPresentationTests
                 ["detail"] = "decoy rewritten",
             }
         },
+        {
+            "camera-mic-history",
+            new()
+            {
+                ["kind"] = "webcam",
+                ["app"] = "Contoso.App_8wekyb3d8bbwe",
+                ["appName"] = "Contoso",
+                ["start"] = "2026-08-28T22:14:05.0000000+00:00",
+                ["processes"] = "c.exe (pid 9)",
+            }
+        },
     };
 
     public static TheoryData<string, Dictionary<string, string?>> LocalizedArms()
@@ -155,6 +166,8 @@ public sealed class UnlocalizedToolPresentationTests
     [InlineData("presence", "HID Keyboard Device")]
     [InlineData("dns", "telemetry.example.invalid")]
     [InlineData("alerts", "Ransomware")]
+    [InlineData("camera-mic-history", "Contoso (Contoso.App_8wekyb3d8bbwe)")]
+    [InlineData("camera-mic-history", "c.exe (pid 9)")]
     public void TheMachineSuppliedValueSurvivesTranslation(string tool, string expected)
     {
         var fields = Arms[tool];

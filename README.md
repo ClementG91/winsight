@@ -73,7 +73,7 @@ firewall service. More, in English, French and Spanish: <a href="https://winsigh
 | **Outbound firewall** | LuLu | Per-application block/allow enforced through the Windows Filtering Platform; audit-only until you arm it |
 | **Guardian** | BlockBlock | A decision window the moment a new startup item appears - Allow, Block (quarantined, restorable) or decide later - plus reconciliation of what changed while WinSight was not running |
 | **Ransomware detection** | RansomWhere? | Visible machine-varied decoys, rename/delete bursts, entropy-on-write, and bounded container-signature integrity checks |
-| **Camera & mic monitor** | OverSight | ConsentStore activation history/transitions with per-store read coverage and best-effort application/process matching |
+| **Camera & mic monitor** | OverSight | ConsentStore activation history/transitions with per-store read coverage, readable Store app names, best-effort process naming in alerts and a timeline of past uses |
 | **Connections & DNS** | Netiquette, DNSMonitor | TCP/UDP connection-table snapshots plus live DNS queries, attributed to processes where Windows exposes an owner |
 | **Signature verification** | What's Your Sign? | Authenticode, catalog and verified MSIX package verdicts, used by every tool - and for any file from File Explorer's "Check signature with WinSight" (an out-of-process window: verdict, signer, trust caveats, MD5/SHA-1/SHA-256) or `winsight sign` |
 | **Hijack scan** | DHS | Unquoted service paths, writable service directories and PATH entries, and phantom DLL imports - each graded by whether it is exploitable on *this* machine |
@@ -113,6 +113,7 @@ Full detection inventory: [`docs/DETECTIONS.md`](docs/DETECTIONS.md). Tool-by-to
   winsight rules                          allow rules in force (read-only)
   winsight [restore|revoke] <id>          undo a block or an allow (needs --confirm)
   winsight presence                       when this machine woke, and whether anyone was there
+  winsight av --history                   past camera/mic uses the dashboard recorded
   winsight av --watch | dns --watch | attribution --watch | input --watch
   ```
 

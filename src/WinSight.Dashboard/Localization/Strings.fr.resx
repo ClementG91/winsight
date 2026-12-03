@@ -157,6 +157,10 @@
   <data name="ToolAvShort" xml:space="preserve"><value>Applications ayant utilisé vos capteurs</value></data>
   <data name="ToolAvDescription" xml:space="preserve"><value>Montre les applications enregistrées par Windows comme ayant utilisé la webcam ou le microphone, et celles actives maintenant.</value></data>
   <data name="ToolAvGuidance" xml:space="preserve"><value>Si un capteur est actif sans raison, fermez l’application concernée puis vérifiez ses autorisations dans les paramètres de confidentialité.</value></data>
+  <data name="ToolAvHistoryLabel" xml:space="preserve"><value>Historique caméra et microphone</value></data>
+  <data name="ToolAvHistoryShort" xml:space="preserve"><value>Quand, par quelle application, combien de temps</value></data>
+  <data name="ToolAvHistoryDescription" xml:space="preserve"><value>Les utilisations passées de votre caméra et de votre microphone vues par WinSight : le début et la fin, l’application, et le processus quand il a pu être identifié.</value></data>
+  <data name="ToolAvHistoryGuidance" xml:space="preserve"><value>WinSight n’enregistre une utilisation que lorsque l’interface est ouverte : un début ou une fin peut donc manquer, et le journal d’alertes ne garde que les entrées récentes. « Fin non enregistrée » signifie toujours en cours, ou interface fermée. Le nom d’une application du Store est choisi par son éditeur : c’est l’identifiant affiché à côté qui fait foi.</value></data>
   <data name="ToolNetworkLabel" xml:space="preserve"><value>Connexions réseau</value></data>
   <data name="ToolNetworkShort" xml:space="preserve"><value>Programmes connectés à Internet</value></data>
   <data name="ToolNetworkDescription" xml:space="preserve"><value>Relie les connexions TCP/UDP aux programmes qui les ont ouvertes et à leur signature numérique.</value></data>
@@ -206,7 +210,7 @@
   <data name="ToolHostsGuidance" xml:space="preserve"><value>Les bloqueurs de publicité utilisent aussi ce fichier. Vérifiez le domaine et l’adresse avant de modifier quoi que ce soit.</value></data>
   <data name="ToolAlertsLabel" xml:space="preserve"><value>Alertes récentes</value></data>
   <data name="ToolAlertsShort" xml:space="preserve"><value>Ce qui a été détecté en votre absence</value></data>
-  <data name="ToolAlertsDescription" xml:space="preserve"><value>L’historique des détections en temps réel : nouveaux éléments de démarrage et activité de type rançongiciel. Chaque alerte est enregistrée ici dès qu’elle se déclenche, pour qu’une alerte manquée ne soit pas perdue.</value></data>
+  <data name="ToolAlertsDescription" xml:space="preserve"><value>L’historique des détections en temps réel : nouveaux éléments de démarrage, activité de type rançongiciel et utilisation de la caméra ou du microphone. Chaque alerte est enregistrée ici dès qu’elle se déclenche, pour qu’une alerte manquée ne soit pas perdue.</value></data>
   <data name="ToolAlertsGuidance" xml:space="preserve"><value>Windows peut masquer les bannières de notification (Ne pas déranger, ou après plusieurs d’affilée) : cette liste est donc l’enregistrement fiable, pas les bannières. Elle reste uniquement sur ce PC.</value></data>
   <data name="UnknownValue" xml:space="preserve"><value>Inconnu</value></data>
   <data name="NoImage" xml:space="preserve"><value>Chemin de l’image indisponible</value></data>
@@ -214,7 +218,12 @@
   <data name="SensorMicrophone" xml:space="preserve"><value>Microphone</value></data>
   <data name="SensorItemTitle" xml:space="preserve"><value>{0}/{1}</value></data>
   <data name="SensorInUseNow" xml:space="preserve"><value>Utilisé actuellement</value></data>
+  <data name="SensorLeftOpen" xml:space="preserve"><value>Aucun arrêt enregistré depuis le {0}, avant le dernier démarrage de Windows : probablement une trace restée ouverte</value></data>
   <data name="SensorLastUsed" xml:space="preserve"><value>Dernière utilisation : {0}</value></data>
+  <data name="SensorStartUnknown" xml:space="preserve"><value>début non enregistré</value></data>
+  <data name="SensorEndUnknown" xml:space="preserve"><value>fin non enregistrée</value></data>
+  <data name="IncompleteReadTitle" xml:space="preserve"><value>Données incomplètes</value></data>
+  <data name="IncompleteReadDetail" xml:space="preserve"><value>Une partie des données n’a pas pu être lue : des entrées peuvent manquer dans cette liste.</value></data>
   <data name="ProcessWithPid" xml:space="preserve"><value>{0} (PID {1})</value></data>
   <data name="ModuleLoadedByProcess" xml:space="preserve"><value>{0} (PID {1}) ← {2}</value></data>
   <data name="StaticMapping" xml:space="preserve"><value>Mappage statique</value></data>
@@ -373,6 +382,12 @@
   <data name="AlertKindHighEntropyWrite" xml:space="preserve"><value>écriture à forte entropie</value></data>
   <data name="AlertKindRename" xml:space="preserve"><value>rafale de renommages</value></data>
   <data name="AlertKindDelete" xml:space="preserve"><value>rafale de suppressions</value></data>
+  <data name="AlertKindWebcamActivated" xml:space="preserve"><value>caméra activée</value></data>
+  <data name="AlertKindWebcamDeactivated" xml:space="preserve"><value>caméra libérée</value></data>
+  <data name="AlertKindMicrophoneActivated" xml:space="preserve"><value>microphone activé</value></data>
+  <data name="AlertKindMicrophoneDeactivated" xml:space="preserve"><value>microphone libéré</value></data>
+  <data name="AlertProcess" xml:space="preserve"><value>processus : {0}</value></data>
+  <data name="AlertNoProcess" xml:space="preserve"><value>processus non identifié</value></data>
   <data name="PersistenceVectorRunOnceEx" xml:space="preserve"><value>Clé RunOnceEx</value></data>
   <data name="PersistenceVectorSecurityProvider" xml:space="preserve"><value>Fournisseur de sécurité (LSASS)</value></data>
   <data name="PersistenceVectorJustInTimeDebugger" xml:space="preserve"><value>Débogueur juste-à-temps</value></data>
