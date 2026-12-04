@@ -66,6 +66,34 @@ public sealed class DashboardFindingPresenterTests
     }
 
     /// <summary>
+    /// An Active Setup command that names no program (the <c>U</c> and <c>/UserInstall</c> stubs of
+    /// a clean Windows) says so, rather than "verification error", in every language.
+    /// </summary>
+    [Theory]
+    [InlineData("en", "Names no program, nothing runs")]
+    [InlineData("fr", "Ne désigne aucun programme, rien ne s’exécute")]
+    [InlineData("es", "No designa ningún programa, no se ejecuta nada")]
+    public void PersistencePresentation_SaysWhenACommandNamesNoProgram(string culture, string expected)
+    {
+        WithCulture(culture, text =>
+        {
+            var item = Item(Severity.Info, new()
+            {
+                ["vector"] = "ActiveSetup",
+                ["name"] = "{89820200-ECBD-11cf-8B85-00AA005B4340}",
+                ["command"] = "U",
+                ["status"] = "VerificationError",
+                ["namesNoProgram"] = "true",
+            });
+
+            var result = DashboardFindingPresenter.Present("persistence", item, text);
+
+            Assert.Contains(expected, result.Detail, StringComparison.Ordinal);
+            Assert.DoesNotContain(text["PersistenceStatusVerificationError"], result.Detail, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
     /// An entry flagged for its command line shows the reason next to its signature verdict, in
     /// every language.
     /// </summary>

@@ -137,6 +137,7 @@
   <data name="PersistenceStatusInvalidSignature" xml:space="preserve"><value>Signature invalide</value></data>
   <data name="PersistenceStatusAccessDenied" xml:space="preserve"><value>Accès refusé, signature non vérifiée</value></data>
   <data name="PersistenceStatusVerificationError" xml:space="preserve"><value>Erreur de vérification</value></data>
+  <data name="PersistenceStatusNoProgram" xml:space="preserve"><value>Ne désigne aucun programme, rien ne s’exécute</value></data>
   <data name="PersistencePrivilegedForeignCode" xml:space="preserve"><value>code tiers chargé dans un processus privilégié</value></data>
   <data name="PersistenceUnreadableTitle" xml:space="preserve"><value>Emplacements de démarrage non lus</value></data>
   <data name="PersistenceUnreadableDetail" xml:space="preserve"><value>{0} emplacement(s) n’ont pas pu être lus ({1}) ; lancez WinSight en administrateur pour les couvrir</value></data>

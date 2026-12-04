@@ -53,6 +53,27 @@ public static partial class CommandLine
         => ResolveExecutable(command).ImagePath;
 
     /// <summary>
+    /// Whether the command's leading token is a switch (<c>/x</c>, <c>-x</c>) or a bare name with no
+    /// folder or drive in it. Combined with an unresolved command, such a token names nothing
+    /// Windows' process search (the Windows folders and %PATH%, both already probed) would start.
+    /// </summary>
+    public static bool IsSwitchOrBareName(string? command, LoaderContext? loader = null)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            return false;
+        }
+        loader ??= LoaderContext.Native;
+        var expanded = Expand(command.Trim(), loader);
+        var exe = expanded.StartsWith('"') ? FirstQuoted(expanded) : FirstToken(expanded, loader);
+        if (string.IsNullOrEmpty(exe))
+        {
+            return false;
+        }
+        return exe[0] is '/' or '-' || exe.IndexOfAny(['\\', '/', ':']) < 0;
+    }
+
+    /// <summary>
     /// Resolves a command while preserving a normalized expected path when the file
     /// is absent or inaccessible. Callers can therefore report the real condition
     /// instead of collapsing it into an ambiguous missing-signature verdict.
@@ -81,6 +102,9 @@ public static partial class CommandLine
 
         string? expected = null;
         string? inaccessible = null;
+        // A target that is there but is not an ordinary local file - a reparse point such as an app
+        // execution alias, or a path that is not local - could not be checked. It is not missing.
+        string? unreadable = null;
 
         // Driver/service ImagePaths use NT-style forms the Win32 file APIs can't open
         // as-is (\SystemRoot\..., \??\C:\..., or a bare "system32\drivers\x.sys"
@@ -99,6 +123,10 @@ public static partial class CommandLine
                 if (probe.Status == ImageResolutionStatus.AccessDenied)
                 {
                     inaccessible = probePath;
+                }
+                else if (probe.Status == ImageResolutionStatus.Unresolved)
+                {
+                    unreadable = probePath;
                 }
             }
         }
@@ -130,9 +158,11 @@ public static partial class CommandLine
 
         return inaccessible is not null
             ? new(null, inaccessible, ImageResolutionStatus.AccessDenied)
-            : expected is not null
-                ? new(null, expected, ImageResolutionStatus.FileMissing)
-                : new(null, null, ImageResolutionStatus.Unresolved);
+            : unreadable is not null
+                ? new(null, unreadable, ImageResolutionStatus.Unresolved)
+                : expected is not null
+                    ? new(null, expected, ImageResolutionStatus.FileMissing)
+                    : new(null, null, ImageResolutionStatus.Unresolved);
     }
 
     /// <summary>

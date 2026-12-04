@@ -225,9 +225,11 @@ public static class DashboardFindingPresenter
                     : text.Format("PersistenceUnreadableDetail", locations, surfaces));
         }
         var status = Field(item, "status");
-        var label = string.IsNullOrWhiteSpace(status)
-            ? text["PersistenceStatusVerificationError"]
-            : text.GetOrFallback($"PersistenceStatus{status}", status);
+        var label = Field(item, "namesNoProgram") == "true"
+            ? text["PersistenceStatusNoProgram"]
+            : string.IsNullOrWhiteSpace(status)
+                ? text["PersistenceStatusVerificationError"]
+                : text.GetOrFallback($"PersistenceStatus{status}", status);
         var evidence = FirstNonEmpty(item, "image", "expectedImage", "command") ?? item.Detail;
         var suffix = HasVirusTotal(item, out var malicious, out var total)
             ? $"{label}; VT {malicious}/{total}"

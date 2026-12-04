@@ -28,6 +28,46 @@ public sealed class CertStoreAuditorTests
         Assert.Contains(cert.Risks, r => r.Contains("1024-bit"));
     }
 
+    /// <summary>
+    /// The 1024-bit roots Windows itself keeps in the machine store, so that code timestamped long
+    /// ago still verifies. Flagging them reported the same five roots on every Windows computer.
+    /// </summary>
+    [Theory]
+    [InlineData("97817950D81C9670CC34D809CF794431367EF474")] // GTE CyberTrust Global Root
+    [InlineData("BE36A4562FB2EE05DBB3D32323ADF445084ED656")] // Thawte Timestamping CA
+    [InlineData("18F7C1FCC3090203FD5BAA2F861A754976C8DD25")] // VeriSign Time Stamping Service Root
+    [InlineData("742C3192E607E424EB4549542BE1BBC53E6174E2")] // VeriSign Class 3 Public Primary CA
+    [InlineData("245C97DF7514E7CF2DF8BE72AE957B9E04741E85")] // Microsoft Time Stamping Service Root
+    public void Risks_LegacyRootWindowsShips_IsNotFlaggedForItsKeySize(string thumbprint)
+    {
+        var cert = Root(hasPrivateKey: false, sigAlg: "md5RSA", keyBits: 1024, isRsa: true) with { Thumbprint = thumbprint };
+
+        Assert.True(cert.IsWindowsLegacyRoot);
+        Assert.False(cert.Notable);
+    }
+
+    [Fact]
+    public void Risks_LegacyRootThumbprint_InTheUserStore_IsStillFlagged()
+    {
+        var cert = Root(hasPrivateKey: false, sigAlg: "md5RSA", keyBits: 1024, isRsa: true)
+            with
+        { Thumbprint = "245C97DF7514E7CF2DF8BE72AE957B9E04741E85", IsUserInstalled = true };
+
+        Assert.False(cert.IsWindowsLegacyRoot);
+        Assert.Contains(cert.Risks, r => r.Contains("1024-bit"));
+    }
+
+    [Fact]
+    public void Risks_LegacyRootThumbprint_WithAPrivateKey_IsStillFlagged()
+    {
+        var cert = Root(hasPrivateKey: true, sigAlg: "md5RSA", keyBits: 1024, isRsa: true)
+            with
+        { Thumbprint = "245C97DF7514E7CF2DF8BE72AE957B9E04741E85" };
+
+        Assert.True(cert.Notable);
+        Assert.Contains(cert.Risks, r => r.Contains("1024-bit"));
+    }
+
     [Fact]
     public void Risks_SmallEccKey_IsNotFlaggedAsUndersized()
     {

@@ -166,7 +166,14 @@ public sealed class PersistenceScanner
                 resolution.Status,
                 verdict,
                 OriginalFileNameOf(resolution, originalNames))
-            { Source = source, OverridesMachineClass = raw.OverridesMachineClass });
+            {
+                Source = source,
+                OverridesMachineClass = raw.OverridesMachineClass,
+                NamesNoProgram = raw.Vector == AutostartVector.ActiveSetup
+                    && resolution.Status == ImageResolutionStatus.Unresolved
+                    && resolution.ExpectedPath is null
+                    && CommandLine.IsSwitchOrBareName(raw.Command, raw.Loader),
+            });
         }
         return new PersistenceScanResult(
             results,

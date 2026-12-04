@@ -137,6 +137,7 @@
   <data name="PersistenceStatusInvalidSignature" xml:space="preserve"><value>Firma no válida</value></data>
   <data name="PersistenceStatusAccessDenied" xml:space="preserve"><value>Acceso denegado, firma no comprobada</value></data>
   <data name="PersistenceStatusVerificationError" xml:space="preserve"><value>Error de verificación</value></data>
+  <data name="PersistenceStatusNoProgram" xml:space="preserve"><value>No designa ningún programa, no se ejecuta nada</value></data>
   <data name="PersistencePrivilegedForeignCode" xml:space="preserve"><value>código de terceros cargado en un proceso con privilegios</value></data>
   <data name="PersistenceUnreadableTitle" xml:space="preserve"><value>Ubicaciones de inicio no leídas</value></data>
   <data name="PersistenceUnreadableDetail" xml:space="preserve"><value>No se pudieron leer {0} ubicaciones ({1}); ejecute WinSight como administrador para cubrirlas</value></data>

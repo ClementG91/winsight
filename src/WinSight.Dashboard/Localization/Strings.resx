@@ -137,6 +137,7 @@
   <data name="PersistenceStatusInvalidSignature" xml:space="preserve"><value>Invalid signature</value></data>
   <data name="PersistenceStatusAccessDenied" xml:space="preserve"><value>Access denied, signature not checked</value></data>
   <data name="PersistenceStatusVerificationError" xml:space="preserve"><value>Verification error</value></data>
+  <data name="PersistenceStatusNoProgram" xml:space="preserve"><value>Names no program, nothing runs</value></data>
   <data name="PersistencePrivilegedForeignCode" xml:space="preserve"><value>third-party code loaded into a privileged process</value></data>
   <data name="PersistenceUnreadableTitle" xml:space="preserve"><value>Autostart locations not read</value></data>
   <data name="PersistenceUnreadableDetail" xml:space="preserve"><value>{0} location(s) could not be read ({1}); run WinSight as administrator to cover them</value></data>
