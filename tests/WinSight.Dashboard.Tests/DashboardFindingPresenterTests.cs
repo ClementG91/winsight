@@ -348,6 +348,50 @@ public sealed class DashboardFindingPresenterTests
             Assert.StartsWith(expected, DashboardFindingPresenter.Present("camera-mic", item, text).Detail);
         });
 
+    /// <summary>
+    /// Found on a real desktop: Discord's microphone use was titled with its whole path. The title
+    /// now names the program and the path follows the detail, where a copy in the wrong folder shows.
+    /// </summary>
+    [Theory]
+    [InlineData("camera-mic")]
+    [InlineData("camera-mic-history")]
+    public void ADesktopProgramIsTitledByNameAndItsPathFollowsTheDetail(string tool) =>
+        WithCulture("en", text =>
+        {
+            const string path = @"C:\Users\me\AppData\Local\Discord\app-1.0.9218\Discord.exe";
+            var item = Item(Severity.Info, new()
+            {
+                ["kind"] = "mic",
+                ["app"] = path,
+                ["start"] = "2026-12-03T08:00:00.0000000+00:00",
+                ["lastStop"] = "2026-12-03T09:00:00.0000000+00:00",
+            });
+
+            var result = DashboardFindingPresenter.Present(tool, item, text);
+
+            Assert.EndsWith("/Discord.exe", result.Title);
+            Assert.DoesNotContain(@"AppData", result.Title);
+            Assert.EndsWith(path, result.Detail);
+        });
+
+    [Fact]
+    public void APackageKeepsItsNameAndFamilyAndGetsNoPath() =>
+        WithCulture("en", text =>
+        {
+            var item = Item(Severity.Info, new()
+            {
+                ["kind"] = "webcam",
+                ["app"] = "Microsoft.WindowsCamera_8wekyb3d8bbwe",
+                ["appName"] = "Camera",
+                ["start"] = "2026-12-03T08:00:00.0000000+00:00",
+            });
+
+            var result = DashboardFindingPresenter.Present("camera-mic-history", item, text);
+
+            Assert.EndsWith("/Camera (Microsoft.WindowsCamera_8wekyb3d8bbwe)", result.Title);
+            Assert.DoesNotContain("—", result.Detail);
+        });
+
     [Fact]
     public void CameraHistory_ShowsTheLength() =>
         WithCulture("es", text =>

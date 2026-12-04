@@ -304,6 +304,8 @@
   <data name="ExtensionTemporaryRisk" xml:space="preserve"><value>loaded for this session from about:debugging, without a signature</value></data>
   <data name="ExtensionSideloadedRisk" xml:space="preserve"><value>placed outside the profile by another program</value></data>
   <data name="ExtensionUnsignedRisk" xml:space="preserve"><value>its signature is missing or broken</value></data>
+  <data name="ExtensionNotFromStoreRisk" xml:space="preserve"><value>broad reach, not from a browser store</value></data>
+  <data name="ExtensionStoreBroadReach" xml:space="preserve"><value>broad reach, installed from a browser store</value></data>
   <data name="ExtensionLoadedFromFolderRisk" xml:space="preserve"><value>loaded from a folder, not installed from a store: developer mode or a sideloader</value></data>
   <data name="FirewallRuleTitle" xml:space="preserve"><value>{0}/{1}, {2}</value></data>
   <data name="FirewallDirectionInbound" xml:space="preserve"><value>Inbound</value></data>

@@ -77,6 +77,7 @@ public static partial class Adapters
                     ["permissions"] = string.Join(" ", e.Permissions),
                     ["hostPermissions"] = string.Join(" ", e.HostPermissions),
                     ["highRisk"] = e.HighRisk.ToString(),
+                    ["fromStore"] = e.FromStore.ToString(),
                     ["location"] = e.Location.ToString(),
                     ["unsigned"] = e.Unsigned.ToString(),
                     ["path"] = e.Path,
@@ -85,7 +86,10 @@ public static partial class Adapters
         AddCoverageFinding(b, acquisition);
         var sideloaded = extensions.Count(e => e.Location == ExtensionLocation.Sideloaded);
         var unsigned = extensions.Count(e => e.Unsigned);
-        return b.Build($"{extensions.Count} extension(s), {extensions.Count(e => e.HighRisk)} high-risk, "
+        var broad = extensions.Count(e => e.HighRisk);
+        var broadFromStore = extensions.Count(e => e.HighRisk && e.FromStore);
+        return b.Build($"{extensions.Count} extension(s), {broad} with broad reach"
+            + (broad > 0 ? $" ({broadFromStore} from a store)" : "") + ", "
             + $"{extensions.Count(e => e.LoadedFromFolder) - sideloaded} loaded from a folder"
             + (sideloaded > 0 ? $", {sideloaded} placed by another program" : "")
             + (unsigned > 0 ? $", {unsigned} unsigned" : "")
@@ -99,6 +103,8 @@ public static partial class Adapters
             ExtensionLocation.Temporary => "loaded for this session from about:debugging, without a signature; ",
             ExtensionLocation.Sideloaded => "placed outside the profile by another program; ",
             ExtensionLocation.Profile when extension.Unsigned => "its signature is missing or broken; ",
+            ExtensionLocation.Profile when extension.HighRisk && !extension.FromStore => "broad reach, not from a browser store; ",
+            ExtensionLocation.Profile when extension.HighRisk => "broad reach, installed from a browser store; ",
             ExtensionLocation.Profile => "",
             _ => $"loaded from a folder ({extension.Location}), not installed; ",
         };

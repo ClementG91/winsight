@@ -192,6 +192,12 @@ public sealed record AutostartEntry(
     public bool NamesNoProgram { get; init; }
 
     /// <summary>
+    /// The app execution alias the command named, when the image is the packaged program behind it -
+    /// as with the Run value of Microsoft Teams. Null when the command named its program directly.
+    /// </summary>
+    public string? AppExecutionAlias { get; init; }
+
+    /// <summary>
     /// True when the check completed and what it found is adverse: an unsigned or untrusted image,
     /// trust resting on a root any account can install, or a signed interpreter handed somebody
     /// else's payload.

@@ -37,8 +37,53 @@ public sealed record BrowserExtension(
     /// </summary>
     public bool Unsigned { get; init; }
 
-    /// <summary>Worth the operator's attention: broad reach, loaded from a folder, or unsigned.</summary>
-    public bool Notable => HighRisk || LoadedFromFolder || Unsigned;
+    /// <summary>
+    /// The extension says it is updated by a browser's own store: a Chromium manifest whose
+    /// <c>update_url</c> is the Chrome Web Store, Edge Add-ons or Opera add-ons, or a Firefox add-on
+    /// Mozilla signed. Set by the scanner; see <see cref="FromStore"/> for what is concluded from it.
+    /// </summary>
+    public bool StoreUpdated { get; init; }
+
+    /// <summary>
+    /// Installed from a browser's store into the profile, and not unsigned: what the store reviewed
+    /// is what runs, and the store can take it down.
+    /// </summary>
+    /// <remarks>
+    /// The manifest is in the user's own profile, so this is a claim, not a proof. It is enough to
+    /// grade by: Chrome and Edge disable on Windows an extension in the profile that did not come from
+    /// their store or from policy, and keep a hash of each store extension's files. The marker is not
+    /// a verdict on the extension itself: a store extension can be malicious or bought and turned.
+    /// </remarks>
+    public bool FromStore => StoreUpdated && Location == ExtensionLocation.Profile && !Unsigned;
+
+    /// <summary>
+    /// Worth the operator's attention: loaded from a folder, unsigned, or with broad reach and not
+    /// from a store.
+    /// </summary>
+    /// <remarks>
+    /// Broad reach alone flagged 20 of 27 extensions on a real desktop - ChatGPT, Claude, MetaMask,
+    /// every password manager and ad blocker - and a list that flags everything points at nothing.
+    /// A store extension with broad reach is still listed, with its permissions and the words
+    /// "broad reach"; it is information, not a flag. What a store extension cannot be is the
+    /// common sideloading path: a folder, a command line, another program, or a missing signature.
+    /// </remarks>
+    public bool Notable => LoadedFromFolder || Unsigned || (HighRisk && !FromStore);
+
+    /// <summary>The update channels of the browsers' own stores, by host, over HTTPS only.</summary>
+    private static readonly HashSet<string> StoreUpdateHosts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "clients2.google.com",
+        "edge.microsoft.com",
+        "extension-updates.opera.com",
+    };
+
+    /// <summary>Whether a Chromium manifest's <c>update_url</c> is a browser store's.</summary>
+    public static bool IsStoreUpdateUrl(string? updateUrl) =>
+        Uri.TryCreate(updateUrl, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && uri.IsDefaultPort
+        && string.IsNullOrEmpty(uri.UserInfo)
+        && StoreUpdateHosts.Contains(uri.Host);
 
     /// <summary>
     /// API permissions that grant broad reach over browsing, network or the host — the ones

@@ -74,7 +74,8 @@ public static partial class Adapters
             var overrides = e.Vector == AutostartVector.ComHijack && e.OverridesMachineClass
                 ? "overrides the machine's COM class with another server"
                 : null;
-            var reasons = string.Join("; ", new[] { verdict, abuse, privileged, overrides }
+            var alias = e.AppExecutionAlias is not null ? "started through an app execution alias" : null;
+            var reasons = string.Join("; ", new[] { verdict, alias, abuse, privileged, overrides }
                 .Where(reason => !string.IsNullOrEmpty(reason)));
             var detail = $"{displayedPath}  [{reasons}]";
             b.Add(
@@ -101,6 +102,7 @@ public static partial class Adapters
                     ["signatureChecked"] = (e.ImageStatus == ImageResolutionStatus.Present).ToString(),
                     ["status"] = e.Status.ToString(),
                     ["namesNoProgram"] = e.NamesNoProgram ? "true" : null,
+                    ["appExecutionAlias"] = e.AppExecutionAlias,
                     // Null rather than "None" when there is nothing to report: a machine consumer
                     // should be able to test for the key's presence, and the MCP projector drops
                     // null-valued fields, so a clean entry costs nothing on the wire.

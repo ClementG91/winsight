@@ -11,13 +11,16 @@ public sealed class PersistenceScanner
 {
     private readonly IReadOnlyList<IAutostartEnumerator> _enumerators;
     private readonly ISignatureVerifier _verifier;
+    private readonly IAppExecutionAliasResolver _aliases;
 
     public PersistenceScanner(
         IReadOnlyList<IAutostartEnumerator>? enumerators = null,
-        ISignatureVerifier? verifier = null)
+        ISignatureVerifier? verifier = null,
+        IAppExecutionAliasResolver? aliases = null)
     {
         _enumerators = enumerators ?? DefaultEnumerators();
         _verifier = verifier ?? new NativeSignatureVerifier();
+        _aliases = aliases ?? new AppExecutionAliasResolver();
     }
 
     /// <summary>The autostart surfaces covered by a default scan (Phase 1).</summary>
@@ -138,6 +141,8 @@ public sealed class PersistenceScanner
         //    revocation lookup is involved.
         var resolved = raws
             .Select(r => (Raw: r.Entry, r.Source, Resolution: CommandLine.ResolveExecutable(r.Entry.Command, r.Entry.Loader)))
+            .Select(x => (x.Raw, x.Source, Alias: AliasOf(x.Resolution), x.Resolution))
+            .Select(x => (x.Raw, x.Source, x.Alias, Resolution: x.Alias is { } alias ? alias.Target : x.Resolution))
             .ToList();
         var verdicts = _verifier.VerifyMany(
             resolved.Where(x => x.Resolution.ImagePath is not null)
@@ -150,7 +155,7 @@ public sealed class PersistenceScanner
         var originalNames = new Dictionary<string, (AutomaticFileAccess.FileIdentity Identity, string? Name)>(
             StringComparer.OrdinalIgnoreCase);
         var results = new List<AutostartEntry>(resolved.Count);
-        foreach (var (raw, source, resolution) in resolved)
+        foreach (var (raw, source, alias, resolution) in resolved)
         {
             var image = resolution.ImagePath;
             var verdict = image is not null && verdicts.TryGetValue(image, out var v)
@@ -169,6 +174,7 @@ public sealed class PersistenceScanner
             {
                 Source = source,
                 OverridesMachineClass = raw.OverridesMachineClass,
+                AppExecutionAlias = alias?.Path,
                 NamesNoProgram = raw.Vector == AutostartVector.ActiveSetup
                     && resolution.Status == ImageResolutionStatus.Unresolved
                     && resolution.ExpectedPath is null
@@ -182,6 +188,26 @@ public sealed class PersistenceScanner
         {
             PartialSources = partialSources,
         };
+    }
+
+    /// <summary>
+    /// The program behind an app execution alias, when the command named one and it could be shown
+    /// to belong to the package it claims (see <see cref="AppExecutionAliasResolver"/>).
+    /// </summary>
+    /// <remarks>
+    /// Only a target that was there but could not be read as an ordinary file is tried: that is how
+    /// the probe reports a reparse point. The program found is resolved like any command, so it is
+    /// checked, and its signature verified, exactly as if the entry had named it.
+    /// </remarks>
+    private (string Path, ExecutableResolution Target)? AliasOf(ExecutableResolution resolution)
+    {
+        if (resolution is not { Status: ImageResolutionStatus.Unresolved, ExpectedPath: { } aliasPath }
+            || _aliases.TargetOf(aliasPath) is not { } target)
+        {
+            return null;
+        }
+        var program = CommandLine.ResolveExecutable("\"" + target + "\"", LoaderContext.Native);
+        return program.Status == ImageResolutionStatus.Present ? (aliasPath, program) : null;
     }
 
     /// <summary>

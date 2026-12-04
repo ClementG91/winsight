@@ -257,6 +257,31 @@ public sealed class NetworkAppWatchTests : IDisposable
         Assert.Single(_windows);
     }
 
+    /// <summary>
+    /// Found on a CI runner: the look outlived the two seconds Dispose waits, and the watch that had
+    /// just been turned off still reported itself active.
+    /// </summary>
+    [Fact]
+    public async Task AWatchTurnedOffDuringASlowLookIsNotActive()
+    {
+        var reading = new SemaphoreSlim(0);
+        using var release = new ManualResetEventSlim();
+        _whenRead = () =>
+        {
+            reading.Release();
+            release.Wait(TimeSpan.FromSeconds(30));
+        };
+        var watch = Watch();
+        watch.Start();
+        Assert.True(await reading.WaitAsync(TimeSpan.FromSeconds(30)));
+
+        watch.Dispose();
+
+        Assert.Equal(ProtectionState.Failed, NetworkAppWatch.Health(watch).State);
+        release.Set();
+        await watch.Worker!.WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
     [Fact]
     public async Task ALookThatFailsShowsAndDoesNotEndTheWatch()
     {

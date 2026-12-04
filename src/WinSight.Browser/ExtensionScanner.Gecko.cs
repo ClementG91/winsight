@@ -213,6 +213,11 @@ public sealed partial class ExtensionScanner
             permissions.AddRange(ReadStringArray(set, "permissions"));
             origins.AddRange(ReadStringArray(set, "origins"));
         }
+        // Firefox records -2 broken, -1 unknown, 0 missing; 1 to 4 are signatures it accepts.
+        int? signedState = addon.TryGetProperty("signedState", out var signed)
+            && signed.ValueKind == JsonValueKind.Number && signed.TryGetInt32(out var state)
+                ? state
+                : null;
         var shown = addon.TryGetProperty("defaultLocale", out var locale) && locale.ValueKind == JsonValueKind.Object
             ? DisplayString(locale, "name")
             : null;
@@ -232,9 +237,9 @@ public sealed partial class ExtensionScanner
                 // The registry, Program Files or a folder of the computer: another program put it there.
                 _ => ExtensionLocation.Sideloaded,
             },
-            // Firefox records -2 broken, -1 unknown, 0 missing; 1 to 4 are signatures it accepts.
-            Unsigned = addon.TryGetProperty("signedState", out var signed)
-                && signed.ValueKind == JsonValueKind.Number && signed.TryGetInt32(out var state) && state <= 0,
+            Unsigned = signedState <= 0,
+            // 1 to 4: Mozilla signed it, which it does only for what it distributes or reviewed.
+            StoreUpdated = signedState >= 1,
         };
     }
 }
