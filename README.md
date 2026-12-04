@@ -69,7 +69,7 @@ firewall service. More, in English, French and Spanish: <a href="https://winsigh
 
 | Tool | Objective-See equivalent | What it tells you |
 |---|---|---|
-| **Persistence scanner** | KnockKnock | 27 autostart surfaces, catalog-aware Authenticode verdicts, command-line triage for signed interpreters handed someone else's payload, optional VirusTotal enrichment |
+| **Persistence scanner** | KnockKnock | 36 autostart surfaces, catalog-aware Authenticode verdicts, command-line triage for signed interpreters handed someone else's payload, optional VirusTotal enrichment |
 | **Outbound firewall** | LuLu | Per-application block/allow enforced through the Windows Filtering Platform; audit-only until you arm it |
 | **Guardian** | BlockBlock | A decision window the moment a new startup item appears - Allow, Block (quarantined, restorable) or decide later - plus reconciliation of what changed while WinSight was not running |
 | **Ransomware detection** | RansomWhere? | Visible machine-varied decoys, rename/delete bursts, entropy-on-write, and bounded container-signature integrity checks |
@@ -77,6 +77,7 @@ firewall service. More, in English, French and Spanish: <a href="https://winsigh
 | **Connections & DNS** | Netiquette, DNSMonitor | TCP/UDP connection-table snapshots plus live DNS queries, attributed to processes where Windows exposes an owner |
 | **Network usage** | - | What each application received and sent, per day or per hour, as a list and a chart, from the history Windows already keeps. Nothing is captured, and there is no address or content in it. Optional alert when an application uses the network for the first time |
 | **Network settings** | - | DNS servers, DNS rules, proxies and proxy scripts, with the program behind a proxy that runs on this computer |
+| **Remote access** | - | Whether Remote Desktop, Remote Assistance, WinRM and the OpenSSH server accept connections, and how each is protected |
 | **Changes** | - | What was added, removed or modified since you saved a reference of this computer: startup items, extensions, certificates, drivers, firewall rules, protections and the like |
 | **Signature verification** | What's Your Sign? | Authenticode, catalog and verified MSIX package verdicts, used by every tool - and for any file from File Explorer's "Check signature with WinSight" (an out-of-process window: verdict, signer, trust caveats, MD5/SHA-1/SHA-256) or `winsight sign` |
 | **Hijack scan** | DHS | Unquoted service paths, writable service directories and PATH entries, and phantom DLL imports - each graded by whether it is exploitable on *this* machine |
@@ -98,7 +99,7 @@ Full detection inventory: [`docs/DETECTIONS.md`](docs/DETECTIONS.md). Tool-by-to
 
 - **Dashboard** - a WPF desktop and tray application, in **English, French and Spanish**. Every check
   explains what it observes and what an alert means.
-- **Command line** - 33 verbs, with `--flagged` and `--json`. Exits non-zero when anything is
+- **Command line** - 34 verbs, with `--flagged` and `--json`. Exits non-zero when anything is
   notable, so it drops straight into a scheduled task. `--json` emits a versioned envelope -
   `{ "schemaVersion": 1, "generatedAt": ..., "reports": [...] }` - so a stored report says when it
   was true and a consumer can tell which contract produced it:
@@ -108,6 +109,7 @@ Full detection inventory: [`docs/DETECTIONS.md`](docs/DETECTIONS.md). Tool-by-to
   winsight firewall | processes | modules | extensions | certs | hosts
   winsight input | integrity | drivers | hijack
   winsight netconfig                      DNS servers, proxies and proxy scripts
+  winsight remote                         Remote Desktop, Remote Assistance, WinRM, SSH server
   winsight process <pid>                  one process: lineage, modules, connections
   winsight sign <path>                    one file: Authenticode standing + identification hashes
   winsight holders <path>                 which processes hold this file open

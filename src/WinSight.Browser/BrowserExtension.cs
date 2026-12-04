@@ -1,7 +1,8 @@
 namespace WinSight.Browser;
 
 /// <summary>
-/// An installed browser extension (Chromium family), read from its on-disk manifest.
+/// An installed browser extension, read from its on-disk manifest (Chromium family) or from the
+/// list the profile keeps (Firefox family).
 /// Malicious or over-permissioned extensions are a top supply-chain vector, this is
 /// the unit the audit surfaces.
 /// </summary>
@@ -30,8 +31,14 @@ public sealed record BrowserExtension(
     /// </summary>
     public bool LoadedFromFolder => Location != ExtensionLocation.Profile;
 
-    /// <summary>Worth the operator's attention: broad reach, or loaded from a folder.</summary>
-    public bool Notable => HighRisk || LoadedFromFolder;
+    /// <summary>
+    /// Firefox: its signature is missing or broken. Release Firefox refuses such an extension, so it runs
+    /// only where signing was turned off.
+    /// </summary>
+    public bool Unsigned { get; init; }
+
+    /// <summary>Worth the operator's attention: broad reach, loaded from a folder, or unsigned.</summary>
+    public bool Notable => HighRisk || LoadedFromFolder || Unsigned;
 
     /// <summary>
     /// API permissions that grant broad reach over browsing, network or the host — the ones

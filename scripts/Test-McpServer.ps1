@@ -218,7 +218,7 @@ try
     if (-not $capabilities.result.structuredContent.readOnly -or
         $capabilities.result.structuredContent.networkListener -or
         $capabilities.result.structuredContent.networkReputationLookups -or
-        @($capabilities.result.structuredContent.scanners).Count -ne 16)
+        @($capabilities.result.structuredContent.scanners).Count -ne 17)
     {
         throw "MCP capability result violates the local read-only contract."
     }
@@ -249,11 +249,11 @@ try
     # scanners reachable and undiscoverable, so the packaged surface pins the enumeration itself.
     $scannerSchema = ($tools | Where-Object name -EQ "winsight_scan").inputSchema.properties.scanner
     $offeredScanners = @($scannerSchema.enum)
-    if ($offeredScanners.Count -ne 16)
+    if ($offeredScanners.Count -ne 17)
     {
-        throw "winsight_scan publishes $($offeredScanners.Count) scanners in its schema, expected 16."
+        throw "winsight_scan publishes $($offeredScanners.Count) scanners in its schema, expected 17."
     }
-    foreach ($required in @("hijack", "integrity", "drivers", "input", "presence", "netconfig"))
+    foreach ($required in @("hijack", "integrity", "drivers", "input", "presence", "netconfig", "remote"))
     {
         if ($offeredScanners -notcontains $required)
         {

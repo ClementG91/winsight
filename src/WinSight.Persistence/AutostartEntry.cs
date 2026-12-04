@@ -32,10 +32,19 @@ public enum AutostartVector
     JustInTimeDebugger,
     PowerShellProfile,
     ProfilerInjection,
+    LogonScript,
+    CommandProcessorAutoRun,
+    GroupPolicyScript,
+    OfficeAddin,
+    OfficeTest,
+    NetworkProvider,
+    MultimediaDriver,
+    SharedTaskScheduler,
+    RemoteDesktopProgram,
     // Still not enumerated, named here rather than left implicit: Winsock LSP catalog entries
-    // (their DLL path lives inside a packed binary blob), shell extension handlers,
-    // Winlogon\Notify (which modern Windows no longer executes), Group Policy scripts and Office
-    // add-ins.
+    // (their DLL path lives inside a packed binary blob), shell extension handlers (hundreds per
+    // machine, nearly all Windows' own, which would bury the rest), and Winlogon\Notify (which
+    // modern Windows no longer executes).
     //
     // BITS transfer jobs (T1197) are a real surface and are deliberately declared here rather than
     // half-implemented. A job's notify command line is reachable only through the

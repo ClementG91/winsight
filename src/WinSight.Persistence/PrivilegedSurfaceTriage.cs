@@ -59,6 +59,8 @@ public static class PrivilegedSurfaceTriage
         // block. A legitimate APM agent looks exactly like this, which is the point: an operator
         // should be told an agent is injecting into their processes, and be able to recognise it.
         AutostartVector.ProfilerInjection => true,
+        // Handed the password of everyone who signs in, in clear, by the logon process.
+        AutostartVector.NetworkProvider => true,
         _ => false,
     };
 

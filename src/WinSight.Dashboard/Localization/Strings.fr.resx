@@ -138,6 +138,9 @@
   <data name="PersistenceStatusAccessDenied" xml:space="preserve"><value>Accès refusé, signature non vérifiée</value></data>
   <data name="PersistenceStatusVerificationError" xml:space="preserve"><value>Erreur de vérification</value></data>
   <data name="PersistencePrivilegedForeignCode" xml:space="preserve"><value>code tiers chargé dans un processus privilégié</value></data>
+  <data name="PersistenceUnreadableTitle" xml:space="preserve"><value>Emplacements de démarrage non lus</value></data>
+  <data name="PersistenceUnreadableDetail" xml:space="preserve"><value>{0} emplacement(s) n’ont pas pu être lus ({1}) ; lancez WinSight en administrateur pour les couvrir</value></data>
+  <data name="PersistenceUnreadableSurfacesDetail" xml:space="preserve"><value>Des emplacements n’ont pas pu être lus ({0}) ; lancez WinSight en administrateur pour les couvrir</value></data>
   <data name="PersistenceOverridesMachineClass" xml:space="preserve"><value>remplace la classe COM de la machine par un autre programme</value></data>
 
   <data name="PersistenceAbuseRemotePayload" xml:space="preserve"><value>un interpréteur Windows signé pointe vers un emplacement distant : ce qui s'exécute n'est pas sur cette machine</value></data>
@@ -224,7 +227,7 @@
   <data name="ToolModulesGuidance" xml:space="preserve"><value>Cette analyse peut être longue. Une DLL inconnue dans un programme signé mérite une investigation, pas une suppression immédiate.</value></data>
   <data name="ToolExtensionsLabel" xml:space="preserve"><value>Extensions navigateur</value></data>
   <data name="ToolExtensionsShort" xml:space="preserve"><value>Extensions avec accès étendu</value></data>
-  <data name="ToolExtensionsDescription" xml:space="preserve"><value>Inspecte les extensions Chromium et signale les permissions capables de lire ou modifier de nombreuses pages.</value></data>
+  <data name="ToolExtensionsDescription" xml:space="preserve"><value>Inspecte les extensions Chromium et Firefox et signale les permissions capables de lire ou modifier de nombreuses pages, et les extensions qui ne viennent pas d’une boutique.</value></data>
   <data name="ToolExtensionsGuidance" xml:space="preserve"><value>Désactivez depuis le navigateur les extensions inutiles ou inconnues, puis vérifiez leur éditeur et leur fiche officielle.</value></data>
   <data name="ToolCertificatesLabel" xml:space="preserve"><value>Certificats de confiance</value></data>
   <data name="ToolCertificatesShort" xml:space="preserve"><value>Autorités capables de valider le HTTPS</value></data>
@@ -293,6 +296,10 @@
   <data name="CertificateSmallRsaRisk" xml:space="preserve"><value>Clé RSA trop courte ({0} bits)</value></data>
   <data name="CertificateProperties" xml:space="preserve"><value>{0}, clé de {1} bits</value></data>
   <data name="NoDeclaredPermissions" xml:space="preserve"><value>Aucune autorisation déclarée</value></data>
+  <data name="ExtensionOriginDetail" xml:space="preserve"><value>{0} ; {1}</value></data>
+  <data name="ExtensionTemporaryRisk" xml:space="preserve"><value>chargée pour cette session depuis about:debugging, sans signature</value></data>
+  <data name="ExtensionSideloadedRisk" xml:space="preserve"><value>déposée hors du profil par un autre programme</value></data>
+  <data name="ExtensionUnsignedRisk" xml:space="preserve"><value>sa signature manque ou est cassée</value></data>
   <data name="ExtensionLoadedFromFolderRisk" xml:space="preserve"><value>chargée depuis un dossier, pas installée depuis une boutique : mode développeur ou chargement forcé</value></data>
   <data name="FirewallRuleTitle" xml:space="preserve"><value>{0}/{1}, {2}</value></data>
   <data name="FirewallDirectionInbound" xml:space="preserve"><value>Entrant</value></data>
@@ -456,6 +463,15 @@
   <data name="PersistenceVectorJustInTimeDebugger" xml:space="preserve"><value>Débogueur juste-à-temps</value></data>
   <data name="PersistenceVectorPowerShellProfile" xml:space="preserve"><value>Profil PowerShell</value></data>
   <data name="PersistenceVectorProfilerInjection" xml:space="preserve"><value>Injection de profileur .NET</value></data>
+  <data name="PersistenceVectorLogonScript" xml:space="preserve"><value>Script d'ouverture de session</value></data>
+  <data name="PersistenceVectorCommandProcessorAutoRun" xml:space="preserve"><value>AutoRun de cmd</value></data>
+  <data name="PersistenceVectorGroupPolicyScript" xml:space="preserve"><value>Script de stratégie de groupe</value></data>
+  <data name="PersistenceVectorOfficeAddin" xml:space="preserve"><value>Complément Office</value></data>
+  <data name="PersistenceVectorOfficeTest" xml:space="preserve"><value>Clé Office test</value></data>
+  <data name="PersistenceVectorNetworkProvider" xml:space="preserve"><value>Fournisseur réseau (connexion)</value></data>
+  <data name="PersistenceVectorMultimediaDriver" xml:space="preserve"><value>Pilote multimédia</value></data>
+  <data name="PersistenceVectorSharedTaskScheduler" xml:space="preserve"><value>Planificateur partagé de l'Explorateur</value></data>
+  <data name="PersistenceVectorRemoteDesktopProgram" xml:space="preserve"><value>Programme initial du Bureau à distance</value></data>
   <data name="GuardianDetectedBatchNotable" xml:space="preserve"><value>{0} nouveaux éléments de démarrage, dont {1} à examiner</value></data>
   <data name="GuardianDetectedBatchSigned" xml:space="preserve"><value>{0} nouveaux éléments de démarrage, tous signés et fiables</value></data>
   <data name="UnverifiedSeverity" xml:space="preserve"><value>Non vérifié</value></data>
@@ -593,6 +609,7 @@
   <data name="ChangeIncompleteAfter" xml:space="preserve"><value>Des éléments n’ont pas pu être lus maintenant : un élément affiché comme supprimé est peut-être toujours là.</value></data>
   <data name="ChangeIncompleteBoth" xml:space="preserve"><value>Des éléments n’ont pu être lus ni à l’époque ni maintenant. Ils ne sont pas comparés.</value></data>
   <data name="ChangeNotCompared" xml:space="preserve"><value>Non comparé : la référence et cette analyse ne l’ont pas toutes les deux.</value></data>
+  <data name="ChangeFieldUnsigned" xml:space="preserve"><value>Non signée</value></data>
   <data name="ChangeFieldValue" xml:space="preserve"><value>Valeur</value></data>
   <data name="ChangeFieldSeverity" xml:space="preserve"><value>Niveau</value></data>
   <data name="ChangeFieldCommand" xml:space="preserve"><value>Commande</value></data>
@@ -621,4 +638,52 @@
   <data name="HtmlTitle" xml:space="preserve"><value>Rapport WinSight</value></data>
   <data name="HtmlNotice" xml:space="preserve"><value>Observations en lecture seule d’un PC à un moment donné. Un élément à vérifier n’est pas la preuve d’un logiciel malveillant. Ce fichier peut nommer des utilisateurs, des programmes et des dossiers : relisez-le avant de le partager.</value></data>
   <data name="HtmlFields" xml:space="preserve"><value>Tous les champs</value></data>
+  <data name="ToolRemoteLabel" xml:space="preserve"><value>Accès à distance</value></data>
+  <data name="ToolRemoteShort" xml:space="preserve"><value>Comment on peut atteindre cet ordinateur depuis ailleurs</value></data>
+  <data name="ToolRemoteDescription" xml:space="preserve"><value>Bureau à distance, Assistance à distance, Gestion à distance de Windows (WinRM) et serveur OpenSSH : activés ou non, et comment chacun est protégé. Lu dans le registre Windows ; rien n'est contacté.</value></data>
+  <data name="ToolRemoteGuidance" xml:space="preserve"><value>Désactivez ce que personne n'utilise ici. Le Bureau à distance devrait demander qui se connecte avant d'afficher l'écran de connexion (authentification au niveau du réseau).</value></data>
+  <data name="OpenRemoteDesktopSettings" xml:space="preserve"><value>Ouvrir les paramètres du Bureau à distance</value></data>
+  <data name="RemoteAccessTitle" xml:space="preserve"><value>{0} : {1}</value></data>
+  <data name="RemoteAccessOn" xml:space="preserve"><value>activé</value></data>
+  <data name="RemoteAccessOff" xml:space="preserve"><value>désactivé</value></data>
+  <data name="RemoteAccessRemoteDesktop" xml:space="preserve"><value>Bureau à distance</value></data>
+  <data name="RemoteAccessRemoteAssistance" xml:space="preserve"><value>Assistance à distance</value></data>
+  <data name="RemoteAccessRemoteManagement" xml:space="preserve"><value>Gestion à distance de Windows (WinRM)</value></data>
+  <data name="RemoteAccessSecureShell" xml:space="preserve"><value>Serveur OpenSSH</value></data>
+  <data name="RemoteAccessConcernShadowWithoutConsent" xml:space="preserve"><value>une stratégie permet d'observer ou de prendre le contrôle d'une session sans demander à son utilisateur</value></data>
+  <data name="RemoteAccessConcernNoNetworkLevelAuthentication" xml:space="preserve"><value>l'écran de connexion s'ouvre pour quiconque l'atteint, avant qu'il prouve qui il est</value></data>
+  <data name="RemoteAccessConcernUnprotectedRemoteManagement" xml:space="preserve"><value>accepte du trafic non chiffré ou des mots de passe en clair</value></data>
+  <data name="RemoteSettingFormat" xml:space="preserve"><value>{0} : {1}</value></data>
+  <data name="RemoteSetting_setBy" xml:space="preserve"><value>défini par</value></data>
+  <data name="RemoteSetting_nla" xml:space="preserve"><value>authentification au niveau du réseau</value></data>
+  <data name="RemoteSetting_port" xml:space="preserve"><value>port</value></data>
+  <data name="RemoteSetting_securityLayer" xml:space="preserve"><value>couche de sécurité</value></data>
+  <data name="RemoteSetting_shadow" xml:space="preserve"><value>observation de session</value></data>
+  <data name="RemoteSetting_control" xml:space="preserve"><value>contrôle</value></data>
+  <data name="RemoteSetting_unsolicited" xml:space="preserve"><value>proposée sans invitation</value></data>
+  <data name="RemoteSetting_startup" xml:space="preserve"><value>démarrage</value></data>
+  <data name="RemoteSetting_listeners" xml:space="preserve"><value>écouteurs</value></data>
+  <data name="RemoteSetting_unencrypted" xml:space="preserve"><value>trafic non chiffré</value></data>
+  <data name="RemoteSetting_basic" xml:space="preserve"><value>mots de passe en clair (Basic)</value></data>
+  <data name="RemoteValue_required" xml:space="preserve"><value>exigée</value></data>
+  <data name="RemoteValue_notrequired" xml:space="preserve"><value>non exigée</value></data>
+  <data name="RemoteValue_local" xml:space="preserve"><value>cet ordinateur</value></data>
+  <data name="RemoteValue_policy" xml:space="preserve"><value>stratégie</value></data>
+  <data name="RemoteValue_automatic" xml:space="preserve"><value>automatique</value></data>
+  <data name="RemoteValue_manual" xml:space="preserve"><value>manuel</value></data>
+  <data name="RemoteValue_disabled" xml:space="preserve"><value>désactivé</value></data>
+  <data name="RemoteValue_notinstalled" xml:space="preserve"><value>non installé</value></data>
+  <data name="RemoteValue_unknown" xml:space="preserve"><value>inconnu</value></data>
+  <data name="RemoteValue_allowed" xml:space="preserve"><value>autorisé</value></data>
+  <data name="RemoteValue_viewonly" xml:space="preserve"><value>affichage seul</value></data>
+  <data name="RemoteValue_none" xml:space="preserve"><value>aucun</value></data>
+  <data name="RemoteValue_notallowed" xml:space="preserve"><value>non autorisée</value></data>
+  <data name="RemoteValue_controlwithconsent" xml:space="preserve"><value>contrôle, avec consentement</value></data>
+  <data name="RemoteValue_controlwithoutconsent" xml:space="preserve"><value>contrôle, sans consentement</value></data>
+  <data name="RemoteValue_viewwithconsent" xml:space="preserve"><value>affichage, avec consentement</value></data>
+  <data name="RemoteValue_viewwithoutconsent" xml:space="preserve"><value>affichage, sans consentement</value></data>
+  <data name="RemoteValue_negotiate" xml:space="preserve"><value>négociée</value></data>
+  <data name="ChangeFieldSettings" xml:space="preserve"><value>Réglages</value></data>
+  <data name="RemoteAccessUnknown" xml:space="preserve"><value>non vérifié</value></data>
+  <data name="RemoteValue_notreadablewithoutadministratorrights" xml:space="preserve"><value>illisibles sans droits d'administrateur</value></data>
 </root>

@@ -67,7 +67,7 @@ public sealed class AdaptersTests
         var expected = new[]
         {
             "persistence", "av", "net", "dns", "firewall", "processes", "modules", "extensions", "certs", "hosts",
-            "input", "drivers", "integrity", "hijack", "presence", "netconfig",
+            "input", "drivers", "integrity", "hijack", "presence", "netconfig", "remote",
         };
 
         Assert.Equal(expected.Order(), Adapters.SnapshotCommands.Order());
@@ -125,7 +125,7 @@ public sealed class AdaptersTests
     [Fact]
     public void DocumentedCommandCount_MatchesTheNumberTheReadmeClaims()
     {
-        const int ReadmeClaimsVerbs = 33;
+        const int ReadmeClaimsVerbs = 34;
 
         Assert.True(
             CliHelp.DocumentedCommands.Count == ReadmeClaimsVerbs,

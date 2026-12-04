@@ -17,6 +17,7 @@ public static class DashboardWindowsActions
         DashboardWindowsAction.Processes => "OpenTaskManager",
         DashboardWindowsAction.InstalledApps => "OpenInstalledApps",
         DashboardWindowsAction.Certificates => "OpenCertificates",
+        DashboardWindowsAction.RemoteDesktop => "OpenRemoteDesktopSettings",
         _ => "OpenWindowsTool",
     };
 
@@ -44,6 +45,7 @@ public static class DashboardWindowsActions
             DashboardWindowsAction.Privacy => "ms-settings:privacy-webcam",
             DashboardWindowsAction.NetworkSettings => "ms-settings:network-status",
             DashboardWindowsAction.InstalledApps => "ms-settings:appsfeatures",
+            DashboardWindowsAction.RemoteDesktop => "ms-settings:remotedesktop",
             _ => throw new InvalidOperationException("No Windows action is configured."),
         };
         var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");

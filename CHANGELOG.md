@@ -16,7 +16,7 @@
   content in it. The dashboard can also chart one application. Every item is informational: a volume is
   not a detection.
 
-- Changes: `winsight reference --save` remembers the result of ten checks, and `winsight changes`, the
+- Changes: `winsight reference --save` remembers the result of twelve checks, and `winsight changes`, the
   dashboard and the new MCP tool `winsight_changes` say what was added, removed or modified since.
   `winsight diff <old.json> [new.json]` compares two saved JSON reports, or one with this computer. MCP
   cannot save the reference. A check that was not read completely is said to be so.
@@ -33,6 +33,19 @@
   servers, DNS rules, proxies and proxy scripts of this computer, read from the registry. Flagged: a
   script fetched over plain HTTP, and a proxy on this computer whose program no trusted publisher signed.
   It is part of the overview and of `winsight changes`. A password in a proxy address is never shown.
+- Remote access: `winsight remote`, a dashboard view and the MCP scanner `remote` say whether Remote Desktop,
+  Remote Assistance, WinRM and the OpenSSH server accept connections, and how each is protected, from the
+  registry. Flagged: Remote Desktop on without Network Level Authentication, a policy that lets a session be
+  watched or taken over without asking its user, and WinRM listening with unencrypted traffic or plain
+  passwords allowed. It is part of the overview and of `winsight changes`. Who may use Remote Desktop is not read.
+- Browser extensions: Firefox, LibreWolf, Waterfox, Floorp and Zen profiles are read too. An extension loaded
+  for one session from `about:debugging`, one placed outside the profile by another program, and one whose
+  signature is missing or broken are flagged. New JSON field `unsigned`.
+- Persistence: nine more autostart surfaces, 36 in all: logon scripts (`UserInitMprLogonScript`), cmd
+  `AutoRun`, Group Policy startup, shutdown, logon and logoff scripts, Office add-ins (COM, VSTO and
+  Click-to-Run) and the `Office test` key, network providers, which are handed every password typed at
+  sign-in, multimedia drivers (`Drivers32`), `SharedTaskScheduler` and the Remote Desktop initial program.
+  Guardian watches them, and what they already hold when WinSight is updated is learned, not announced.
 
 ### Changed
 
@@ -55,6 +68,8 @@
   private use that points there, such as Docker Desktop's `host.docker.internal`, is no longer flagged; a
   public name, a single-label name, `wpad` or a security/update name still is. New JSON field `isPrivate`.
 - Connections: the detail of a UDP row no longer ends with an empty state, in the CLI, dashboard and MCP.
+- Dashboard: the autostart row saying which locations could not be read without elevation was shown in English and
+  ended with "verification error", as if it were an entry. It is now translated and says to run as administrator.
 
 ## 0.15.0 - 2026-12-03
 

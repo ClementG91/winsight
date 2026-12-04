@@ -17,7 +17,7 @@ Everything WinSight produces stays on your machine:
 | Data | Where it lives | Why |
 |---|---|---|
 | Scan findings | In memory, and in a file only when **you** export one | The report you asked for |
-| Reference of this computer | `%LocalAppData%\WinSight\reference.json`, only once **you** save one. It holds the full result of eleven checks, including command lines and paths | So `winsight changes` can compare with it |
+| Reference of this computer | `%LocalAppData%\WinSight\reference.json`, only once **you** save one. It holds the full result of twelve checks, including command lines and paths | So `winsight changes` can compare with it |
 | Alert journal | `%LocalAppData%\WinSight\alerts.log`, capped at 500 entries and 16 MiB before an oversized file is preserved aside. A camera/microphone entry holds the app, its name and the processes found | So a detection survives a notification Windows suppressed |
 | Known network applications | `%LocalAppData%\WinSight\known-network-apps.json`, only once **you** turn the alert on. It holds the applications that used the network, by path or signer, and when the history was last read | So an application is announced once |
 | Crash reports | `%LocalAppData%\WinSight\crashes`, at most 20 reports of 256 KiB | So a crash can be diagnosed by its owner |

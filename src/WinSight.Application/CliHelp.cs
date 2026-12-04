@@ -46,6 +46,7 @@ public static partial class CliHelp
           winsight certs                          trusted root CAs + rogue-root signals
           winsight hosts                          hosts-file hijack / AV-block detection
           winsight netconfig                      DNS servers, proxies and proxy scripts in force
+          winsight remote                         Remote Desktop, Remote Assistance, WinRM, SSH server
           winsight input                          kernel drivers on the keyboard/mouse path
           winsight integrity                      driver signing, memory integrity, Secure Boot
           winsight drivers                        registered kernel drivers + signature verdicts

@@ -1,5 +1,6 @@
 using WinSight.Browser;
 using WinSight.Certificates;
+using WinSight.Core;
 using WinSight.Reporting;
 
 namespace WinSight.Application;
@@ -50,7 +51,11 @@ public static partial class Adapters
     public static ToolReport Extensions(bool flaggedOnly, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var acquisition = new ExtensionScanner().SnapshotWithCoverage();
+        return Extensions(new ExtensionScanner().SnapshotWithCoverage(), flaggedOnly);
+    }
+
+    internal static ToolReport Extensions(AcquisitionSnapshot<BrowserExtension> acquisition, bool flaggedOnly)
+    {
         var extensions = acquisition.Items;
         var b = new ToolReport.Builder("extensions");
         foreach (var e in extensions.Where(e => !flaggedOnly || e.Notable)
@@ -62,8 +67,7 @@ public static partial class Adapters
             b.Add(
                 e.Notable ? Severity.Notable : Severity.Info,
                 $"{e.Browser}/{e.Name}",
-                (e.LoadedFromFolder ? $"loaded from a folder ({e.Location}), not installed; " : "")
-                    + (perms.Length > 0 ? perms : "(no declared permissions)"),
+                ExtensionOrigin(e) + (perms.Length > 0 ? perms : "(no declared permissions)"),
                 new Dictionary<string, string?>
                 {
                     ["browser"] = e.Browser,
@@ -74,11 +78,28 @@ public static partial class Adapters
                     ["hostPermissions"] = string.Join(" ", e.HostPermissions),
                     ["highRisk"] = e.HighRisk.ToString(),
                     ["location"] = e.Location.ToString(),
+                    ["unsigned"] = e.Unsigned.ToString(),
                     ["path"] = e.Path,
                 });
         }
         AddCoverageFinding(b, acquisition);
+        var sideloaded = extensions.Count(e => e.Location == ExtensionLocation.Sideloaded);
+        var unsigned = extensions.Count(e => e.Unsigned);
         return b.Build($"{extensions.Count} extension(s), {extensions.Count(e => e.HighRisk)} high-risk, "
-            + $"{extensions.Count(e => e.LoadedFromFolder)} loaded from a folder{CoverageSuffix(acquisition)}");
+            + $"{extensions.Count(e => e.LoadedFromFolder) - sideloaded} loaded from a folder"
+            + (sideloaded > 0 ? $", {sideloaded} placed by another program" : "")
+            + (unsigned > 0 ? $", {unsigned} unsigned" : "")
+            + CoverageSuffix(acquisition));
     }
+
+    /// <summary>Why an extension that was not installed from a store is there, before its permissions.</summary>
+    private static string ExtensionOrigin(BrowserExtension extension) =>
+        extension.Location switch
+        {
+            ExtensionLocation.Temporary => "loaded for this session from about:debugging, without a signature; ",
+            ExtensionLocation.Sideloaded => "placed outside the profile by another program; ",
+            ExtensionLocation.Profile when extension.Unsigned => "its signature is missing or broken; ",
+            ExtensionLocation.Profile => "",
+            _ => $"loaded from a folder ({extension.Location}), not installed; ",
+        };
 }

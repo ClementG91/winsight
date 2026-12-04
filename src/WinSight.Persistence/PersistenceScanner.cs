@@ -52,6 +52,14 @@ public sealed class PersistenceScanner
             new JustInTimeDebuggerEnumerator(),
             new PowerShellProfileEnumerator(),
             new ProfilerInjectionEnumerator(),
+            new LogonScriptEnumerator(),
+            new CommandProcessorAutoRunEnumerator(),
+            new GroupPolicyScriptEnumerator(),
+            new OfficeAddinEnumerator(),
+            new NetworkProviderEnumerator(),
+            new MultimediaDriverEnumerator(),
+            new SharedTaskSchedulerEnumerator(),
+            new RemoteDesktopProgramEnumerator(),
         };
 
     /// <summary>
