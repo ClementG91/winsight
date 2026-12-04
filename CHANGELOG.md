@@ -1,4 +1,4 @@
-## Unreleased
+## 0.16.0 - 2026-12-04
 
 ### Added
 
@@ -70,6 +70,11 @@
 - Connections: the detail of a UDP row no longer ends with an empty state, in the CLI, dashboard and MCP.
 - Dashboard: the autostart row saying which locations could not be read without elevation was shown in English and
   ended with "verification error", as if it were an entry. It is now translated and says to run as administrator.
+
+Since v0.15.0 no file of the firewall service, the firewall, the response actions or the installer has changed:
+the additions read Windows state without elevation, and the dashboard's network alerts write only WinSight's own
+files (the alert journal and the list of known applications). The published v0.16.0 bytes have not passed
+an x64 Hyper-V campaign: no qualification is claimed for them.
 
 ## 0.15.0 - 2026-12-03
 

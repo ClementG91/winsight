@@ -60,7 +60,7 @@ Signing runs inside `Build-Release.ps1`, deliberately **before** the package SBO
 archives are compressed and any checksum is computed. Signing afterwards would leave hashes describing
 bytes that no longer exist.
 
-Every public release to date, through v0.15.0, is unsigned. The signed
+Every public release to date, through v0.16.0, is unsigned. The signed
 Authenticode production chain has never been exercised end to end. SignPath Foundation declined the
 free-program application on 2026-07-29 because the project does not yet have sufficient public
 adoption and independent visibility.
