@@ -138,6 +138,9 @@
   <data name="PersistenceStatusAccessDenied" xml:space="preserve"><value>Access denied, signature not checked</value></data>
   <data name="PersistenceStatusVerificationError" xml:space="preserve"><value>Verification error</value></data>
   <data name="PersistencePrivilegedForeignCode" xml:space="preserve"><value>third-party code loaded into a privileged process</value></data>
+  <data name="PersistenceUnreadableTitle" xml:space="preserve"><value>Autostart locations not read</value></data>
+  <data name="PersistenceUnreadableDetail" xml:space="preserve"><value>{0} location(s) could not be read ({1}); run WinSight as administrator to cover them</value></data>
+  <data name="PersistenceUnreadableSurfacesDetail" xml:space="preserve"><value>Some locations could not be read ({0}); run WinSight as administrator to cover them</value></data>
   <data name="PersistenceOverridesMachineClass" xml:space="preserve"><value>replaces the machine&apos;s COM class with another program</value></data>
 
   <!-- Shown beside the signature verdict, never instead of it: these entries are flagged because of

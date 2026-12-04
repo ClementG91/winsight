@@ -138,6 +138,9 @@
   <data name="PersistenceStatusAccessDenied" xml:space="preserve"><value>Acceso denegado, firma no comprobada</value></data>
   <data name="PersistenceStatusVerificationError" xml:space="preserve"><value>Error de verificación</value></data>
   <data name="PersistencePrivilegedForeignCode" xml:space="preserve"><value>código de terceros cargado en un proceso con privilegios</value></data>
+  <data name="PersistenceUnreadableTitle" xml:space="preserve"><value>Ubicaciones de inicio no leídas</value></data>
+  <data name="PersistenceUnreadableDetail" xml:space="preserve"><value>No se pudieron leer {0} ubicaciones ({1}); ejecute WinSight como administrador para cubrirlas</value></data>
+  <data name="PersistenceUnreadableSurfacesDetail" xml:space="preserve"><value>No se pudieron leer algunas ubicaciones ({0}); ejecute WinSight como administrador para cubrirlas</value></data>
   <data name="PersistenceOverridesMachineClass" xml:space="preserve"><value>sustituye la clase COM del equipo por otro programa</value></data>
 
   <data name="PersistenceAbuseRemotePayload" xml:space="preserve"><value>un intérprete de Windows firmado apunta a una ubicación remota: lo que se ejecuta no está en este equipo</value></data>

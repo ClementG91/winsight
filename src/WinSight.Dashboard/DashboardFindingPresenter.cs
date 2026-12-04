@@ -213,6 +213,17 @@ public static class DashboardFindingPresenter
 
     private static FindingPresentation Persistence(ReportItem item, LocalizationManager text)
     {
+        // The row saying which surfaces could not be read is not an entry: it has no status, and
+        // drawing it as one appended "verification error" to a gap in what was looked at.
+        if (Field(item, "unreadableSurfaces") is { } surfaces)
+        {
+            var locations = Field(item, "unreadableLocations");
+            return new FindingPresentation(
+                text["PersistenceUnreadableTitle"],
+                locations is null or "0"
+                    ? text.Format("PersistenceUnreadableSurfacesDetail", surfaces)
+                    : text.Format("PersistenceUnreadableDetail", locations, surfaces));
+        }
         var status = Field(item, "status");
         var label = string.IsNullOrWhiteSpace(status)
             ? text["PersistenceStatusVerificationError"]

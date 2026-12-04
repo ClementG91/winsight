@@ -37,6 +37,35 @@ public sealed class DashboardFindingPresenterTests
     }
 
     /// <summary>
+    /// The row saying which autostart surfaces could not be read without elevation was shown in
+    /// English, followed by "verification error", as if it were an entry whose signature check failed.
+    /// </summary>
+    [Theory]
+    [InlineData("en", "17", "Autostart locations not read", "17 location(s) could not be read")]
+    [InlineData("fr", "17", "Emplacements de démarrage non lus", "17 emplacement(s) n’ont pas pu être lus")]
+    [InlineData("es", "17", "Ubicaciones de inicio no leídas", "No se pudieron leer 17 ubicaciones")]
+    [InlineData("fr", "0", "Emplacements de démarrage non lus", "Des emplacements n’ont pas pu être lus")]
+    public void PersistencePresentation_SaysWhatCouldNotBeReadInEveryLanguage(
+        string culture, string locations, string expectedTitle, string expectedDetail)
+    {
+        WithCulture(culture, text =>
+        {
+            var item = Item(Severity.Unverified, new()
+            {
+                ["unreadableLocations"] = locations,
+                ["unreadableSurfaces"] = "IFEO debuggers, Scheduled Tasks",
+            });
+
+            var result = DashboardFindingPresenter.Present("persistence", item, text);
+
+            Assert.Equal(expectedTitle, result.Title);
+            Assert.StartsWith(expectedDetail, result.Detail, StringComparison.Ordinal);
+            Assert.Contains("IFEO debuggers, Scheduled Tasks", result.Detail, StringComparison.Ordinal);
+            Assert.DoesNotContain(text["PersistenceStatusVerificationError"], result.Detail, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
     /// An entry flagged for its command line shows the reason next to its signature verdict, in
     /// every language.
     /// </summary>

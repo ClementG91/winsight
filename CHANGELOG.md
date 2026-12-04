@@ -68,6 +68,8 @@
   private use that points there, such as Docker Desktop's `host.docker.internal`, is no longer flagged; a
   public name, a single-label name, `wpad` or a security/update name still is. New JSON field `isPrivate`.
 - Connections: the detail of a UDP row no longer ends with an empty state, in the CLI, dashboard and MCP.
+- Dashboard: the autostart row saying which locations could not be read without elevation was shown in English and
+  ended with "verification error", as if it were an entry. It is now translated and says to run as administrator.
 
 ## 0.15.0 - 2026-12-03
 
