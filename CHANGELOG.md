@@ -1,3 +1,13 @@
+## 0.16.1 - unreleased
+
+### Fixed
+
+- A file whose embedded signature does not chain to a trusted root, but which Windows vouches for through a signed system catalog, is now reported as signed and trusted. Found on a real Windows 11: `Microsoft.Web.WebView2.Core.dll` under `C:\Windows\SystemApps` was flagged by the modules scan. Only a chain that could not be built is settled this way; a file changed after signing, or a revoked or distrusted certificate, is never.
+- The modules scan no longer flags the .NET native images (`*.ni.dll`) that Windows compiles itself into `%windir%\assembly\NativeImages_*`; they are never signed. They were 11 of 31 unsigned modules on a real desktop. The same name anywhere else is still flagged.
+- A startup command whose target exists but is not an ordinary file, such as the Microsoft Teams app execution alias in `%LOCALAPPDATA%\Microsoft\WindowsApps`, is no longer reported as "file missing". It is reported as not verified.
+- The two Active Setup commands of a clean Windows, `U` and `/UserInstall`, are listed as naming no program instead of "verification error", and no longer count as unverified. A bare name that does resolve, on the Windows folders or on %PATH%, is checked as before.
+- The five 1024-bit roots that Windows itself keeps for old timestamps (GTE CyberTrust Global Root, Thawte Timestamping CA, VeriSign Time Stamping Service Root, VeriSign Class 3 Public Primary CA, Microsoft Time Stamping Service Root) are no longer flagged for their key size. They are matched by exact thumbprint, and are still flagged in the user's own store or with a private key on the machine.
+
 ## 0.16.0 - 2026-12-04
 
 ### Added
