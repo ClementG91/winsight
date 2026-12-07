@@ -248,7 +248,7 @@ yourself: [`docs/CODE_SIGNING.md`](docs/CODE_SIGNING.md).
 
 | Target | Status |
 |---|---|
-| **Windows 11 x64** | **Published v0.14.2 passed 32 distinct VM gates on 2026-09-28**, including the two-VM network gate, with the authenticated launcher and protected verifier. v0.15.0 and v0.16.0, which carry the revocation, journal and VirusTotal corrections and the new read-only checks, still need qualification on their own bytes. Disk-full/UI recovery, load/endurance and adverse/session trials remain open. See the [current matrix](docs/validation/2026-10-03-readiness-remediation.md) and [published-byte record](docs/validation/2026-09-28-v0.14.2-x64-qualification.md). Distribution remains unsigned. |
+| **Windows 11 x64** | **Published v0.14.2 passed 32 distinct VM gates on 2026-09-28**, including the two-VM network gate, with the authenticated launcher and protected verifier. **The v0.16.1 product code passed all 32 gates on 2026-12-07** on a local unsigned x64 build of `006503a`, with 12/12 provenance checks for each run; the CI-built release binaries are not qualified byte for byte ([record](docs/validation/2026-12-07-v0.16.1-x64-qualification-006503a.md)). v0.15.0 and v0.16.0 were not qualified on their own bytes. Disk-full/UI recovery, load/endurance and adverse/session trials remain open. See the [current matrix](docs/validation/2026-10-03-readiness-remediation.md) and [published-byte record](docs/validation/2026-09-28-v0.14.2-x64-qualification.md). Distribution remains unsigned. |
 | **Arm64 (native)** | Build, tests, packaging and installer are delegated to native Arm64 CI; privileged runtime remains a VM gate; **product readiness not established** |
 
 > **CodeQL runs through GitHub's default setup, not a workflow in this repository.** The run IDs
@@ -260,6 +260,7 @@ v0.14.0 rehearsals are bound to their commits and local artifact hashes, not CI-
 
 | Gate | Result | Record |
 |---|---|---|
+| v0.16.1 product code, full x64 campaign (local unsigned build of `006503a`) | 32 distinct gates PASS across three runs (gate 33 rerun after a harness fix); network 7/7 control, 5/5 observer; provenance 12/12 for each run | [record](docs/validation/2026-12-07-v0.16.1-x64-qualification-006503a.md) |
 | Published v0.14.2 x64, authenticated launcher and protected verifier | 32 distinct gates PASS; network 10/10; four proof sets 12/12 | [record](docs/validation/2026-09-28-v0.14.2-x64-qualification.md) |
 | v0.14.0 product code, full x64 campaign with the rebuilt harness (local unsigned candidates) | 32 gates PASS, gate 36 10/10, post-run checks 11/11; host-startup provenance unverified (RB-01) | [record](docs/validation/2026-09-26-x64-qualification-fe953fe.md) |
 | Published v0.12.0 downloads, supply chain, x64 install/MCP/EN-FR-ES smoke and cleanup | PASS | [record](docs/validation/2026-09-01-v0.12.0-published-release.md) |

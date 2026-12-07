@@ -137,6 +137,7 @@
   <data name="PersistenceStatusInvalidSignature" xml:space="preserve"><value>Firma no válida</value></data>
   <data name="PersistenceStatusAccessDenied" xml:space="preserve"><value>Acceso denegado, firma no comprobada</value></data>
   <data name="PersistenceStatusVerificationError" xml:space="preserve"><value>Error de verificación</value></data>
+  <data name="PersistenceStatusNoProgram" xml:space="preserve"><value>No designa ningún programa, no se ejecuta nada</value></data>
   <data name="PersistencePrivilegedForeignCode" xml:space="preserve"><value>código de terceros cargado en un proceso con privilegios</value></data>
   <data name="PersistenceUnreadableTitle" xml:space="preserve"><value>Ubicaciones de inicio no leídas</value></data>
   <data name="PersistenceUnreadableDetail" xml:space="preserve"><value>No se pudieron leer {0} ubicaciones ({1}); ejecute WinSight como administrador para cubrirlas</value></data>
@@ -300,6 +301,8 @@
   <data name="ExtensionTemporaryRisk" xml:space="preserve"><value>cargada para esta sesión desde about:debugging, sin firma</value></data>
   <data name="ExtensionSideloadedRisk" xml:space="preserve"><value>colocada fuera del perfil por otro programa</value></data>
   <data name="ExtensionUnsignedRisk" xml:space="preserve"><value>su firma falta o está rota</value></data>
+  <data name="ExtensionNotFromStoreRisk" xml:space="preserve"><value>acceso amplio, fuera de la tienda del navegador</value></data>
+  <data name="ExtensionStoreBroadReach" xml:space="preserve"><value>acceso amplio, instalada desde una tienda de navegador</value></data>
   <data name="ExtensionLoadedFromFolderRisk" xml:space="preserve"><value>cargada desde una carpeta, no instalada desde una tienda: modo de desarrollador o carga forzada</value></data>
   <data name="FirewallRuleTitle" xml:space="preserve"><value>{0}/{1}, {2}</value></data>
   <data name="FirewallDirectionInbound" xml:space="preserve"><value>Entrante</value></data>

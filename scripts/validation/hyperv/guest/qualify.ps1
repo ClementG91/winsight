@@ -229,6 +229,26 @@ function Find-ById($Parent, [string]$AutomationId) {
     return $element
 }
 
+# The dashboard's tool list virtualizes: only the rows on screen exist in the UI Automation tree, so a
+# tool further down is invisible to a plain search. Scroll from the top until its row is realized.
+function Find-PickerTool($Picker, [string]$Pattern) {
+    $selection = [System.Windows.Automation.SelectionItemPattern]::Pattern
+    $scroll = $null
+    $canScroll = $Picker.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$scroll) -and
+        $scroll.Current.VerticallyScrollable
+    if ($canScroll) { $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0) }
+    for ($step = 0; $step -le 200; $step++) {
+        $tool = @($Picker.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) |
+            Where-Object { $item = $null; $_.Current.Name -match $Pattern -and $_.TryGetCurrentPattern($selection, [ref]$item) } |
+            Select-Object -First 1
+        if ($tool) { return $tool }
+        if (-not $canScroll -or $scroll.Current.VerticalScrollPercent -ge 100) { return $null }
+        $scroll.ScrollVertical([System.Windows.Automation.ScrollAmount]::SmallIncrement)
+        Start-Sleep -Milliseconds 200
+    }
+    return $null
+}
+
 function Invoke-UiButton($Parent, [string]$AutomationId) {
     $button = Find-ById $Parent $AutomationId
     if (-not $button.Current.IsEnabled) { throw "Button '$AutomationId' is disabled." }
@@ -1205,8 +1225,7 @@ Invoke-Gate '33-wfp-full' {
         $main = Find-ProcessWindowWith $dashboard.Id 'ToolPicker' 240
         if (-not $main) { throw 'The dashboard main window did not open.' }
         $picker = Find-ById $main 'ToolPicker'
-        $tool = @($picker.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) |
-            Where-Object { $_.Current.Name -match 'Outbound Firewall' } | Select-Object -First 1
+        $tool = Find-PickerTool $picker 'Outbound Firewall'
         if (-not $tool) { throw 'The outbound-firewall tool is not listed.' }
         $tool.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         Start-Sleep -Seconds 2

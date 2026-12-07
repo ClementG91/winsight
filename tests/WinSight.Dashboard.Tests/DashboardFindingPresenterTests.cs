@@ -66,6 +66,34 @@ public sealed class DashboardFindingPresenterTests
     }
 
     /// <summary>
+    /// An Active Setup command that names no program (the <c>U</c> and <c>/UserInstall</c> stubs of
+    /// a clean Windows) says so, rather than "verification error", in every language.
+    /// </summary>
+    [Theory]
+    [InlineData("en", "Names no program, nothing runs")]
+    [InlineData("fr", "Ne désigne aucun programme, rien ne s’exécute")]
+    [InlineData("es", "No designa ningún programa, no se ejecuta nada")]
+    public void PersistencePresentation_SaysWhenACommandNamesNoProgram(string culture, string expected)
+    {
+        WithCulture(culture, text =>
+        {
+            var item = Item(Severity.Info, new()
+            {
+                ["vector"] = "ActiveSetup",
+                ["name"] = "{89820200-ECBD-11cf-8B85-00AA005B4340}",
+                ["command"] = "U",
+                ["status"] = "VerificationError",
+                ["namesNoProgram"] = "true",
+            });
+
+            var result = DashboardFindingPresenter.Present("persistence", item, text);
+
+            Assert.Contains(expected, result.Detail, StringComparison.Ordinal);
+            Assert.DoesNotContain(text["PersistenceStatusVerificationError"], result.Detail, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
     /// An entry flagged for its command line shows the reason next to its signature verdict, in
     /// every language.
     /// </summary>
@@ -318,6 +346,50 @@ public sealed class DashboardFindingPresenterTests
             });
 
             Assert.StartsWith(expected, DashboardFindingPresenter.Present("camera-mic", item, text).Detail);
+        });
+
+    /// <summary>
+    /// Found on a real desktop: Discord's microphone use was titled with its whole path. The title
+    /// now names the program and the path follows the detail, where a copy in the wrong folder shows.
+    /// </summary>
+    [Theory]
+    [InlineData("camera-mic")]
+    [InlineData("camera-mic-history")]
+    public void ADesktopProgramIsTitledByNameAndItsPathFollowsTheDetail(string tool) =>
+        WithCulture("en", text =>
+        {
+            const string path = @"C:\Users\me\AppData\Local\Discord\app-1.0.9218\Discord.exe";
+            var item = Item(Severity.Info, new()
+            {
+                ["kind"] = "mic",
+                ["app"] = path,
+                ["start"] = "2026-12-03T08:00:00.0000000+00:00",
+                ["lastStop"] = "2026-12-03T09:00:00.0000000+00:00",
+            });
+
+            var result = DashboardFindingPresenter.Present(tool, item, text);
+
+            Assert.EndsWith("/Discord.exe", result.Title);
+            Assert.DoesNotContain(@"AppData", result.Title);
+            Assert.EndsWith(path, result.Detail);
+        });
+
+    [Fact]
+    public void APackageKeepsItsNameAndFamilyAndGetsNoPath() =>
+        WithCulture("en", text =>
+        {
+            var item = Item(Severity.Info, new()
+            {
+                ["kind"] = "webcam",
+                ["app"] = "Microsoft.WindowsCamera_8wekyb3d8bbwe",
+                ["appName"] = "Camera",
+                ["start"] = "2026-12-03T08:00:00.0000000+00:00",
+            });
+
+            var result = DashboardFindingPresenter.Present("camera-mic-history", item, text);
+
+            Assert.EndsWith("/Camera (Microsoft.WindowsCamera_8wekyb3d8bbwe)", result.Title);
+            Assert.DoesNotContain("—", result.Detail);
         });
 
     [Fact]

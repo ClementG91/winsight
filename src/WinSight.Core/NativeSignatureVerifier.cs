@@ -53,20 +53,29 @@ public sealed class NativeSignatureVerifier : ISignatureVerifier
         // paid for the same WinVerifyTrust call thousands of times. Results are keyed
         // case-insensitively, so every mention still finds its verdict.
         var distinct = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var verified = new System.Collections.Concurrent.ConcurrentBag<(string Path, SignatureVerdict? Verdict)>();
-        Parallel.ForEach(distinct, options, path => verified.Add((path, VerifyEmbedded(path, roots))));
+        var verified = new System.Collections.Concurrent.ConcurrentBag<(string Path, SignatureVerdict? Verdict, uint Code)>();
+        Parallel.ForEach(distinct, options, path =>
+        {
+            var (verdict, code) = VerifyEmbedded(path, roots);
+            verified.Add((path, verdict, code));
+        });
 
         // Reassembled in the caller's order so a scan's output does not vary run to run.
-        var byPath = new Dictionary<string, SignatureVerdict?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (path, verdict) in verified)
+        var byPath = new Dictionary<string, (SignatureVerdict? Verdict, uint Code)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, verdict, code) in verified)
         {
-            byPath[path] = verdict;
+            byPath[path] = (verdict, code);
         }
+        var secondOpinion = new List<string>();
         foreach (var path in distinct)
         {
-            if (byPath.TryGetValue(path, out var verdict) && verdict is { } v)
+            if (byPath.TryGetValue(path, out var entry) && entry.Verdict is { } v)
             {
                 results[path] = v;
+                if (v.State == SignatureState.SignedUntrusted && CatalogMaySettle(entry.Code))
+                {
+                    secondOpinion.Add(path);
+                }
             }
             else
             {
@@ -79,6 +88,16 @@ public sealed class NativeSignatureVerifier : ISignatureVerifier
             foreach (var kv in _catalogFallback.VerifyMany(deferToCatalog, cancellationToken))
             {
                 results[kv.Key] = kv.Value;
+            }
+        }
+
+        // An embedded chain that could not be built is not the last word when Windows vouches for
+        // the same bytes through a signed catalog (see CatalogMaySettle).
+        if (secondOpinion.Count > 0)
+        {
+            foreach (var kv in _catalogFallback.VerifyMany(secondOpinion, cancellationToken))
+            {
+                results[kv.Key] = SecondOpinion(results[kv.Key], kv.Value);
             }
         }
 
@@ -98,24 +117,53 @@ public sealed class NativeSignatureVerifier : ISignatureVerifier
         return results;
     }
 
+    /// <summary>
+    /// Whether a WinVerifyTrust result only says the embedded signer's chain could not be trusted,
+    /// so that a signed system catalog covering the same file may settle the verdict.
+    /// </summary>
+    /// <remarks>
+    /// Windows ships files that carry an embedded signature whose chain does not build offline and
+    /// that are also members of a catalog signed by Microsoft Windows. The catalog is an independent
+    /// signature over the file's hash, so it answers the question the chain could not. A changed
+    /// file, a revoked or explicitly distrusted certificate, or a broken certificate signature is
+    /// evidence against the file itself, and no catalog may overrule it.
+    /// </remarks>
+    public static bool CatalogMaySettle(uint result) => result switch
+    {
+        0x800B0109 => true, // CERT_E_UNTRUSTEDROOT
+        0x800B010A => true, // CERT_E_CHAINING
+        0x800B0004 => true, // TRUST_E_SUBJECT_NOT_TRUSTED
+        0x800B0101 => true, // CERT_E_EXPIRED
+        _ => false,
+    };
+
+    /// <summary>
+    /// The verdict after asking the catalog: only a trusted catalog signature replaces the
+    /// embedded one; anything less leaves the embedded verdict as it was.
+    /// </summary>
+    public static SignatureVerdict SecondOpinion(SignatureVerdict embedded, SignatureVerdict catalog) =>
+        catalog.State == SignatureState.SignedTrusted ? catalog : embedded;
+
     // Embedded-signature verdict, or null when the file has no embedded signature or
-    // the native check could not run (both defer to the catalog fallback).
-    private static SignatureVerdict? VerifyEmbedded(string path, UserInstalledRoots.RootSnapshot roots)
+    // the native check could not run (both defer to the catalog fallback), with the
+    // WinVerifyTrust result that produced it (0 when the check did not run).
+    private static (SignatureVerdict? Verdict, uint Code) VerifyEmbedded(
+        string path, UserInstalledRoots.RootSnapshot roots)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            return SignatureVerdict.Missing;
+            return (SignatureVerdict.Missing, 0);
         }
         using var lease = AutomaticFileAccess.TryAcquire(path);
         if (lease is null)
         {
-            return AutomaticFileAccess.IsLocal(path)
+            return (AutomaticFileAccess.IsLocal(path)
                 ? SignatureVerdict.Missing
-                : SignatureVerdict.Unknown;
+                : SignatureVerdict.Unknown, 0);
         }
         if (lease.IsDirectory)
         {
-            return SignatureVerdict.Unknown;
+            return (SignatureVerdict.Unknown, 0);
         }
         try
         {
@@ -129,11 +177,11 @@ public sealed class NativeSignatureVerifier : ISignatureVerifier
             using var signer = AuthenticodeCertificateReader.ReadSigner(stream);
             if (!lease.IsCurrent())
             {
-                return SignatureVerdict.Unknown;
+                return (SignatureVerdict.Unknown, 0);
             }
             var state = MapResult(result);
             var revocation = MapRevocation(result);
-            return state switch
+            SignatureVerdict? verdict = state switch
             {
                 SignatureState.SignedTrusted => new SignatureVerdict(
                     SignatureState.SignedTrusted,
@@ -152,6 +200,7 @@ public sealed class NativeSignatureVerifier : ISignatureVerifier
                 // verdict. Package-only signatures need a separate, fully bound verifier.
                 _ => null,
             };
+            return (verdict, result);
         }
         catch (Exception ex) when (ex is IOException
                                      or UnauthorizedAccessException
@@ -160,7 +209,7 @@ public sealed class NativeSignatureVerifier : ISignatureVerifier
                                      or EntryPointNotFoundException
                                      or MarshalDirectiveException)
         {
-            return null;
+            return (null, 0);
         }
     }
 

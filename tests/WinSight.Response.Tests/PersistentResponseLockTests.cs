@@ -19,7 +19,23 @@ public sealed class PersistentResponseLockTests : IDisposable
 
     public PersistentResponseLockTests(ITestOutputHelper output) => _out = output;
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose()
+    {
+        // A file just released by a killed process can still be open in the antivirus's scan on
+        // close; give it the time the product itself would give, rather than failing the cleanup.
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Directory.Delete(_root, recursive: true);
+                return;
+            }
+            catch (IOException) when (attempt < 50)
+            {
+                Thread.Sleep(100);
+            }
+        }
+    }
 
     private string Journal => Path.Combine(_root, "action-journal.jsonl");
 
@@ -223,9 +239,13 @@ public sealed class PersistentResponseLockTests : IDisposable
             await Task.WhenAll(holder.WaitForExitAsync(), ruleHolder.WaitForExitAsync()).WaitAsync(TimeSpan.FromSeconds(15));
             Assert.True(File.Exists(LockPath(Journal)));
             Assert.True(File.Exists(LockPath(rules)));
-            var appended = journal.TryAppendWithStatus(Entry());
-            Assert.True(appended.Durable, $"Post-kill append (50 ms lock budget): {appended.Detail}");
-            Assert.NotNull(store.Add(rule));
+            // The sidecars are opened exclusively, so any other handle on them - the antivirus
+            // scanning a file as its killed holder's handle closes - is a busy lock for a moment.
+            // 50 ms proved the timeout above; the release is proved with a budget Windows can keep.
+            var afterKill = new ActionJournal(Journal, TimeSpan.FromSeconds(10));
+            var appended = afterKill.TryAppendWithStatus(Entry());
+            Assert.True(appended.Durable, $"Post-kill append (10 s lock budget): {appended.Detail}");
+            Assert.NotNull(new RuleStore(rules, null, TimeSpan.FromSeconds(10)).Add(rule));
         }
         finally
         {

@@ -52,7 +52,9 @@ public static partial class Adapters
             var displayedPath = e.ImagePath ?? e.ExpectedImagePath ?? CommandHead(e.Command);
             var verdict = report is not null
                 ? $"VT {report.Malicious}/{report.Total}"
-                : PersistenceStatusLabel(e.Status, e.Signature.Anchor, e.Signature.Revocation);
+                : e.NamesNoProgram
+                    ? "names no program, nothing runs"
+                    : PersistenceStatusLabel(e.Status, e.Signature.Anchor, e.Signature.Revocation);
             // The command-line reason has to ride beside the signature verdict rather than replace
             // it, because the pair is the finding: "signature valid" alone reads as an all-clear on
             // exactly the entries this rule exists to catch. The raw command line stays in the
@@ -72,7 +74,8 @@ public static partial class Adapters
             var overrides = e.Vector == AutostartVector.ComHijack && e.OverridesMachineClass
                 ? "overrides the machine's COM class with another server"
                 : null;
-            var reasons = string.Join("; ", new[] { verdict, abuse, privileged, overrides }
+            var alias = e.AppExecutionAlias is not null ? "started through an app execution alias" : null;
+            var reasons = string.Join("; ", new[] { verdict, alias, abuse, privileged, overrides }
                 .Where(reason => !string.IsNullOrEmpty(reason)));
             var detail = $"{displayedPath}  [{reasons}]";
             b.Add(
@@ -98,6 +101,8 @@ public static partial class Adapters
                         : null,
                     ["signatureChecked"] = (e.ImageStatus == ImageResolutionStatus.Present).ToString(),
                     ["status"] = e.Status.ToString(),
+                    ["namesNoProgram"] = e.NamesNoProgram ? "true" : null,
+                    ["appExecutionAlias"] = e.AppExecutionAlias,
                     // Null rather than "None" when there is nothing to report: a machine consumer
                     // should be able to test for the key's presence, and the MCP projector drops
                     // null-valued fields, so a clean entry costs nothing on the wire.

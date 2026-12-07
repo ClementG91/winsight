@@ -225,9 +225,11 @@ public static class DashboardFindingPresenter
                     : text.Format("PersistenceUnreadableDetail", locations, surfaces));
         }
         var status = Field(item, "status");
-        var label = string.IsNullOrWhiteSpace(status)
-            ? text["PersistenceStatusVerificationError"]
-            : text.GetOrFallback($"PersistenceStatus{status}", status);
+        var label = Field(item, "namesNoProgram") == "true"
+            ? text["PersistenceStatusNoProgram"]
+            : string.IsNullOrWhiteSpace(status)
+                ? text["PersistenceStatusVerificationError"]
+                : text.GetOrFallback($"PersistenceStatus{status}", status);
         var evidence = FirstNonEmpty(item, "image", "expectedImage", "command") ?? item.Detail;
         var suffix = HasVirusTotal(item, out var malicious, out var total)
             ? $"{label}; VT {malicious}/{total}"
@@ -270,22 +272,24 @@ public static class DashboardFindingPresenter
             return IncompleteRead(text);
         }
         var title = SensorTitle(item, text);
+        var path = SensorPath(item);
         if (BoolField(item, "startedBeforeBoot"))
         {
             return new FindingPresentation(
-                title, text.Format("SensorLeftOpen", LocalTime(item, "lastStart", text) ?? text["UnknownValue"]));
+                title, text.Format("SensorLeftOpen", LocalTime(item, "lastStart", text) ?? text["UnknownValue"]) + path);
         }
         if (BoolField(item, "active"))
         {
-            return new FindingPresentation(title, text["SensorInUseNow"]);
+            return new FindingPresentation(title, text["SensorInUseNow"] + path);
         }
 
         var timestamp = FirstNonEmpty(item, "lastStop", "lastStart");
         if (DateTimeOffset.TryParse(timestamp, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var used))
         {
-            return new FindingPresentation(title, text.Format("SensorLastUsed", used.ToLocalTime().ToString("g", text.Culture)));
+            return new FindingPresentation(
+                title, text.Format("SensorLastUsed", used.ToLocalTime().ToString("g", text.Culture)) + path);
         }
-        return new FindingPresentation(title, text.Format("SensorLastUsed", text["UnknownValue"]));
+        return new FindingPresentation(title, text.Format("SensorLastUsed", text["UnknownValue"]) + path);
     }
 
     /// <summary>One recorded use: from when to when, for how long, and by which processes.</summary>
@@ -304,16 +308,38 @@ public static class DashboardFindingPresenter
         var processes = Field(item, "processes") is { } named
             ? $"  [{text.Format("AlertProcess", named)}]"
             : string.Empty;
-        return new FindingPresentation(SensorTitle(item, text), $"{start} → {end}{length}{processes}");
+        return new FindingPresentation(SensorTitle(item, text), $"{start} → {end}{length}{processes}{SensorPath(item)}");
     }
 
+    /// <summary>
+    /// The app in the title: a desktop program by its file name, a package by its name and family.
+    /// </summary>
+    /// <remarks>
+    /// A desktop program is recorded by its full path. As a title that was four lines of the user's
+    /// folders before the part that says "Discord.exe"; the path moves to the detail, where it is
+    /// still read, because a Discord.exe in a temporary folder is not Discord.
+    /// </remarks>
     private static string SensorTitle(ReportItem item, LocalizationManager text) =>
         text.Format(
             "SensorItemTitle",
             Field(item, "kind") == "webcam" ? text["SensorWebcam"] : text["SensorMicrophone"],
-            Field(item, "app") is { } app
-                ? AvPresenter.Label(app, Field(item, "appName"))
-                : text["UnknownValue"]);
+            Field(item, "app") is not { } app
+                ? text["UnknownValue"]
+                : DesktopProgramPath(item) is { } path
+                    ? System.IO.Path.GetFileName(path)
+                    : AvPresenter.Label(app, Field(item, "appName")));
+
+    /// <summary>The full path of a desktop program, after the detail; empty for a package.</summary>
+    private static string SensorPath(ReportItem item) =>
+        DesktopProgramPath(item) is { } path ? $"  — {path}" : string.Empty;
+
+    private static string? DesktopProgramPath(ReportItem item) =>
+        // A package family has no directory in it, so only a fully qualified path is shortened.
+        Field(item, "app") is { } app
+        && System.IO.Path.IsPathFullyQualified(app)
+        && System.IO.Path.GetFileName(app.TrimEnd('\\', '/')) is { Length: > 0 }
+            ? app.TrimEnd('\\', '/')
+            : null;
 
     /// <summary>One application: what it moved, where it is, and its signature.</summary>
     private static FindingPresentation NetworkUsage(ReportItem item, LocalizationManager text)
@@ -569,7 +595,10 @@ public static class DashboardFindingPresenter
             "Temporary" => text["ExtensionTemporaryRisk"],
             "Sideloaded" => text["ExtensionSideloadedRisk"],
             _ when BoolField(item, "unsigned") => text["ExtensionUnsignedRisk"],
-            _ => null,
+            // A report saved before 0.16.1 has no fromStore field and says nothing about the store.
+            _ when !BoolField(item, "highRisk") || Field(item, "fromStore") is null => null,
+            _ when !BoolField(item, "fromStore") => text["ExtensionNotFromStoreRisk"],
+            _ => text["ExtensionStoreBroadReach"],
         };
         if (origin is not null)
         {

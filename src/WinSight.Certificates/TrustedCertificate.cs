@@ -93,13 +93,34 @@ public sealed record TrustedCertificate(
             {
                 risks.Add($"weak signature algorithm ({SignatureAlgorithm}) on a non-self-signed root-store cert");
             }
-            if (IsRsa && KeyBits is > 0 and < 2048)
+            if (IsRsa && KeyBits is > 0 and < 2048 && !IsWindowsLegacyRoot)
             {
                 risks.Add($"undersized RSA key ({KeyBits}-bit)");
             }
             return risks;
         }
     }
+
+    /// <summary>
+    /// One of the 1024-bit roots Windows itself keeps in the machine store so that code timestamped
+    /// long ago still verifies, identified by exact SHA-1 thumbprint, which no other certificate can
+    /// carry. Only their key size is excused: in the user's own store, or with a private key on the
+    /// machine, they are reported like any other root.
+    /// </summary>
+    public bool IsWindowsLegacyRoot =>
+        Role == CertificateTrustRole.Root
+        && !IsUserInstalled
+        && !HasPrivateKey
+        && WindowsLegacyRoots.Contains(Thumbprint);
+
+    private static readonly HashSet<string> WindowsLegacyRoots = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "97817950D81C9670CC34D809CF794431367EF474", // GTE CyberTrust Global Root
+        "BE36A4562FB2EE05DBB3D32323ADF445084ED656", // Thawte Timestamping CA
+        "18F7C1FCC3090203FD5BAA2F861A754976C8DD25", // VeriSign Time Stamping Service Root
+        "742C3192E607E424EB4549542BE1BBC53E6174E2", // VeriSign Class 3 Public Primary Certification Authority
+        "245C97DF7514E7CF2DF8BE72AE957B9E04741E85", // Microsoft Time Stamping Service Root
+    };
 
     /// <summary>True when this trusted root shows at least one review-worthy signal.</summary>
     public bool Notable => Risks.Count > 0;

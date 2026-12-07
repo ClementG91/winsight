@@ -160,7 +160,9 @@ public sealed record AutostartEntry(
     /// <b>What it costs.</b> Measured on the development desktop after the resolution fix:
     /// 1 entry out of 4 350 (an <c>ActiveSetup</c> StubPath whose whole value is the single
     /// character <c>U</c>). An unresolvable autostart command is rare, and each one is exactly the
-    /// case where no signature verdict exists to speak for the entry.
+    /// case where no signature verdict exists to speak for the entry. That <c>U</c>, and the
+    /// <c>/UserInstall</c> beside it, are stock Windows Active Setup stubs naming no program at all;
+    /// since 0.16.1 they are <see cref="NamesNoProgram"/> and no longer counted.
     /// </remarks>
     public bool IsSuspicious => IsUnverified || IsAdverse;
 
@@ -178,8 +180,22 @@ public sealed record AutostartEntry(
     /// Still surfaced, still worth reading, and deliberately not counted as something to examine.
     /// </remarks>
     public bool IsUnverified =>
-        Status is PersistenceStatus.FileMissing or PersistenceStatus.AccessDenied
-        || ImageStatus is ImageResolutionStatus.Unresolved;
+        !NamesNoProgram
+        && (Status is PersistenceStatus.FileMissing or PersistenceStatus.AccessDenied
+            || ImageStatus is ImageResolutionStatus.Unresolved);
+
+    /// <summary>
+    /// An Active Setup command that names no program Windows could start: a switch such as
+    /// <c>/UserInstall</c>, or a bare name found neither in the Windows folders nor on %PATH%.
+    /// Clean Windows installs carry two of these. Listed, but nothing in it is left unverified.
+    /// </summary>
+    public bool NamesNoProgram { get; init; }
+
+    /// <summary>
+    /// The app execution alias the command named, when the image is the packaged program behind it -
+    /// as with the Run value of Microsoft Teams. Null when the command named its program directly.
+    /// </summary>
+    public string? AppExecutionAlias { get; init; }
 
     /// <summary>
     /// True when the check completed and what it found is adverse: an unsigned or untrusted image,

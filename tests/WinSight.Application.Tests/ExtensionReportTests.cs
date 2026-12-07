@@ -34,7 +34,7 @@ public sealed class ExtensionReportTests
     [Fact]
     public void TheSummaryCountsEachReason() =>
         Assert.Equal(
-            "4 extension(s), 0 high-risk, 1 loaded from a folder, 1 placed by another program, 1 unsigned",
+            "4 extension(s), 0 with broad reach, 1 loaded from a folder, 1 placed by another program, 1 unsigned",
             Report(
                 Extension("a"),
                 Extension("b", ExtensionLocation.Temporary),
@@ -43,5 +43,26 @@ public sealed class ExtensionReportTests
 
     [Fact]
     public void AChromiumOnlySummaryIsUnchanged() =>
-        Assert.Equal("1 extension(s), 0 high-risk, 0 loaded from a folder", Report(Extension("a")).Summary);
+        Assert.Equal("1 extension(s), 0 with broad reach, 0 loaded from a folder", Report(Extension("a")).Summary);
+
+    private static BrowserExtension Broad(string id, bool fromStore) =>
+        new("Chrome", id, id, "1.0", ["tabs"], [], $@"C:\p\{id}") { StoreUpdated = fromStore };
+
+    [Theory]
+    [InlineData(true, "broad reach, installed from a browser store; tabs", Severity.Info)]
+    [InlineData(false, "broad reach, not from a browser store; tabs", Severity.Notable)]
+    public void BroadReachSaysWhereTheExtensionCameFrom(bool fromStore, string detail, Severity severity)
+    {
+        var item = Assert.Single(Report(Broad("a", fromStore)).Items);
+
+        Assert.Equal(detail, item.Detail);
+        Assert.Equal(severity, item.Severity);
+        Assert.Equal(fromStore.ToString(), item.Fields["fromStore"]);
+    }
+
+    [Fact]
+    public void TheSummarySaysHowManyBroadOnesCameFromAStore() =>
+        Assert.Equal(
+            "3 extension(s), 2 with broad reach (1 from a store), 0 loaded from a folder",
+            Report(Broad("a", true), Broad("b", false), Extension("c")).Summary);
 }

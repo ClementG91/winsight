@@ -3,15 +3,17 @@
 Current corrections, recovery decisions and final-byte qualification limits are tracked in the
 [October 5 regression record](validation/2026-10-05-readiness-regressions.md), with the original
 [October 3 audit matrix](validation/2026-10-03-readiness-remediation.md) and
-[October 4 operator evidence](validation/2026-10-04-readiness-operator.md). The corrected
-candidate `f2d4ef7` (PR #167) then passed exact-head CI and the full x64 Hyper-V campaign from a
-newly authenticated protected harness installation on 2026-11-14; see the first row below. The
+[October 4 operator evidence](validation/2026-10-04-readiness-operator.md). The v0.16.1 product
+code passed every gate on 2026-12-07 on a local unsigned build; see the first row below. The corrected
+candidate `f2d4ef7` (PR #167) had passed exact-head CI and the full x64 Hyper-V campaign from a
+newly authenticated protected harness installation on 2026-11-14. The
 records below retain their historical scope. Evidence is candidate-bound: a successful result for one commit or package
 does not qualify different executable bytes, and a local rehearsal does not qualify a published
 release.
 
 | Target | Verdict |
 |---|---|
+| **x64, v0.16.1** | **Product code qualified on a local unsigned x64 build of `006503a` on 2026-12-07: all 32 distinct gates passed.** It corrects false positives of v0.16.0 (catalog-signed files, .NET native images, Store app execution aliases, browser extensions from a store, Active Setup, legacy Windows roots). The full campaign passed 30/31 gates, including upgrade from published v0.16.0, the all-users service and Cloud Files. Gate 33 failed in the harness: its lookup did not scroll the dashboard's virtualized tool list. Harness `9ab689c` fixed it, and gates 01, 30-33 and 99 then passed on the same bytes. The network gate passed 7/7 control and 5/5 observer checks. Each of the three runs passed 12/12 provenance and protection checks, unelevated. The CI-built release binaries are not qualified byte for byte. See the [candidate-bound record](validation/2026-12-07-v0.16.1-x64-qualification-006503a.md). |
 | **x64, v0.16.0** | **Not yet qualified on its own bytes.** It adds read-only checks (network usage, changes, network settings, remote access, Firefox extensions, nine autostart surfaces), report export and dashboard network alerts to v0.15.0. No firewall service, firewall, response or installer file changed. CI covers build, tests, packaging and installer; the Hyper-V campaign has to run on the published artifacts. |
 | **x64, v0.15.0** | **Not yet qualified on its own bytes.** It contains the PR #167 code qualified below, then .NET 10.0.15 servicing, dependency updates, the VirusTotal quota lock fix and the camera/microphone and connection-report changes. CI covers build, tests, packaging and installer; the Hyper-V campaign has to run on the published artifacts. |
 | **x64, PR #167 `f2d4ef7`** | **The unchanged x64 CI artifact of exact head `f2d4ef7` (CI run 43609904605, all jobs and CodeQL green) passed the x64 Hyper-V campaign on 2026-11-14:** 31/31 non-network gates, including upgrade from published v0.14.2, and the separate two-VM network gate 36 (7/7 control checks, 5/5 target observer) with automatic disposable credentials. Both runs passed 12/12 provenance/protection checks from the protected verifier, unelevated, after the owner authenticated the launcher before elevated installation. See the [candidate-bound record](validation/2026-11-14-pr167-x64-qualification-f2d4ef7.md). Still open: Arm64 privileged runtime, real disk-full/UI-delivery/crash trials, pre-launch substitution trial, session isolation and 168-hour load/soak. Distribution remains unsigned. |

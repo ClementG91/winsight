@@ -71,6 +71,45 @@ public sealed class QualificationLifecycleTests(ITestOutputHelper output)
         }
     }
 
+    // The dashboard's tool list virtualizes: only the rows on screen exist in the UI Automation tree.
+    // Gate 33 failed on 0.16.1 because "Outbound Firewall" had become the 12th of 23 tools, below the
+    // rows a plain search can see. The lookup has to scroll the list until the row is realized.
+    [Theory]
+    [InlineData(11, true)]
+    [InlineData(2, true)]
+    [InlineData(-1, false)]
+    public async Task ToolLookupScrollsAVirtualizedListUntilTheRowIsRealized(int index, bool expected)
+    {
+        await Run("guest/qualify.ps1", "Find-PickerTool", $$"""
+            Add-Type -AssemblyName UIAutomationTypes, UIAutomationClient
+            Add-Type 'public enum MockScope { Children, Descendants }'
+            $Scope = [MockScope]
+            $names = 0..22 | ForEach-Object { "Tool $_" }
+            if ({{index}} -ge 0) { $names[{{index}}] = 'Outbound Firewall' }
+            $script:first = 14; $script:visible = 9; $script:scrolls = 0
+            $mockScroll = New-Object PSObject
+            $mockScroll | Add-Member NoteProperty Current ([PSCustomObject]@{ VerticallyScrollable = $true; VerticalScrollPercent = 0.0 })
+            $mockScroll | Add-Member ScriptMethod SetScrollPercent { param($h, $v) $script:first = 0; $this.Current.VerticalScrollPercent = 0.0 }
+            $mockScroll | Add-Member ScriptMethod ScrollVertical { param($amount)
+                $script:scrolls++
+                $script:first = [Math]::Min($script:first + 1, $names.Count - $script:visible)
+                $this.Current.VerticalScrollPercent = 100.0 * $script:first / ($names.Count - $script:visible) }
+            $picker = New-Object PSObject
+            $picker | Add-Member ScriptMethod TryGetCurrentPattern { param($pattern, [ref]$result) $result.Value = $mockScroll; return $true }
+            $picker | Add-Member ScriptMethod FindAll { param($s, $c)
+                foreach ($i in $script:first..($script:first + $script:visible - 1)) {
+                    $row = New-Object PSObject
+                    $row | Add-Member NoteProperty Current ([PSCustomObject]@{ Name = $names[$i] })
+                    $row | Add-Member ScriptMethod TryGetCurrentPattern { param($pattern, [ref]$result) $result.Value = 'selection'; return $true }
+                    $row
+                } }
+            $tool = Find-PickerTool $picker 'Outbound Firewall'
+            if ([bool]$tool -ne ${{expected}}) { throw "ASSERT: lookup returned '$tool' (expected found=${{expected}})" }
+            if ($tool -and $tool.Current.Name -cne 'Outbound Firewall') { throw 'ASSERT: wrong row selected' }
+            if (-not ${{expected}} -and $script:scrolls -gt $names.Count) { throw 'ASSERT: lookup kept scrolling past the end' }
+            """);
+    }
+
     private Task TrayRun(string assertions, bool failOperator)
     {
         return Run("guest/qualify.ps1", "Invoke-TrayExit", $$"""

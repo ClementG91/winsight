@@ -320,7 +320,10 @@ public sealed partial class ExtensionScanner(IReadOnlyList<ExtensionScanner.Root
                 .Distinct()
                 .ToList();
 
-            return new BrowserExtension(browser, id, name, version, permissions, hosts, versionDir);
+            return new BrowserExtension(browser, id, name, version, permissions, hosts, versionDir)
+            {
+                StoreUpdated = BrowserExtension.IsStoreUpdateUrl(DisplayString(root, "update_url")),
+            };
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {

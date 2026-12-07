@@ -85,7 +85,14 @@ public sealed class NetworkAppWatch : IDisposable
             announce);
     }
 
-    internal bool IsWatching => _worker is { IsCompleted: false };
+    // Set before the worker is asked to stop. Dispose waits two seconds at most, and a look that
+    // outlives the wait (a slow disk, a busy runner) must not keep the badge saying "on".
+    private volatile bool _stopped;
+
+    internal bool IsWatching => !_stopped && _worker is { IsCompleted: false };
+
+    /// <summary>The worker, for a test that has to wait for a look it released.</summary>
+    internal Task? Worker => _worker;
 
     /// <summary>Starts looking, at once and then every minute, until disposed.</summary>
     public void Start() => _worker ??= Task.Run(WatchAsync);
@@ -204,6 +211,7 @@ public sealed class NetworkAppWatch : IDisposable
         {
             return;
         }
+        _stopped = true;
         _stop.Cancel();
         // The source stays undisposed when the worker outlives the wait: it still holds the token.
         if (_worker is null || _worker.Wait(TimeSpan.FromSeconds(2)))
