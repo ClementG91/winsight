@@ -1,4 +1,4 @@
-## 0.16.1 - unreleased
+## 0.16.1 - 2026-12-07
 
 ### Fixed
 
@@ -10,6 +10,11 @@
 - In the dashboard, a desktop program using the camera or microphone is titled by its file name, such as `Discord.exe`; its full path follows the detail.
 - The two Active Setup commands of a clean Windows, `U` and `/UserInstall`, are listed as naming no program instead of "verification error", and no longer count as unverified. A bare name that does resolve, on the Windows folders or on %PATH%, is checked as before.
 - The five 1024-bit roots that Windows itself keeps for old timestamps (GTE CyberTrust Global Root, Thawte Timestamping CA, VeriSign Time Stamping Service Root, VeriSign Class 3 Public Primary CA, Microsoft Time Stamping Service Root) are no longer flagged for their key size. They are matched by exact thumbprint, and are still flagged in the user's own store or with a private key on the machine.
+
+The product code of v0.16.1 passed all 32 gates of the x64 Hyper-V campaign on a local unsigned build of
+`006503a`, including upgrade from v0.16.0, the all-users service and Cloud Files. The published bytes are built
+by CI and are not qualified byte for byte; see
+[the record](docs/validation/2026-12-07-v0.16.1-x64-qualification-006503a.md).
 
 ## 0.16.0 - 2026-12-04
 
