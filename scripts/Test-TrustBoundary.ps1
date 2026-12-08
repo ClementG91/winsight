@@ -185,10 +185,38 @@ try {
         (Join-Path $env:SystemRoot 'System32\curl.exe') '[FW_INSTALL_PATH_UNTRUSTED_OWNER]' 1 | Out-Null
 
     # 5. A protected root, so the remaining hostile states are not masked by writability.
+    #    WS-53: the service runs on the .NET runtime installed beside it, so the check covers every
+    #    file and folder of the executable's own folder. Each case below therefore gets a folder of
+    #    its own: a hostile entry left by one case must not decide the verdict of the next.
     New-TrackedDirectory $scratch
-    $protectedLeaf = Join-Path $scratch 'candidate-copy.exe'
+    $copyRoot = Join-Path $scratch 'copy'
+    New-TrackedDirectory $copyRoot
+    $protectedLeaf = Join-Path $copyRoot 'candidate-copy.exe'
     Copy-Item -LiteralPath $candidate -Destination $protectedLeaf -Force
     Test-ExactCode 'a copy in a protected root is trusted' $candidate $protectedLeaf $TrustedCode 0 | Out-Null
+
+    # 5a. WS-53. A trusted copy whose folder also holds a file any user can write: that file is code
+    #     the service would load (a runtime DLL beside it), so the executable is refused.
+    $siblingRoot = Join-Path $scratch 'writable-sibling'
+    New-TrackedDirectory $siblingRoot
+    $siblingLeaf = Join-Path $siblingRoot 'candidate-copy.exe'
+    Copy-Item -LiteralPath $candidate -Destination $siblingLeaf -Force
+    $sibling = Join-Path $siblingRoot 'coreclr.dll'
+    Set-Content -LiteralPath $sibling -Value 'not a runtime' -Encoding ascii
+    & (Join-Path $env:SystemRoot 'System32\icacls.exe') $sibling /grant '*S-1-5-32-545:(W)' | Out-Null
+    Test-AnyDenial 'a copy beside a user-writable file is refused' $candidate $siblingLeaf | Out-Null
+
+    # 5b. WS-53. A trusted copy whose folder holds a junction to the user-writable tree. The check
+    #     lists the junction and refuses it; it never follows it.
+    $junctionRoot = Join-Path $scratch 'junction-inside'
+    New-TrackedDirectory $junctionRoot
+    $junctionLeaf = Join-Path $junctionRoot 'candidate-copy.exe'
+    Copy-Item -LiteralPath $candidate -Destination $junctionLeaf -Force
+    $innerJunction = Join-Path $junctionRoot 'runtime'
+    New-Item -ItemType Junction -Path $innerJunction -Target $userRoot -ErrorAction Stop | Out-Null
+    # Tracked after its folder, so Remove-Tracked deletes the junction itself before the folder.
+    [void]$script:Created.Add($innerJunction)
+    Test-AnyDenial 'a copy beside a junction is refused' $candidate $junctionLeaf | Out-Null
 
     # 6. A reparse point inside the protected root pointing at the user-writable tree. Measured on a
     #    real VM as REPARSE_POINT, so it is now asserted exactly. On a machine whose %TEMP% is itself
@@ -205,7 +233,9 @@ try {
         Write-Host '  [SKIP] a foreign-owned leaf is refused: pass -HostileAccount <standard user> to run it'
     }
     else {
-        $foreign = Join-Path $scratch 'foreign-owned.exe'
+        $foreignRoot = Join-Path $scratch 'foreign'
+        New-TrackedDirectory $foreignRoot
+        $foreign = Join-Path $foreignRoot 'foreign-owned.exe'
         Copy-Item -LiteralPath $candidate -Destination $foreign -Force
         & (Join-Path $env:SystemRoot 'System32\icacls.exe') $foreign /setowner $HostileAccount | Out-Null
         Test-AnyDenial 'a foreign-owned leaf in a protected root is refused' $candidate $foreign | Out-Null
@@ -222,7 +252,9 @@ try {
     #    locale-independent. icacls resolves absolutely from System32.
     $icacls = Join-Path $env:SystemRoot 'System32\icacls.exe'
     $usersSid = '*S-1-5-32-545'
-    $racePath = Join-Path $scratch 'race-target.exe'
+    $raceRoot = Join-Path $scratch 'race'
+    New-TrackedDirectory $raceRoot
+    $racePath = Join-Path $raceRoot 'race-target.exe'
     Copy-Item -LiteralPath $candidate -Destination $racePath -Force
     $writableTrusted = 0
     $protectedTrusted = 0
