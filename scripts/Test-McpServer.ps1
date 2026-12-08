@@ -34,6 +34,7 @@ function Start-McpServer
     $start.RedirectStandardError = $true
     $started = [Diagnostics.Process]::new()
     $started.StartInfo = $start
+    $script:startClock = [Diagnostics.Stopwatch]::StartNew()
     $null = $started.Start()
     return $started
 }
@@ -63,6 +64,13 @@ function Send-McpMessage([hashtable]$Message)
 # surfaced. Its budget is the server's own 90-second scan limit plus margin, so a genuinely stuck
 # scan is still caught while the server's own timeout error gets the chance to arrive and be read as
 # a response rather than as silence.
+#
+# The first response of each server process carries the process start as well. On a fresh install
+# every runtime file is new to the machine and is scanned on first load: in VM qualification the first
+# server/discover of a just-installed copy overran ten seconds, while the same call on an already-run
+# copy answered at once. That first budget is wider so cold start is measured and printed rather than
+# reported as a hang; every later response keeps the tight budget.
+$script:FirstResponseTimeoutMs = 60000
 function Receive-McpResponse([int]$ExpectedId, [int]$TimeoutMs = 10000)
 {
     $deadline = [Diagnostics.Stopwatch]::StartNew()
@@ -135,7 +143,8 @@ try
         method = "server/discover"
         params = @{ _meta = $statelessMeta }
     }
-    $discover = Receive-McpResponse -ExpectedId 100
+    $discover = Receive-McpResponse -ExpectedId 100 -TimeoutMs $script:FirstResponseTimeoutMs
+    Write-Output "MCP stateless server answered its first request $([int]$script:startClock.ElapsedMilliseconds) ms after start."
     if (@($discover.result.supportedVersions) -notcontains "2026-07-28")
     {
         throw "server/discover does not advertise the 2026-07-28 protocol revision."
@@ -181,7 +190,8 @@ try
             clientInfo = @{ name = "winsight-package-smoke"; version = "1.0" }
         }
     }
-    $initialize = Receive-McpResponse -ExpectedId 1
+    $initialize = Receive-McpResponse -ExpectedId 1 -TimeoutMs $script:FirstResponseTimeoutMs
+    Write-Output "MCP handshake server answered its first request $([int]$script:startClock.ElapsedMilliseconds) ms after start."
     if ($initialize.result.protocolVersion -ne "2025-11-25" -or
         $initialize.result.serverInfo.name -ne "winsight" -or
         $initialize.result.serverInfo.version -ne $Version)
