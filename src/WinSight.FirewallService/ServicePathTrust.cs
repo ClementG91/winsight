@@ -107,6 +107,13 @@ public interface IPathMetadataSource
 {
     string Canonicalize(string path);
     IReadOnlyList<string> ExistingComponents(string canonicalPath);
+
+    /// <summary>
+    /// Every file and directory below <paramref name="canonicalDirectory"/>, hidden and system
+    /// entries included. A reparse point is listed but never descended into.
+    /// </summary>
+    IReadOnlyList<string> EnumerateTree(string canonicalDirectory);
+
     PathComponentMetadata Read(string canonicalPath);
     string ResolveTrustedInstallerSid();
 }
@@ -128,12 +135,17 @@ public sealed record PathTrustDecision(bool IsTrusted, PathTrustCode Code, strin
     });
 }
 
+/// <param name="LoadedTree">
+/// For an executable, the directory it runs from: every entry below it was inspected and bound into
+/// <see cref="Components"/>, and revalidation walks it again. Null when only the path was inspected.
+/// </param>
 public sealed record PathTrustEvidence(
     PathTrustDecision Decision,
     string CanonicalPath,
     IReadOnlyDictionary<string, string> ComponentIdentities,
     IReadOnlyDictionary<string, PathComponentMetadata>? Components = null,
-    string? ProductRoot = null);
+    string? ProductRoot = null,
+    string? LoadedTree = null);
 
 public interface IServicePathTrustInspector
 {
@@ -253,7 +265,15 @@ public sealed class WindowsServicePathTrustInspector : IServicePathTrustInspecto
     public PathTrustDecision InspectPolicyStorage(string directory, string policyFile) =>
         InspectPolicyStorageEvidence(directory, policyFile).Decision;
 
-    public PathTrustEvidence InspectExecutableEvidence(string path) => Inspect(path, null);
+    /// <remarks>
+    /// <b>WS-53: the whole directory, not only the path.</b> The executable used to carry its runtime
+    /// inside itself; it now loads <c>hostfxr</c>, <c>coreclr</c>, every managed assembly and the
+    /// satellite resources from the directory it runs from, all of them as SYSTEM. A Users grant on
+    /// one of those files is as good as a Users grant on the executable, and a directory below it
+    /// that Users can add to is a planting point, so every entry under the executable's directory is
+    /// held to the rule of the executable itself (files) or of its directory (directories).
+    /// </remarks>
+    public PathTrustEvidence InspectExecutableEvidence(string path) => Inspect(path, null, walkLoadedTree: true);
 
     public PathTrustEvidence InspectPolicyStorageEvidence(string directory, string policyFile)
     {
@@ -282,8 +302,16 @@ public sealed class WindowsServicePathTrustInspector : IServicePathTrustInspecto
         try
         {
             if (evidence.Components is null) return PathTrustDecision.Deny(PathTrustCode.InspectionFailed);
-            var currentPaths = _metadata.ExistingComponents(evidence.CanonicalPath);
-            if (!currentPaths.ToHashSet(StringComparer.OrdinalIgnoreCase)
+            var currentPaths = _metadata.ExistingComponents(evidence.CanonicalPath)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var listed = evidence.LoadedTree is null ? [] : _metadata.EnumerateTree(evidence.LoadedTree);
+            var tree = listed.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // Two names equal but for case (a folder with per-directory case sensitivity) would
+            // collapse into one below and hide the second; that is a change, not a match.
+            if (tree.Count != listed.Count)
+                return PathTrustDecision.Deny(PathTrustCode.IdentityChanged);
+            // A file added beside the executable since inspection is as much a change as one replaced.
+            if (!currentPaths.Union(tree, StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase)
                 .SetEquals(evidence.Components.Keys))
                 return PathTrustDecision.Deny(PathTrustCode.IdentityChanged);
             var policy = new ServicePathTrustPolicy(
@@ -298,10 +326,12 @@ public sealed class WindowsServicePathTrustInspector : IServicePathTrustInspecto
                     return PathTrustDecision.Deny(PathTrustCode.IdentityChanged);
                 if (fresh.IsDirectory != pair.Value.IsDirectory)
                     return PathTrustDecision.Deny(PathTrustCode.IdentityChanged);
-                var decision = policy.Evaluate(fresh,
-                    pair.Key.Equals(evidence.CanonicalPath, StringComparison.OrdinalIgnoreCase),
-                    evidence.ProductRoot is not null && IsContained(evidence.ProductRoot, pair.Key),
-                    IsLeafParent(pair.Key, leafParent));
+                var decision = currentPaths.Contains(pair.Key)
+                    ? policy.Evaluate(fresh,
+                        pair.Key.Equals(evidence.CanonicalPath, StringComparison.OrdinalIgnoreCase),
+                        evidence.ProductRoot is not null && IsContained(evidence.ProductRoot, pair.Key),
+                        IsLeafParent(pair.Key, leafParent))
+                    : EvaluateTreeEntry(policy, fresh);
                 if (!decision.IsTrusted) return decision;
             }
             return PathTrustDecision.Allow();
@@ -310,7 +340,7 @@ public sealed class WindowsServicePathTrustInspector : IServicePathTrustInspecto
         { return PathTrustDecision.Deny(PathTrustCode.InspectionFailed); }
     }
 
-    private PathTrustEvidence Inspect(string path, string? productRoot)
+    private PathTrustEvidence Inspect(string path, string? productRoot, bool walkLoadedTree = false)
     {
         try
         {
@@ -332,6 +362,10 @@ public sealed class WindowsServicePathTrustInspector : IServicePathTrustInspecto
             var identities = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var metadata = new Dictionary<string, PathComponentMetadata>(StringComparer.OrdinalIgnoreCase);
             var leafParent = Path.GetDirectoryName(canonical);
+            // A service image belongs in a folder of its own. In a drive root, the folder the
+            // runtime is loaded from would be the whole volume.
+            if (walkLoadedTree && (leafParent is null || IsDriveRoot(leafParent)))
+                return Denied(canonical, PathTrustCode.InvalidPath);
             foreach (var componentPath in components)
             {
                 var component = _metadata.Read(componentPath);
@@ -344,7 +378,21 @@ public sealed class WindowsServicePathTrustInspector : IServicePathTrustInspecto
                 identities.Add(componentPath, component.StableIdentity);
                 metadata.Add(componentPath, component);
             }
-            return new(PathTrustDecision.Allow(), canonical, identities, metadata, productRoot);
+            if (!walkLoadedTree || leafParent is null)
+                return new(PathTrustDecision.Allow(), canonical, identities, metadata, productRoot);
+
+            foreach (var entryPath in _metadata.EnumerateTree(leafParent))
+            {
+                // The executable itself was inspected above, as the leaf of its path.
+                if (metadata.ContainsKey(entryPath)) continue;
+                var entry = _metadata.Read(entryPath);
+                var decision = EvaluateTreeEntry(policy, entry);
+                if (!decision.IsTrusted) return new(decision, canonical, identities, metadata, productRoot);
+                if (string.IsNullOrWhiteSpace(entry.StableIdentity)) return Denied(canonical, PathTrustCode.InspectionFailed);
+                identities.Add(entryPath, entry.StableIdentity);
+                metadata.Add(entryPath, entry);
+            }
+            return new(PathTrustDecision.Allow(), canonical, identities, metadata, productRoot, leafParent);
         }
         catch (ArgumentException) { return Denied(string.Empty, PathTrustCode.InvalidPath); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SystemException)
@@ -387,6 +435,19 @@ public sealed class WindowsServicePathTrustInspector : IServicePathTrustInspecto
             return true;
         }
     }
+
+    /// <summary>
+    /// One rule for an entry of the loaded tree, in inspection and revalidation alike: a file is held
+    /// to the executable's rule, a directory to the rule of the directory that holds the executable,
+    /// so no one unprivileged may change a file or add one anywhere the runtime is loaded from.
+    /// </summary>
+    private static PathTrustDecision EvaluateTreeEntry(ServicePathTrustPolicy policy, PathComponentMetadata entry) =>
+        policy.Evaluate(entry, isLeaf: !entry.IsDirectory, isProductPath: false, isLeafParent: entry.IsDirectory);
+
+    private static bool IsDriveRoot(string directory) =>
+        string.Equals(Path.TrimEndingDirectorySeparator(directory),
+            Path.TrimEndingDirectorySeparator(Path.GetPathRoot(directory) ?? string.Empty),
+            StringComparison.OrdinalIgnoreCase);
 
     private static bool IsLeafParent(string componentPath, string? leafParent) =>
         leafParent is not null && componentPath.Equals(leafParent, StringComparison.OrdinalIgnoreCase);
@@ -437,6 +498,38 @@ public sealed partial class WindowsPathMetadataSource : IPathMetadataSource
             if (string.Equals(current, Path.GetPathRoot(current), StringComparison.OrdinalIgnoreCase)) break;
         }
         return stack.ToArray();
+    }
+
+    // Nothing is skipped (the defaults leave out hidden and system entries, and a hidden DLL loads
+    // like any other) and nothing unreadable is ignored: an entry this cannot see is an entry the
+    // decision would not cover, so the walk throws and the caller refuses.
+    private static readonly EnumerationOptions EveryEntry = new()
+    {
+        AttributesToSkip = 0,
+        IgnoreInaccessible = false,
+        RecurseSubdirectories = false,
+        ReturnSpecialDirectories = false,
+    };
+
+    public IReadOnlyList<string> EnumerateTree(string canonicalDirectory)
+    {
+        var entries = new List<string>();
+        var pending = new Stack<string>();
+        pending.Push(canonicalDirectory);
+        while (pending.Count > 0)
+        {
+            foreach (var entry in new DirectoryInfo(pending.Pop()).EnumerateFileSystemInfos("*", EveryEntry))
+            {
+                entries.Add(entry.FullName);
+                // Listed, so the policy sees it and refuses it; never followed, so the walk neither
+                // inspects what it points at nor loops through it.
+                if ((entry.Attributes & FileAttributes.Directory) != 0
+                    && (entry.Attributes & FileAttributes.ReparsePoint) == 0)
+                    pending.Push(entry.FullName);
+            }
+        }
+        entries.Sort(StringComparer.OrdinalIgnoreCase);
+        return entries;
     }
 
     public PathComponentMetadata Read(string canonicalPath)

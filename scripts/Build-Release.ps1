@@ -70,37 +70,65 @@ if (-not $SkipInstaller)
     $InnoCompiler = (Resolve-Path -LiteralPath $InnoCompiler).Path
 }
 
+# WS-53. Each executable used to be published self-contained *and* single-file, so the package
+# carried three complete copies of the .NET runtime (431 MB installed for x64). They are now
+# published self-contained into separate directories and merged into one: the runtime, and every
+# assembly the three have in common, is present once. That only works if two publishes never put
+# different bytes under the same name - one program would then load the other's build of an
+# assembly - so the merge refuses any such collision instead of letting the last copy win.
+function Merge-PublishOutput
+{
+    param(
+        [Parameter(Mandatory)][string]$Source,
+        [Parameter(Mandatory)][string]$Destination,
+        [Parameter(Mandatory)][string]$Label
+    )
+
+    $sourceRoot = (Resolve-Path -LiteralPath $Source).Path.TrimEnd('\')
+    foreach ($file in Get-ChildItem -LiteralPath $sourceRoot -Recurse -File -Force)
+    {
+        # Debug symbols were never shipped; the single-file publish left them beside the executable.
+        if ($file.Extension -eq '.pdb') { continue }
+        $relative = $file.FullName.Substring($sourceRoot.Length + 1)
+        $target = Join-Path $Destination $relative
+        if (Test-Path -LiteralPath $target)
+        {
+            $existing = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
+            $incoming = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+            if ($existing -ne $incoming)
+            {
+                throw "The $Label publish has a different $relative from an earlier publish. The executables share one directory, so every file they have in common must be identical: align the dependency (Directory.Packages.props) instead of shipping two builds under one name."
+            }
+            continue
+        }
+        New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+        Copy-Item -LiteralPath $file.FullName -Destination $target
+    }
+}
+
 foreach ($architecture in $Architectures)
 {
     $rid = "win-$architecture"
     $workRoot = Join-Path $outputRoot "work\$rid"
-    $cliRoot = Join-Path $workRoot "cli"
-    $dashboardRoot = Join-Path $workRoot "dashboard"
-    $serviceRoot = Join-Path $workRoot "service"
     $packageRoot = Join-Path $outputRoot "package\$rid"
-    New-Item -ItemType Directory -Path $cliRoot, $dashboardRoot, $serviceRoot, $packageRoot -Force | Out-Null
+    New-Item -ItemType Directory -Path $packageRoot -Force | Out-Null
 
-    dotnet publish (Join-Path $repoRoot "src\WinSight.Cli\WinSight.Cli.csproj") `
-        -c Release -r $rid --self-contained true `
-        -p:Version=$Version -p:PublishSingleFile=true `
-        -p:IncludeNativeLibrariesForSelfExtract=true -o $cliRoot
-    if ($LASTEXITCODE -ne 0) { throw "CLI publish failed for $rid." }
+    $applications = @(
+        @{ Label = "CLI"; Project = "src\WinSight.Cli\WinSight.Cli.csproj"; Output = "cli" },
+        @{ Label = "Dashboard"; Project = "src\WinSight.Dashboard\WinSight.Dashboard.csproj"; Output = "dashboard" },
+        @{ Label = "Firewall service"; Project = "src\WinSight.FirewallService\WinSight.FirewallService.csproj"; Output = "service" }
+    )
+    foreach ($application in $applications)
+    {
+        $publishRoot = Join-Path $workRoot $application.Output
+        New-Item -ItemType Directory -Path $publishRoot -Force | Out-Null
+        dotnet publish (Join-Path $repoRoot $application.Project) `
+            -c Release -r $rid --self-contained true `
+            -p:Version=$Version -p:PublishSingleFile=false -o $publishRoot
+        if ($LASTEXITCODE -ne 0) { throw "$($application.Label) publish failed for $rid." }
+        Merge-PublishOutput -Source $publishRoot -Destination $packageRoot -Label $application.Label
+    }
 
-    dotnet publish (Join-Path $repoRoot "src\WinSight.Dashboard\WinSight.Dashboard.csproj") `
-        -c Release -r $rid --self-contained true `
-        -p:Version=$Version -p:PublishSingleFile=true `
-        -p:IncludeNativeLibrariesForSelfExtract=true -o $dashboardRoot
-    if ($LASTEXITCODE -ne 0) { throw "Dashboard publish failed for $rid." }
-
-    dotnet publish (Join-Path $repoRoot "src\WinSight.FirewallService\WinSight.FirewallService.csproj") `
-        -c Release -r $rid --self-contained true `
-        -p:Version=$Version -p:PublishSingleFile=true `
-        -p:IncludeNativeLibrariesForSelfExtract=true -o $serviceRoot
-    if ($LASTEXITCODE -ne 0) { throw "Firewall service publish failed for $rid." }
-
-    Copy-Item -LiteralPath (Join-Path $cliRoot "winsight.exe") -Destination $packageRoot
-    Copy-Item -LiteralPath (Join-Path $dashboardRoot "winsight-dashboard.exe") -Destination $packageRoot
-    Copy-Item -LiteralPath (Join-Path $serviceRoot "winsight-firewall-service.exe") -Destination $packageRoot
     Copy-Item -LiteralPath (Join-Path $repoRoot "README.md") -Destination $packageRoot
     Copy-Item -LiteralPath (Join-Path $repoRoot "LICENSE") -Destination $packageRoot
     Copy-Item -LiteralPath (Join-Path $repoRoot "docs\INSTALLATION.md") -Destination $packageRoot
@@ -123,6 +151,13 @@ foreach ($architecture in $Architectures)
         -Path (Join-Path $packageRoot "winsight-dashboard.exe") -Architecture $architecture
     & (Join-Path $PSScriptRoot "Test-PeArchitecture.ps1") `
         -Path (Join-Path $packageRoot "winsight-firewall-service.exe") -Architecture $architecture
+    # The shared runtime is loaded by all three; a runtime of the wrong architecture would fail
+    # every one of them at start, before any of their own checks could run.
+    foreach ($runtimeFile in @("hostfxr.dll", "hostpolicy.dll", "coreclr.dll"))
+    {
+        & (Join-Path $PSScriptRoot "Test-PeArchitecture.ps1") `
+            -Path (Join-Path $packageRoot $runtimeFile) -Architecture $architecture
+    }
     & (Join-Path $PSScriptRoot "Test-Branding.ps1") `
         -BrandingPath (Join-Path $packageRoot "assets\branding") `
         -ExecutablePaths @(
@@ -140,7 +175,12 @@ foreach ($architecture in $Architectures)
 
     # Finalize signatures before the SBOM records executable hashes. The inventory embedded in
     # the archive and attested for the installer must describe the same final payload bytes.
-    $signTargets = @(Get-ChildItem -LiteralPath $packageRoot -Recurse -Filter '*.exe' |
+    # Only WinSight's own binaries. The package now also holds the .NET runtime (createdump.exe
+    # among it) and NuGet dependencies, which carry their publisher's signature; re-signing them
+    # would put WinSight's name on code WinSight did not write.
+    # -Recurse: WinSight's satellite resource assemblies live in per-language subfolders.
+    $signTargets = @(Get-ChildItem -LiteralPath $packageRoot -File -Recurse |
+        Where-Object { $_.Name -like 'winsight*.exe' -or $_.Name -like 'winsight*.dll' -or $_.Name -like 'WinSight.*.dll' } |
         ForEach-Object { $_.FullName })
     if ($signTargets.Count -eq 0)
     {
@@ -160,6 +200,17 @@ foreach ($architecture in $Architectures)
     {
         throw "Signing stage failed for $rid."
     }
+
+    # The list of what this version installs, read by the next version's setup: a file this list
+    # names and the next one does not is removed on upgrade, so a runtime file dropped by a later
+    # .NET servicing release does not stay beside the executables. Written before the SBOM so the
+    # SBOM covers it; the SBOM's own _manifest files ship in every version and are never stale.
+    $installManifest = Join-Path $packageRoot "install-manifest.txt"
+    $packagePrefix = $packageRoot.TrimEnd('\').Length + 1
+    $installedFiles = @(Get-ChildItem -LiteralPath $packageRoot -Recurse -File -Force |
+        ForEach-Object { $_.FullName.Substring($packagePrefix) }) + @("install-manifest.txt")
+    Set-Content -LiteralPath $installManifest -Encoding ascii `
+        -Value ($installedFiles | Sort-Object -Unique)
 
     if (-not $SkipSbom)
     {
@@ -207,6 +258,10 @@ foreach ($architecture in $Architectures)
         $requiredEntries = @(
             "winsight.exe",
             "winsight-dashboard.exe",
+            "winsight-firewall-service.exe",
+            "hostfxr.dll",
+            "coreclr.dll",
+            "install-manifest.txt",
             "README.md",
             "LICENSE",
             "INSTALLATION.md",

@@ -193,6 +193,38 @@ try
         throw "Installed SPDX SBOM is missing."
     }
 
+    # WS-53: the three executables share the runtime in this directory. The manifest is also what the
+    # next version's setup reads to remove files it no longer ships, so it must describe the install.
+    $installManifest = Join-Path $installDirectory "install-manifest.txt"
+    if (-not (Test-Path -LiteralPath $installManifest))
+    {
+        throw "Installed install-manifest.txt is missing."
+    }
+    $listed = @(Get-Content -LiteralPath $installManifest | Where-Object { $_.Trim() })
+    $absent = @($listed | Where-Object { -not (Test-Path -LiteralPath (Join-Path $installDirectory $_) -PathType Leaf) })
+    if ($absent.Count -gt 0)
+    {
+        throw "install-manifest.txt lists files that were not installed: $(($absent | Select-Object -First 5) -join ', ')"
+    }
+    # And the other way: a file setup installs but the manifest omits would never be cleaned up once a
+    # later version stops shipping it. Exempt: setup's own uninstaller files, and the SBOM, which is
+    # generated after the manifest and ships under the same names in every version.
+    $installPrefix = $installDirectory.TrimEnd('\').Length + 1
+    $unlisted = @(Get-ChildItem -LiteralPath $installDirectory -Recurse -File -Force |
+        ForEach-Object { $_.FullName.Substring($installPrefix) } |
+        Where-Object { $_ -notlike 'unins*' -and $_ -notlike '_manifest\*' -and $listed -notcontains $_ })
+    if ($unlisted.Count -gt 0)
+    {
+        throw "Installed files missing from install-manifest.txt: $(($unlisted | Select-Object -First 5) -join ', ')"
+    }
+    foreach ($runtimeFile in @("hostfxr.dll", "coreclr.dll", "winsight.deps.json", "winsight-dashboard.deps.json", "winsight-firewall-service.deps.json"))
+    {
+        if ($listed -notcontains $runtimeFile)
+        {
+            throw "install-manifest.txt does not list $runtimeFile."
+        }
+    }
+
     foreach ($brandAsset in @("winsight-logo.png", "winsight-logo-256.png", "winsight.ico", "README.md"))
     {
         $assetPath = Join-Path $installDirectory "assets\branding\$brandAsset"

@@ -3,8 +3,17 @@
        csproj can drift. New projects reference packages by name only. -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- WS-53: the three executables share one directory and one copy of every assembly. A version
+         reached only transitively must therefore be the same in all of them, or two publishes write
+         different bytes under the same file name and one program loads the other's. Pinning applies
+         only to the packages listed below; Build-Release.ps1 refuses any remaining collision. -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Pinned for WS-53: the dashboard reached 8.0.x through Microsoft.Diagnostics.NETCore.Client
+         while the CLI and the service had 10.0.15 through hosting and MCP. -->
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
     <PackageVersion Include="System.Management" Version="10.0.15" />
     <PackageVersion Include="System.Diagnostics.EventLog" Version="10.0.15" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />

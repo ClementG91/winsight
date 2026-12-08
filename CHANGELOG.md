@@ -1,3 +1,17 @@
+## Unreleased
+
+### Changed
+
+- The three programs now share one copy of the .NET runtime instead of each carrying its own (WS-53). They are
+  published self-contained into a single folder; the build refuses any file the three would ship under one name
+  with different contents. The installed x64 folder is about half its former size; the figures are in the audit.
+  Keep the files together: an executable copied out of its folder no longer starts.
+- The firewall service's install-path check now covers every file and folder in the install directory, not
+  only the path to its executable: the service loads the shared runtime from there as SYSTEM. A Users grant on
+  any of those files, a folder Users can add to, or a junction among them is refused with the existing codes.
+- Setup removes, on upgrade, the files the previous version installed and this one no longer ships, read from the
+  new `install-manifest.txt`; nothing it does not list is touched.
+
 ## 0.16.1 - 2026-12-07
 
 ### Fixed

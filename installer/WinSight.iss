@@ -199,6 +199,162 @@ begin
   end;
 end;
 
+// WS-53. The package is now a directory of runtime files rather than three single-file
+// executables, and a later .NET servicing release can drop one of them. Setup overwrites what the
+// new version ships but never removes what it no longer ships, so such a file would stay beside the
+// executables, and a native DLL there is still found by name. Each version lists what it installs
+// in install-manifest.txt: the previous list is read before the new files are copied, and once they
+// are, every file it names that the new list does not is removed. Only files a WinSight manifest in
+// this directory names are touched, never anything else in it.
+var
+  PreviousManifest: TArrayOfString;
+  HasPreviousManifest: Boolean;
+
+// A manifest entry is a plain relative path inside the installation, spelled as Build-Release.ps1
+// writes it: backslashes only, no drive, root, parent or wildcard, no 8.3 alias, and no trailing dot
+// or space that Windows would strip - any of which could make the name resolve to a file the new
+// version has just installed, while not comparing equal to it in the new manifest.
+function IsSafeManifestEntry(Entry: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if Entry = '' then
+    exit;
+  if (Entry[1] = '\') or (Entry[1] = '.') then
+    exit;
+  if (Entry[Length(Entry)] = '.') or (Entry[Length(Entry)] = ' ') then
+    exit;
+  if Pos('..', Entry) > 0 then
+    exit;
+  for I := 1 to Length(Entry) do
+    if Pos(Entry[I], ':*?/~<>"|') > 0 then
+      exit;
+  Result := True;
+end;
+
+// FILE_ATTRIBUTE_REPARSE_POINT on Path itself, not on what it points to.
+function IsReparsePoint(Path: String): Boolean;
+var
+  FindRec: TFindRec;
+begin
+  Result := False;
+  if FindFirst(Path, FindRec) then
+  try
+    Result := (FindRec.Attributes and $400) <> 0;
+  finally
+    FindClose(FindRec);
+  end;
+end;
+
+// Whether any folder between {app} and the entry is a junction or symbolic link. Deleting through
+// one would delete outside the installation, with setup's token.
+function CrossesReparsePoint(Entry: String): Boolean;
+var
+  Prefix, Rest: String;
+  Separator: Integer;
+begin
+  Result := False;
+  Prefix := ExpandConstant('{app}');
+  Rest := Entry;
+  Separator := Pos('\', Rest);
+  while Separator > 0 do
+  begin
+    Prefix := Prefix + '\' + Copy(Rest, 1, Separator - 1);
+    Rest := Copy(Rest, Separator + 1, Length(Rest));
+    if IsReparsePoint(Prefix) then
+    begin
+      Result := True;
+      exit;
+    end;
+    Separator := Pos('\', Rest);
+  end;
+end;
+
+// An elevated setup deletes with an administrator's token. It does so only in a folder that no
+// standard user can have prepared - under Program Files - so that neither the manifest nor a
+// junction in the folder can be someone else's. A per-user setup deletes with the user's own token,
+// which can delete nothing the user could not.
+function MayRemoveFilesHere(): Boolean;
+var
+  App: String;
+begin
+  Result := not IsAdminInstallMode;
+  if Result then
+    exit;
+  App := AddBackslash(ExpandConstant('{app}'));
+  Result := (CompareText(Copy(App, 1, Length(AddBackslash(ExpandConstant('{commonpf64}')))), AddBackslash(ExpandConstant('{commonpf64}'))) = 0)
+    or (CompareText(Copy(App, 1, Length(AddBackslash(ExpandConstant('{commonpf32}')))), AddBackslash(ExpandConstant('{commonpf32}'))) = 0);
+end;
+
+function ManifestContains(const Manifest: TArrayOfString; Entry: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 0 to GetArrayLength(Manifest) - 1 do
+    if CompareText(Trim(Manifest[I]), Entry) = 0 then
+    begin
+      Result := True;
+      exit;
+    end;
+end;
+
+procedure RemoveFilesNoLongerShipped();
+var
+  Current: TArrayOfString;
+  I: Integer;
+  Entry, Target: String;
+begin
+  if not HasPreviousManifest then
+    exit;
+  if not MayRemoveFilesHere() then
+  begin
+    Log('Elevated setup outside Program Files: files the previous version shipped are left in place.');
+    exit;
+  end;
+  if not LoadStringsFromFile(ExpandConstant('{app}\install-manifest.txt'), Current) then
+  begin
+    Log('The new install-manifest.txt could not be read; no previous file removed.');
+    exit;
+  end;
+  for I := 0 to GetArrayLength(PreviousManifest) - 1 do
+  begin
+    Entry := Trim(PreviousManifest[I]);
+    if (Entry = '') or ManifestContains(Current, Entry) then
+      continue;
+    if not IsSafeManifestEntry(Entry) then
+    begin
+      Log('Ignored an unsafe entry of the previous install-manifest.txt: ' + Entry);
+      continue;
+    end;
+    if CrossesReparsePoint(Entry) then
+    begin
+      Log('Ignored an entry of the previous install-manifest.txt behind a junction or link: ' + Entry);
+      continue;
+    end;
+    Target := ExpandConstant('{app}\') + Entry;
+    if FileExists(Target) then
+    begin
+      // A running program can hold the file for a moment longer; retry briefly before giving up.
+      if not DeleteFile(Target) then
+        DelayDeleteFile(Target, 8);
+      if FileExists(Target) then
+        Log('Could not remove ' + Entry + ', which this version no longer ships.')
+      else
+        Log('Removed ' + Entry + ', which this version no longer ships.');
+    end;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then
+    HasPreviousManifest := LoadStringsFromFile(ExpandConstant('{app}\install-manifest.txt'), PreviousManifest)
+  else if CurStep = ssPostInstall then
+    RemoveFilesNoLongerShipped();
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   // usUninstall runs before [UninstallRun] and before any file is deleted.

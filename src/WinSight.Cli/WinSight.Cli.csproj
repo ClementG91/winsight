@@ -7,6 +7,13 @@
     <ApplicationIcon>..\..\assets\branding\winsight.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <!-- WS-53: the CLI shares its directory and its runtime with the dashboard. Without the desktop
+         framework, its WindowsBase, System.Drawing, CodeDom, EventLog and Pkcs are other builds
+         under the same names as the dashboard's, and one of the two programs would load the
+         other's. Nothing here uses WPF or WinForms; the reference only makes the files agree. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\WinSight.Application\WinSight.Application.csproj" />
     <ProjectReference Include="..\WinSight.Reporting\WinSight.Reporting.csproj" />
     <ProjectReference Include="..\WinSight.Mcp\WinSight.Mcp.csproj" />

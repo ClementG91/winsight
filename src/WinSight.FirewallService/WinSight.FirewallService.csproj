@@ -10,6 +10,11 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <!-- WS-53: same reason as the CLI - one runtime directory, so one build of every assembly.
+         The service references no WPF or WinForms type; nothing of the desktop framework loads. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Lets tests await the policy-snapshot reload directly instead of depending on the timing of
          the background refresh, which is the whole point of that refresh being off the trace thread. -->
     <InternalsVisibleTo Include="WinSight.FirewallService.Tests" />
