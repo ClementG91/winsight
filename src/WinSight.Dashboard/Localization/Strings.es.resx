@@ -655,6 +655,7 @@
   <data name="RemoteAccessSecureShell" xml:space="preserve"><value>Servidor OpenSSH</value></data>
   <data name="RemoteAccessConcernShadowWithoutConsent" xml:space="preserve"><value>una directiva permite observar o tomar el control de una sesión sin preguntar a su usuario</value></data>
   <data name="RemoteAccessConcernNoNetworkLevelAuthentication" xml:space="preserve"><value>la pantalla de inicio de sesión se abre para cualquiera que llegue, antes de que demuestre quién es</value></data>
+  <data name="RemoteAccessConcernBroadRemoteDesktopGroup" xml:space="preserve"><value>el grupo de Escritorio remoto deja entrar a un grupo de todas las cuentas, o a cualquiera</value></data>
   <data name="RemoteAccessConcernUnprotectedRemoteManagement" xml:space="preserve"><value>acepta tráfico sin cifrar o contraseñas en claro</value></data>
   <data name="RemoteSettingFormat" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="RemoteSetting_setBy" xml:space="preserve"><value>definido por</value></data>
@@ -668,6 +669,8 @@
   <data name="RemoteSetting_listeners" xml:space="preserve"><value>escuchas</value></data>
   <data name="RemoteSetting_unencrypted" xml:space="preserve"><value>tráfico sin cifrar</value></data>
   <data name="RemoteSetting_basic" xml:space="preserve"><value>contraseñas en claro (Basic)</value></data>
+  <data name="RemoteSetting_users" xml:space="preserve"><value>quién puede iniciar sesión</value></data>
+  <data name="RemoteSetting_broadGroup" xml:space="preserve"><value>grupo de todas las cuentas</value></data>
   <data name="RemoteValue_required" xml:space="preserve"><value>obligatoria</value></data>
   <data name="RemoteValue_notrequired" xml:space="preserve"><value>no obligatoria</value></data>
   <data name="RemoteValue_local" xml:space="preserve"><value>este equipo</value></data>
@@ -687,6 +690,8 @@
   <data name="RemoteValue_viewwithoutconsent" xml:space="preserve"><value>ver, sin consentimiento</value></data>
   <data name="RemoteValue_negotiate" xml:space="preserve"><value>negociada</value></data>
   <data name="ChangeFieldSettings" xml:space="preserve"><value>Configuración</value></data>
+  <data name="ChangeFieldUsers" xml:space="preserve"><value>Quién puede iniciar sesión</value></data>
   <data name="RemoteAccessUnknown" xml:space="preserve"><value>no comprobado</value></data>
   <data name="RemoteValue_notreadablewithoutadministratorrights" xml:space="preserve"><value>no legibles sin derechos de administrador</value></data>
+  <data name="RemoteValue_notreadable" xml:space="preserve"><value>no legibles</value></data>
 </root>

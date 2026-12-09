@@ -66,7 +66,7 @@ public static class ReportComparison
         ["hosts"] = new("hosts", Key: ["hostname", "ip"], Compared: []),
         ["netconfig"] = new(
             "netconfig", Key: ["scope", "kind", "subject"], Compared: ["value", "image", .. Signed]),
-        ["remote"] = new("remote", Key: ["kind"], Compared: ["state", "settings", "concern"]),
+        ["remote"] = new("remote", Key: ["kind"], Compared: ["state", "settings", "concern", "users"]),
         ["input"] = new("input", Key: ["stack", "position", "name"], Compared: ["image", .. Signed, "concern"]),
         ["integrity"] = new(
             "integrity", Key: ["protection"], Compared: ["state", "concern", "registeredAntivirus"]),

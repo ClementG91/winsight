@@ -655,6 +655,7 @@
   <data name="RemoteAccessSecureShell" xml:space="preserve"><value>Serveur OpenSSH</value></data>
   <data name="RemoteAccessConcernShadowWithoutConsent" xml:space="preserve"><value>une stratégie permet d'observer ou de prendre le contrôle d'une session sans demander à son utilisateur</value></data>
   <data name="RemoteAccessConcernNoNetworkLevelAuthentication" xml:space="preserve"><value>l'écran de connexion s'ouvre pour quiconque l'atteint, avant qu'il prouve qui il est</value></data>
+  <data name="RemoteAccessConcernBroadRemoteDesktopGroup" xml:space="preserve"><value>le groupe du Bureau à distance laisse entrer un groupe de tous les comptes, ou n'importe qui</value></data>
   <data name="RemoteAccessConcernUnprotectedRemoteManagement" xml:space="preserve"><value>accepte du trafic non chiffré ou des mots de passe en clair</value></data>
   <data name="RemoteSettingFormat" xml:space="preserve"><value>{0} : {1}</value></data>
   <data name="RemoteSetting_setBy" xml:space="preserve"><value>défini par</value></data>
@@ -668,6 +669,8 @@
   <data name="RemoteSetting_listeners" xml:space="preserve"><value>écouteurs</value></data>
   <data name="RemoteSetting_unencrypted" xml:space="preserve"><value>trafic non chiffré</value></data>
   <data name="RemoteSetting_basic" xml:space="preserve"><value>mots de passe en clair (Basic)</value></data>
+  <data name="RemoteSetting_users" xml:space="preserve"><value>qui peut se connecter</value></data>
+  <data name="RemoteSetting_broadGroup" xml:space="preserve"><value>groupe de tous les comptes</value></data>
   <data name="RemoteValue_required" xml:space="preserve"><value>exigée</value></data>
   <data name="RemoteValue_notrequired" xml:space="preserve"><value>non exigée</value></data>
   <data name="RemoteValue_local" xml:space="preserve"><value>cet ordinateur</value></data>
@@ -687,6 +690,8 @@
   <data name="RemoteValue_viewwithoutconsent" xml:space="preserve"><value>affichage, sans consentement</value></data>
   <data name="RemoteValue_negotiate" xml:space="preserve"><value>négociée</value></data>
   <data name="ChangeFieldSettings" xml:space="preserve"><value>Réglages</value></data>
+  <data name="ChangeFieldUsers" xml:space="preserve"><value>Qui peut se connecter</value></data>
   <data name="RemoteAccessUnknown" xml:space="preserve"><value>non vérifié</value></data>
   <data name="RemoteValue_notreadablewithoutadministratorrights" xml:space="preserve"><value>illisibles sans droits d'administrateur</value></data>
+  <data name="RemoteValue_notreadable" xml:space="preserve"><value>illisibles</value></data>
 </root>

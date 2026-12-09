@@ -158,6 +158,8 @@ public sealed class McpSideEffectBoundaryTests
         ["wintrust.dll!CryptCATCatalogInfoFromContext"] = "catalog lookup",
         ["iphlpapi.dll!GetExtendedTcpTable"] = "query",
         ["iphlpapi.dll!GetExtendedUdpTable"] = "query",
+        ["netapi32.dll!NetLocalGroupGetMembers"] = "query (members of the Remote Desktop Users group, level 2, this computer only)",
+        ["netapi32.dll!NetApiBufferFree"] = "frees the buffer NetLocalGroupGetMembers allocated",
     };
 
     /// <summary>

@@ -33,12 +33,13 @@ public sealed record RemoteAccess(
 
 /// <summary>
 /// Reads how this computer can be reached from elsewhere: Remote Desktop, Remote Assistance, WinRM and
-/// the OpenSSH server. Read-only, registry only: no service is asked and nothing is contacted.
+/// the OpenSSH server. Read-only: the registry, and the members of the Remote Desktop group; no service
+/// is asked and nothing is contacted.
 /// </summary>
 /// <remarks>
-/// A policy wins over the local setting, as Windows applies it. Who may use Remote Desktop (the
-/// members of its group) is not read: that needs a call into the account database, which this reader
-/// does not make.
+/// A policy wins over the local setting, as Windows applies it. Who may use Remote Desktop besides the
+/// administrators (the members of its group) is the one read outside the registry: a read-only call
+/// into the local account database, see <see cref="RemoteDesktopUsers"/>.
 /// </remarks>
 public sealed class RemoteAccessReader
 {
@@ -59,19 +60,19 @@ public sealed class RemoteAccessReader
 
     private RemoteAccessReader(RegistryKey machine) => _machine = machine;
 
-    public static AcquisitionSnapshot<RemoteAccess> Read() => Read(Registry.LocalMachine);
+    public static AcquisitionSnapshot<RemoteAccess> Read() => Read(Registry.LocalMachine, RemoteDesktopUsers.Read);
 
-    internal static AcquisitionSnapshot<RemoteAccess> Read(RegistryKey machine)
+    internal static AcquisitionSnapshot<RemoteAccess> Read(RegistryKey machine, Func<GroupMembership> remoteDesktopUsers)
     {
         var reader = new RemoteAccessReader(machine);
-        reader.ReadRemoteDesktop();
+        reader.ReadRemoteDesktop(remoteDesktopUsers());
         reader.ReadRemoteAssistance();
         reader.ReadRemoteManagement();
         reader.ReadSecureShell();
         return new AcquisitionSnapshot<RemoteAccess>(reader._access, reader._unreadable, 0);
     }
 
-    private void ReadRemoteDesktop()
+    private void ReadRemoteDesktop(GroupMembership users)
     {
         var server = Values(TerminalServer, "fDenyTSConnections");
         var listener = Values(RdpListener, "UserAuthentication", "PortNumber", "SecurityLayer");
@@ -109,7 +110,49 @@ public sealed class RemoteAccessReader
                 _ => shadow.ToString(CultureInfo.InvariantCulture),
             };
         }
+        AddUsers(settings, users);
         Add(RemoteAccessKind.RemoteDesktop, enabled, settings, TerminalServer);
+    }
+
+    /// <summary>
+    /// Who may sign in besides the administrators: the members of the Remote Desktop Users group. A
+    /// member that stands for every account, or for anyone, is named apart.
+    /// </summary>
+    private void AddUsers(Dictionary<string, string> settings, GroupMembership users)
+    {
+        if (users.Members is not { } members)
+        {
+            _unreadable++;
+            settings["users"] = "not readable";
+            return;
+        }
+        var names = members.Select(member => member.Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        settings["users"] = names.Count == 0 ? "none" : string.Join(", ", names);
+        var broad = members.Where(member => IsBroad(member.Sid))
+            .Select(member => member.Name)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (broad.Count > 0)
+        {
+            settings["broadGroup"] = string.Join(", ", broad);
+        }
+    }
+
+    /// <summary>
+    /// Everyone, Anonymous, Authenticated Users, Users and Guests, and in a domain (or on a computer
+    /// outside one, where RID 513 is the local group "None" that holds every account) Domain Users and
+    /// Domain Guests.
+    /// </summary>
+    internal static bool IsBroad(string sid)
+    {
+        if (sid is "S-1-1-0" or "S-1-5-7" or "S-1-5-11" or "S-1-5-32-545" or "S-1-5-32-546")
+        {
+            return true;
+        }
+        // S-1-5-21-<three numbers>-<RID>: an account of a domain or of this computer.
+        var parts = sid.Split('-');
+        return parts.Length == 8 && sid.StartsWith("S-1-5-21-", StringComparison.Ordinal)
+            && parts[7] is "513" or "514";
     }
 
     private void ReadRemoteAssistance()
