@@ -100,9 +100,9 @@ names the reason:
 
 | Code | Meaning | Fix |
 |---|---|---|
-| `[FW_INSTALL_PATH_WRITABLE_BY_UNPRIVILEGED]` | A path component is writable by a non-privileged principal | Install under `C:\Program Files\...` |
-| `[FW_INSTALL_PATH_UNTRUSTED_OWNER]` | The binary is not owned by SYSTEM or Administrators | Reinstall from the official package |
-| `[FW_INSTALL_PATH_REPARSE_POINT]` | A component is a junction or symlink | Use the real path |
+| `[FW_INSTALL_PATH_WRITABLE_BY_UNPRIVILEGED]` | A path component, or a file or folder inside the install directory, is writable by a non-privileged principal | Install under `C:\Program Files\...` |
+| `[FW_INSTALL_PATH_UNTRUSTED_OWNER]` | The binary, or a file inside the install directory, is not owned by SYSTEM or Administrators | Reinstall from the official package |
+| `[FW_INSTALL_PATH_REPARSE_POINT]` | A component, or an entry inside the install directory, is a junction or symlink | Use the real path |
 | `[FW_INSTALL_PATH_MISSING_COMPONENT]` | A directory in the path does not exist | Check the path |
 | `[FW_INSTALL_PATH_IDENTITY_CHANGED]` | The file changed between inspection and use | Retry; if it repeats, treat it as hostile |
 | `[FW_INSTALL_PATH_OUTSIDE_MACHINE_DATA]` | Storage path outside the trusted machine-data root | Use the default location |

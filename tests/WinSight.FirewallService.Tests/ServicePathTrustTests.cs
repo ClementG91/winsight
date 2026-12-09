@@ -275,12 +275,197 @@ public sealed class WindowsServicePathTrustInspectorTests
         Assert.Equal(expected, inspector.Revalidate(evidence).Code);
     }
 
+    // WS-53. The service is no longer one self-contained file: it loads its runtime (hostfxr,
+    // coreclr, every managed assembly, satellite resources) from the directory it is installed in.
+    // Each of those files runs as SYSTEM as surely as the executable does, so the trust decision has
+    // to cover all of them, not only the path that leads to the executable.
+
+    [Fact]
+    public void InspectExecutable_TrustedSiblingRuntimeFiles_AreBoundIntoTheEvidence()
+    {
+        var source = FakeMetadata.Trusted(@"C:\trusted\service.exe");
+        source.AddFile(@"C:\trusted\coreclr.dll");
+        source.AddDirectory(@"C:\trusted\fr");
+        source.AddFile(@"C:\trusted\fr\System.Private.CoreLib.resources.dll");
+
+        var evidence = new WindowsServicePathTrustInspector(source)
+            .InspectExecutableEvidence(@"C:\trusted\service.exe");
+
+        Assert.True(evidence.Decision.IsTrusted);
+        Assert.Equal(6, evidence.ComponentIdentities.Count);
+        Assert.Contains(@"C:\trusted\fr\System.Private.CoreLib.resources.dll", evidence.ComponentIdentities.Keys);
+    }
+
+    [Theory]
+    [InlineData(@"C:\trusted\coreclr.dll", "acl", PathTrustCode.WritableByUnprivilegedPrincipal)]
+    [InlineData(@"C:\trusted\coreclr.dll", "owner", PathTrustCode.UntrustedOwner)]
+    [InlineData(@"C:\trusted\coreclr.dll", "reparse", PathTrustCode.ReparsePoint)]
+    [InlineData(@"C:\trusted\fr", "plant", PathTrustCode.WritableByUnprivilegedPrincipal)]
+    [InlineData(@"C:\trusted\fr", "reparse", PathTrustCode.ReparsePoint)]
+    [InlineData(@"C:\trusted\fr\System.Private.CoreLib.resources.dll", "acl", PathTrustCode.WritableByUnprivilegedPrincipal)]
+    public void InspectExecutable_AnyUntrustedEntryOfTheProductDirectory_Denies(
+        string target, string mutation, PathTrustCode expected)
+    {
+        var source = FakeMetadata.Trusted(@"C:\trusted\service.exe");
+        source.AddFile(@"C:\trusted\coreclr.dll");
+        source.AddDirectory(@"C:\trusted\fr");
+        source.AddFile(@"C:\trusted\fr\System.Private.CoreLib.resources.dll");
+        source.Components[target] = Mutate(source.Components[target], mutation);
+
+        Assert.Equal(expected,
+            new WindowsServicePathTrustInspector(source).InspectExecutable(@"C:\trusted\service.exe").Code);
+    }
+
+    [Fact]
+    public void InspectExecutable_TreeEnumerationFailure_DeniesWithStableCode()
+    {
+        var source = FakeMetadata.Trusted(@"C:\trusted\service.exe");
+        source.ThrowOnEnumerate = true;
+        Assert.Equal(PathTrustCode.InspectionFailed,
+            new WindowsServicePathTrustInspector(source).InspectExecutable(@"C:\trusted\service.exe").Code);
+    }
+
+    [Theory]
+    [InlineData("added")]
+    [InlineData("removed")]
+    public void Revalidate_ProductDirectoryChangedAfterInspection_Denies(string change)
+    {
+        var source = FakeMetadata.Trusted(@"C:\trusted\service.exe");
+        source.AddFile(@"C:\trusted\coreclr.dll");
+        var inspector = new WindowsServicePathTrustInspector(source);
+        var evidence = inspector.InspectExecutableEvidence(@"C:\trusted\service.exe");
+        Assert.True(evidence.Decision.IsTrusted);
+
+        if (change == "added") source.AddFile(@"C:\trusted\version.dll");
+        else source.Components.Remove(@"C:\trusted\coreclr.dll");
+
+        Assert.Equal(PathTrustCode.IdentityChanged, inspector.Revalidate(evidence).Code);
+    }
+
+    [Fact]
+    public void Revalidate_SiblingPermissionsChangedAfterInspection_Denies()
+    {
+        var source = FakeMetadata.Trusted(@"C:\trusted\service.exe");
+        source.AddFile(@"C:\trusted\coreclr.dll");
+        var inspector = new WindowsServicePathTrustInspector(source);
+        var evidence = inspector.InspectExecutableEvidence(@"C:\trusted\service.exe");
+
+        source.Components[@"C:\trusted\coreclr.dll"] = Mutate(source.Components[@"C:\trusted\coreclr.dll"], "acl");
+
+        Assert.Equal(PathTrustCode.WritableByUnprivilegedPrincipal, inspector.Revalidate(evidence).Code);
+    }
+
+    /// <summary>
+    /// A folder of the tree is held to the rule of the executable's own folder on revalidation too:
+    /// a Users "create files" grant is benign on an ancestor, so this fails only if revalidation
+    /// still knows the folder is part of the loaded tree.
+    /// </summary>
+    [Theory]
+    [InlineData("plant", PathTrustCode.WritableByUnprivilegedPrincipal)]
+    [InlineData("reparse", PathTrustCode.ReparsePoint)]
+    public void Revalidate_TreeDirectoryChangedAfterInspection_Denies(string mutation, PathTrustCode expected)
+    {
+        var source = FakeMetadata.Trusted(@"C:\trusted\service.exe");
+        source.AddDirectory(@"C:\trusted\fr");
+        var inspector = new WindowsServicePathTrustInspector(source);
+        var evidence = inspector.InspectExecutableEvidence(@"C:\trusted\service.exe");
+        Assert.True(evidence.Decision.IsTrusted);
+
+        source.Components[@"C:\trusted\fr"] = Mutate(source.Components[@"C:\trusted\fr"], mutation);
+
+        Assert.Equal(expected, inspector.Revalidate(evidence).Code);
+    }
+
+    [Fact]
+    public void Revalidate_TreeEnumerationFailure_Denies()
+    {
+        var source = FakeMetadata.Trusted(@"C:\trusted\service.exe");
+        source.AddFile(@"C:\trusted\coreclr.dll");
+        var inspector = new WindowsServicePathTrustInspector(source);
+        var evidence = inspector.InspectExecutableEvidence(@"C:\trusted\service.exe");
+
+        source.ThrowOnEnumerate = true;
+
+        Assert.Equal(PathTrustCode.InspectionFailed, inspector.Revalidate(evidence).Code);
+    }
+
+    /// <summary>
+    /// A folder with per-directory case sensitivity can hold <c>a.dll</c> beside <c>A.dll</c>. The
+    /// comparison is case-insensitive, so the added name must not vanish into the existing one.
+    /// </summary>
+    [Fact]
+    public void Revalidate_NameAddedThatDiffersOnlyByCase_Denies()
+    {
+        var source = FakeMetadata.Trusted(@"C:\trusted\service.exe");
+        source.AddFile(@"C:\trusted\A.dll");
+        var inspector = new WindowsServicePathTrustInspector(source);
+        var evidence = inspector.InspectExecutableEvidence(@"C:\trusted\service.exe");
+
+        source.ExtraTreeEntries.Add(@"C:\trusted\a.dll");
+
+        Assert.Equal(PathTrustCode.IdentityChanged, inspector.Revalidate(evidence).Code);
+    }
+
+    /// <summary>
+    /// An executable in a drive root would make the walk cover the whole volume. A service image
+    /// belongs in its own folder; this one is refused instead.
+    /// </summary>
+    [Fact]
+    public void InspectExecutable_ExecutableAtADriveRoot_Denies()
+    {
+        var source = new FakeMetadata();
+        source.Components[@"C:\"] = new(@"C:\", true, true, false, "S-1-5-18", @"C:\", []);
+        source.AddFile(@"C:\service.exe");
+
+        Assert.Equal(PathTrustCode.InvalidPath,
+            new WindowsServicePathTrustInspector(source).InspectExecutable(@"C:\service.exe").Code);
+        Assert.Equal(0, source.TreeEnumerations);
+    }
+
+    [Fact]
+    public void Revalidate_UnchangedProductDirectory_StaysTrusted()
+    {
+        var source = FakeMetadata.Trusted(@"C:\trusted\service.exe");
+        source.AddFile(@"C:\trusted\coreclr.dll");
+        source.AddDirectory(@"C:\trusted\fr");
+        var inspector = new WindowsServicePathTrustInspector(source);
+        var evidence = inspector.InspectExecutableEvidence(@"C:\trusted\service.exe");
+
+        Assert.True(inspector.Revalidate(evidence).IsTrusted);
+    }
+
+    /// <summary>
+    /// The policy file is read, not loaded: storage inspection keeps its own scope and does not walk
+    /// the files beside it.
+    /// </summary>
+    [Fact]
+    public void InspectPolicyStorage_DoesNotWalkTheDirectoryTree()
+    {
+        var source = FakeMetadata.Trusted(@"C:\trusted\service.exe");
+        _ = new WindowsServicePathTrustInspector(source).InspectPolicyStorageEvidence(
+            @"C:\ProgramData\WinSight", @"C:\ProgramData\WinSight\policy.json");
+        Assert.Equal(0, source.TreeEnumerations);
+    }
+
+    private static PathComponentMetadata Mutate(PathComponentMetadata component, string mutation) => mutation switch
+    {
+        "acl" => component with { AccessRules = [new("S-1-5-32-545", true, false, DangerousPathAccess.WriteData)] },
+        "plant" => component with { AccessRules = [new("S-1-5-32-545", true, false, DangerousPathAccess.CreateFiles)] },
+        "owner" => component with { OwnerSid = "S-1-5-21-1000" },
+        "reparse" => component with { IsReparsePoint = true },
+        _ => throw new ArgumentOutOfRangeException(nameof(mutation)),
+    };
+
     private sealed class FakeMetadata : IPathMetadataSource
     {
         public Dictionary<string, PathComponentMetadata> Components { get; } =
             new(StringComparer.OrdinalIgnoreCase);
         public string? ThrowOnRead { get; set; }
         public bool FailSidResolution { get; set; }
+        public bool ThrowOnEnumerate { get; set; }
+        public int TreeEnumerations { get; private set; }
+        /// <summary>Names the walk returns beyond <see cref="Components"/>, as a case-sensitive folder would.</summary>
+        public List<string> ExtraTreeEntries { get; } = [];
 
         public static FakeMetadata Trusted(string leaf)
         {
@@ -290,10 +475,28 @@ public sealed class WindowsServicePathTrustInspectorTests
             return source;
         }
 
+        public void AddFile(string path) => Components[path] = new(path, true, false, false, "S-1-5-18", path, []);
+        public void AddDirectory(string path) => Components[path] = new(path, true, true, false, "S-1-5-18", path, []);
+
         public string Canonicalize(string path) => path;
         public IReadOnlyList<string> ExistingComponents(string canonicalPath) =>
-            Components.Keys.Where(path => canonicalPath.StartsWith(path, StringComparison.OrdinalIgnoreCase))
+            Components.Keys.Where(path => canonicalPath.Equals(path, StringComparison.OrdinalIgnoreCase)
+                    || canonicalPath.StartsWith(path.TrimEnd('\\') + @"\", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(path => path.Length).ToArray();
+        public IReadOnlyList<string> EnumerateTree(string directory)
+        {
+            TreeEnumerations++;
+            if (ThrowOnEnumerate) throw new UnauthorizedAccessException("synthetic");
+            var prefix = directory.TrimEnd('\\') + @"\";
+            // Like the real source: what lies under a reparse point is not listed, the point itself is.
+            var reparse = Components.Values.Where(c => c.IsReparsePoint && c.IsDirectory)
+                .Select(c => c.CanonicalPath.TrimEnd('\\') + @"\").ToArray();
+            return Components.Keys
+                .Where(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Where(path => !reparse.Any(r => path.StartsWith(r, StringComparison.OrdinalIgnoreCase)))
+                .Concat(ExtraTreeEntries)
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
+        }
         public PathComponentMetadata Read(string canonicalPath)
         {
             if (string.Equals(ThrowOnRead, canonicalPath, StringComparison.OrdinalIgnoreCase)) throw new IOException("synthetic");
@@ -356,5 +559,83 @@ public sealed class WindowsServicePathTrustInspectorTests
 
         Assert.Equal(DangerousPathAccess.None, ServicePathRights.Map(rights, isDirectory: true));
         Assert.Equal(DangerousPathAccess.None, ServicePathRights.Map(rights, isDirectory: false));
+    }
+}
+
+/// <summary>
+/// The real tree walk behind WS-53: what it lists is what the service trust decision covers.
+/// </summary>
+public sealed class WindowsPathMetadataSourceTreeTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "winsight-tree-" + Guid.NewGuid().ToString("N"));
+    private readonly string _outside = Path.Combine(Path.GetTempPath(), "winsight-tree-outside-" + Guid.NewGuid().ToString("N"));
+
+    public WindowsPathMetadataSourceTreeTests()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "fr"));
+        Directory.CreateDirectory(_outside);
+        File.WriteAllText(Path.Combine(_root, "service.exe"), "x");
+        File.WriteAllText(Path.Combine(_root, "fr", "satellite.resources.dll"), "x");
+        File.WriteAllText(Path.Combine(_outside, "elsewhere.dll"), "x");
+    }
+
+    /// <summary>
+    /// A hidden or system file is loaded by the loader like any other. Directory enumeration skips
+    /// both by default, which would have left a planted hidden DLL outside the decision.
+    /// </summary>
+    [Fact]
+    public void EnumerateTree_ListsHiddenAndSystemFilesAndNestedEntries()
+    {
+        var hidden = Path.Combine(_root, "version.dll");
+        File.WriteAllText(hidden, "x");
+        File.SetAttributes(hidden, FileAttributes.Hidden | FileAttributes.System);
+        try
+        {
+            var entries = new WindowsPathMetadataSource().EnumerateTree(_root);
+
+            Assert.Contains(hidden, entries, StringComparer.OrdinalIgnoreCase);
+            Assert.Contains(Path.Combine(_root, "fr"), entries, StringComparer.OrdinalIgnoreCase);
+            Assert.Contains(Path.Combine(_root, "fr", "satellite.resources.dll"), entries, StringComparer.OrdinalIgnoreCase);
+            Assert.Contains(Path.Combine(_root, "service.exe"), entries, StringComparer.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            File.SetAttributes(hidden, FileAttributes.Normal);
+        }
+    }
+
+    /// <summary>
+    /// A junction is listed, so the policy refuses it, but never followed: walking through it would
+    /// inspect - and loop through - whatever it points at.
+    /// </summary>
+    [Fact]
+    public void EnumerateTree_ListsAJunctionWithoutFollowingIt()
+    {
+        var junction = Path.Combine(_root, "link");
+        var start = new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{junction}\" \"{_outside}\"")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        };
+        using (var mklink = System.Diagnostics.Process.Start(start)!)
+        {
+            mklink.WaitForExit();
+            Assert.Equal(0, mklink.ExitCode);
+        }
+
+        var entries = new WindowsPathMetadataSource().EnumerateTree(_root);
+
+        Assert.Contains(junction, entries, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain(entries, entry => entry.EndsWith("elsewhere.dll", StringComparison.OrdinalIgnoreCase));
+        Assert.True(new WindowsPathMetadataSource().Read(junction).IsReparsePoint);
+    }
+
+    public void Dispose()
+    {
+        var junction = Path.Combine(_root, "link");
+        if (Directory.Exists(junction)) Directory.Delete(junction);
+        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        if (Directory.Exists(_outside)) Directory.Delete(_outside, recursive: true);
     }
 }

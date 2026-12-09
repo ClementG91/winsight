@@ -1,8 +1,9 @@
 # Installing WinSight
 
 WinSight is distributed as a per-user installer and as a portable ZIP. Both are
-self-contained: the .NET runtime is included and no account, service or telemetry
-component is installed.
+self-contained: the .NET runtime is included, once, beside the three executables that share it,
+and no account, service or telemetry component is installed. Keep the files together: an
+executable copied out of its folder does not start.
 
 ## Choose the correct download
 

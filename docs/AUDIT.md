@@ -51,9 +51,9 @@ Authenticode, essai d'endurance (soak), machines multi-utilisateurs. Chaque sect
   de rapport unique partagé par CLI, tableau de bord et MCP, aucun appel réseau implicite, une
   frontière privilégiée solide (tube nommé authentifié + modèle de capacités + vérification de
   l'identité du serveur), un serveur MCP en lecture seule.
-- **Problèmes trouvés.** L'audit a traité **80 défauts** : 75 corrigés et testés (dont onze dans le
-  kit de qualification VM), 4 rendus explicites dans la documentation (dont WS-60, mesuré en VM), et
-  1 ouvert, WS-53 (runtime partagé), qui est un chantier de paquet. Les 11 de sévérité *High* sont
+- **Problèmes trouvés.** L'audit a traité **80 défauts** : 76 corrigés et testés (dont onze dans le
+  kit de qualification VM, et WS-53, le runtime partagé, corrigé en dernier et à requalifier en VM)
+  et 4 rendus explicites dans la documentation (dont WS-60, mesuré en VM). Les 11 de sévérité *High* sont
   tous corrigés :
   faux positif et faux négatif du scanner hijack, Guardian aveugle aux clés Run absentes ou
   recréées, fuites de lignes de commande vers le modèle via MCP, courses TOCTOU dans les actions de
@@ -82,7 +82,7 @@ Authenticode, essai d'endurance (soak), machines multi-utilisateurs. Chaque sect
 - **Différenciation réelle.** Un triage unifié, local et compréhensible pour un non-spécialiste, avec
   des verdicts gradués (exploitabilité réelle, ancre de confiance, abus d'interpréteur signé) et une
   interface MCP sûre — aucune alternative ne réunit tout cela.
-- **Priorités.** (1) qualification ARM64 ; (2) réduire le paquet installé (431 Mo, WS-53) ;
+- **Priorités.** (1) qualification ARM64 ; (2) requalifier en VM le paquet à runtime partagé (WS-53, 431 → 218 Mo) ;
   (3) mode pare-feu « demander après la première connexion » ; (4) signature Authenticode.
 
 ---
@@ -299,7 +299,7 @@ corrections sont couvertes par des tests nommés dans l'historique de la branche
 
 | ID | Sév. | Composant | Description | Impact | Preuve | Correction proposée | Statut |
 |---|---|---|---|---|---|---|---|
-| WS-53 | Medium | Package | Trois exécutables autonomes « single-file » : 431 Mo installés (installeur 116 Mo) | téléchargement, disque, mises à jour | `Build-Release.ps1` | runtime partagé dans un répertoire commun | Ouvert |
+| WS-53 | Medium | Package | Trois exécutables autonomes « single-file » : 431 Mo installés (installeur 116 Mo) | téléchargement, disque, mises à jour | `Build-Release.ps1` | les trois sont publiés autonomes, sans single-file, dans un seul répertoire : 218 Mo installés, installeur 59 Mo, archive 88 Mo (x64). La CLI et le service référencent le framework WindowsDesktop et deux abstractions sont épinglées, pour que les trois livrent les mêmes octets sous chaque nom ; le build refuse toute collision. Le service charge ce runtime en SYSTEM, donc son contrôle de chemin couvre désormais chaque fichier et dossier du répertoire. La mise à jour retire ce que la version précédente listait dans `install-manifest.txt` et que la nouvelle ne livre plus | Corrigé, à requalifier en VM |
 | WS-60 | Medium | Attribution | Une écriture par un handle ouvert avant la session ETW n'a pas de nom de fichier (seul `FileIOInit` est activé ; le noyau ne donne le rundown des noms qu'en fin de session). Mesuré en VM (porte 25) : l'auteur n'est pas attribué | auteur « inconnu » pour ces écritures : une réponse honnête, pas un faux nom (WS-73) | `WriteAttributionWatcher.cs` | résoudre ces écritures demanderait de relier chaque objet fichier à la table des handles des processus au démarrage de la session (privilège de débogage, pointeurs noyau) : disproportionné pour un fichier de démarrage gardé ouvert avant WinSight | Documenté |
 | WS-64 | Info | Réponse | Fenêtre résiduelle de quelques microsecondes entre comparaison et changement pour une valeur de registre sans TxR | valeur concurrente supprimée sans quarantaine | `THREAT_MODEL.md` | aucune primitive Windows ne ferme cette fenêtre | Documenté |
 | WS-65 | Info | Pare-feu | Aucune invite avant la première connexion | pas d'équivalent LuLu | `WFP_DESIGN.md` | décision « après coup » via les événements WFP (§11) | Documenté |
@@ -516,7 +516,7 @@ Ce sont des observations d'une machine à un commit, pas des budgets.
 | `av --watch` au repos | 0,09 % d'un cœur, 27 Mo (1,7 % et 47 Mo avant WS-52) | notification registre vérifiée |
 | `input --watch` au repos | 0,05 % d'un cœur, 25 Mo | |
 | Sortie JSON `persistence` | 5,3 Mo (4 541 entrées dont 3 941 CLSID HKCU) → 0,9 Mo (698 entrées) | WS-54 |
-| Installeur / archive / installé | 116 Mo / 170 Mo / 431 Mo | WS-53 |
+| Installeur / archive / installé | 116 Mo / 170 Mo / 431 Mo → 59 Mo / 88 Mo / 218 Mo | WS-53 |
 | Suite de tests complète | ~5 min, 3 617 tests (2 976 au début de l'audit), 0 échec | Release, 23 projets |
 
 Non mesuré : CPU et mémoire du tableau de bord au repos avec tous les moniteurs (il partagerait l'état

@@ -24,7 +24,9 @@ winsight-v<version>-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /
 ```
 
 The install directory must be one **no unprivileged principal can write**. This is not advice: the
-service verifies it and refuses to register otherwise. You can check a candidate path before
+service verifies it and refuses to register otherwise. Since the executables share one .NET runtime
+in that directory, the check covers every file and folder in it, not only the path to the service
+executable: the service loads those files as SYSTEM. You can check a candidate path before
 committing to it, without changing anything:
 
 ```powershell
