@@ -12,6 +12,21 @@
 - Setup removes, on upgrade, the files the previous version installed and this one no longer ships, read from the
   new `install-manifest.txt`; nothing it does not list is touched.
 
+### Fixed
+
+- A Guardian failure that happened while the alert journal itself could not be written, as on a full disk, was
+  never journalled: it counted as recorded before the write was tried. It is now written once the journal
+  accepts it, so `winsight alerts` still shows that Guardian was degraded after the space comes back (RB-02).
+- The protection status in the dashboard exposes its state and its details to screen readers and UI Automation
+  (item status and help text). Only the dot's colour and a tooltip showed them before.
+
+### Validation
+
+- The x64 Hyper-V qualification has a new gate, `19-guardian-disk-full` (RB-02). For that gate only, the user's
+  local application data is moved to a full 64 MB volume. The gate checks four things: the real dashboard
+  reports Guardian as degraded, still shows a new arrival on screen, never saves a baseline that would
+  acknowledge an undelivered notice, and delivers everything exactly once after the space comes back.
+
 ## 0.16.1 - 2026-12-07
 
 ### Fixed

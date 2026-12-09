@@ -251,7 +251,16 @@ public partial class MainWindow
 
         var guardianCoverage = _guardian.WatchCoverage;
         var guardianDiagnostics = _guardian.Diagnostics;
-        JournalNewGuardianFault(guardianDiagnostics.LastFault);
+        // A journal that cannot be written leaves the fault for the next refresh; the tooltip below
+        // still shows Guardian as partial meanwhile. Nothing here may throw into the refresh timer.
+        try
+        {
+            _guardianFaultJournal.Record(guardianDiagnostics.LastFault);
+        }
+        catch (Exception ex) when (!WinSight.NetMonitor.EtwFailure.IsCatastrophic(ex))
+        {
+            // Retried on the next refresh, as a refused write is.
+        }
         var ransomware = _ransomware;
         var monitors = new List<MonitorHealth>
         {
@@ -294,11 +303,17 @@ public partial class MainWindow
             tooltip.Add($"Alert journal: {AlertJournal.WriteFailures} write failure(s); last: "
                 + (AlertJournal.LastWriteFailure?.GetType().Name ?? "unknown"));
         }
-        ProtectionHealthBadge.ToolTip = string.Join(Environment.NewLine, tooltip);
+        var details = string.Join(Environment.NewLine, tooltip);
+        ProtectionHealthBadge.ToolTip = details;
+        // The dot's colour and the tooltip were the only places the state showed, and neither reaches
+        // a screen reader or UI Automation: the badge's accessible name is a fixed label. The state
+        // and its details travel with the text element too.
+        System.Windows.Automation.AutomationProperties.SetItemStatus(ProtectionHealthText, health.Overall.ToString());
+        System.Windows.Automation.AutomationProperties.SetHelpText(ProtectionHealthText, details);
         _retryGuardianTrayItem.Visible = GuardianHost.CanRetry(guardianDiagnostics);
     }
 
-    private PersistenceMonitorFault? _journaledGuardianFault;
+    private readonly GuardianFaultJournal _guardianFaultJournal = new();
 
     private void RetryGuardian()
     {
@@ -308,27 +323,6 @@ public partial class MainWindow
         }
         _guardian.RetryNow();
         RefreshProtectionHealth();
-    }
-
-    /// <summary>
-    /// Records a contained Guardian failure once. The failing operation can be the journal itself, so
-    /// this is best-effort and never throws into the health refresh.
-    /// </summary>
-    private void JournalNewGuardianFault(PersistenceMonitorFault? fault)
-    {
-        if (fault is null || ReferenceEquals(fault, _journaledGuardianFault))
-        {
-            return;
-        }
-        _journaledGuardianFault = fault;
-        try
-        {
-            AlertJournal.Append(GuardianHost.FaultAlert(fault));
-        }
-        catch (Exception ex) when (!WinSight.NetMonitor.EtwFailure.IsCatastrophic(ex))
-        {
-            // Still visible in the protection badge tooltip as a partial Guardian.
-        }
     }
 
     /// <summary>Stops protection and removes every planted decoy. Safe to call when already off.</summary>

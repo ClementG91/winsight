@@ -303,7 +303,10 @@ function Invoke-TrayExit([int[]]$DashboardIds) {
     return $false
 }
 
-function Invoke-ShellTrayExit([int[]]$DashboardIds) {
+function Invoke-ShellTrayExit([int[]]$DashboardIds) { Invoke-ShellTrayMenuItem $DashboardIds 'Exit' }
+
+# Opens the dashboard's notification-area menu and invokes one item by its (English) name.
+function Invoke-ShellTrayMenuItem([int[]]$DashboardIds, [string]$ItemName) {
     $buttons = New-Condition $UIA::ControlTypeProperty ([System.Windows.Automation.ControlType]::Button)
     $icon = $null
     foreach ($attempt in 1..2) {
@@ -332,11 +335,11 @@ function Invoke-ShellTrayExit([int[]]$DashboardIds) {
     do {
         foreach ($id in $DashboardIds) {
             foreach ($window in $UIA::RootElement.FindAll($Scope::Children, (New-Condition $UIA::ProcessIdProperty $id))) {
-                $exit = $window.FindFirst($Scope::Descendants, (New-Condition $UIA::NameProperty 'Exit'))
-                if ($exit) {
+                $item = $window.FindFirst($Scope::Descendants, (New-Condition $UIA::NameProperty $ItemName))
+                if ($item) {
                     $invoke = $null
-                    if ($exit.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) { $invoke.Invoke() }
-                    else { $xy = Get-Center $exit; Click-At $xy[0] $xy[1] }
+                    if ($item.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) { $invoke.Invoke() }
+                    else { $xy = Get-Center $item; Click-At $xy[0] $xy[1] }
                     return $true
                 }
             }
@@ -757,6 +760,267 @@ Invoke-Gate '13-guardian-cleanup' {
     }
     if (Get-ItemProperty -Path $RunKey -Name $ProbeValue -ErrorAction SilentlyContinue) { throw 'Probe value remains.' }
     'probe value absent'
+}
+
+# --- RB-02: Guardian on a full disk ---------------------------------------------------------------
+# Guardian keeps what it could not deliver out of its saved baseline, retries it and reports itself
+# degraded meanwhile. Unit tests prove that with fakes; this gate proves it with the real dashboard on a
+# really full volume. For this gate only, the user's local application data is redirected to a small
+# fixed VHD formatted with 512-byte clusters, so no journal line can hide in the slack of a 4 KiB
+# cluster. The gate undoes the redirection, the planted values and the volume in its own finally.
+$Rb02 = @{
+    Vhd      = 'C:\ProgramData\WinSightQualRb02\rb02.vhdx'
+    ShellKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
+    # HKCU RunOnceEx is read in full unelevated and, unlike RunOnce, is not run at logon: a crash
+    # between planting and cleanup leaves values, never 4100 programs started at the next sign-in.
+    Planting = 'Software\Microsoft\Windows\CurrentVersion\RunOnceEx\0001'
+    Surface  = 'RunOnceEx'
+    # Above PersistenceCoverageGain.MaxListed (4096): the notice carries unlisted entries, the case
+    # whose overflow would become silently known if the baseline were saved before delivery.
+    Planted  = 4100
+    Prefix   = 'WinSightRb02-'
+    Seed     = 'WinSightRb02Seed'
+    Live     = 'WinSightRb02Live'
+}
+
+function Invoke-DiskPart([string[]]$Commands) {
+    $file = Join-Path $env:TEMP "winsight-rb02-$([guid]::NewGuid().ToString('N')).txt"
+    $Commands | Set-Content -LiteralPath $file -Encoding ASCII
+    try { $output = & diskpart.exe /s $file 2>&1 | Out-String }
+    finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+    if ($LASTEXITCODE -ne 0) { throw "diskpart failed ($LASTEXITCODE): $output" }
+}
+
+function ConvertFrom-Rb02Field([string]$Value) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Value)) }
+
+# The names in the saved baseline: identity lines are six base64 fields, the name second.
+function Get-Rb02BaselineNames([string]$Path) {
+    foreach ($line in [IO.File]::ReadAllLines($Path)) {
+        $fields = $line.Split("`t")
+        if ($fields.Count -eq 6 -and -not $line.StartsWith('@') -and -not $line.StartsWith('#')) { ConvertFrom-Rb02Field $fields[1] }
+    }
+}
+
+function Get-Rb02JournalLines([string]$Path, [string]$Pattern) {
+    if (-not (Test-Path -LiteralPath $Path)) { return @() }
+    return @(Get-Content -LiteralPath $Path -Encoding UTF8 | Where-Object { $_ -match $Pattern })
+}
+
+# The protection status as UI Automation reads it: the overall state, then each monitor's line.
+function Get-Rb02Health([int]$ProcessId) {
+    foreach ($window in $UIA::RootElement.FindAll($Scope::Children, (New-Condition $UIA::ProcessIdProperty $ProcessId))) {
+        $text = $window.FindFirst($Scope::Descendants, (New-Condition $UIA::AutomationIdProperty 'ProtectionHealthText'))
+        if ($text) { return [pscustomobject]@{ Status = $text.Current.ItemStatus; Details = $text.Current.HelpText } }
+    }
+    return $null
+}
+
+function Wait-Rb02Health([int]$ProcessId, [scriptblock]$Condition, [int]$TimeoutSeconds, [string]$What) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        $health = Get-Rb02Health $ProcessId
+        if ($health -and (& $Condition $health)) { return $health }
+        Start-Sleep -Seconds 3
+    } while ((Get-Date) -lt $deadline)
+    throw "$What never showed in the protection status (last: '$($health.Status)' / '$($health.Details)')."
+}
+
+function Wait-Rb02 ([scriptblock]$Condition, [int]$TimeoutSeconds, [string]$Failure) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while (-not (& $Condition)) {
+        if ((Get-Date) -gt $deadline) { throw $Failure }
+        Start-Sleep -Seconds 3
+    }
+}
+
+function Start-Rb02Dashboard {
+    $process = Start-Unelevated $script:Dashboard '--language en'
+    if (-not (Find-ProcessWindowWith $process.Id 'ProtectionHealthText' 180)) { throw 'The dashboard main window never appeared.' }
+    return $process
+}
+
+function Stop-Rb02Dashboard($Process) {
+    if (-not $Process -or $Process.HasExited) { return 'not running' }
+    if ((Invoke-TrayExit @($Process.Id)) -and $Process.WaitForExit(30000)) { return "tray exit ($script:TrayRoute)" }
+    Stop-Process -Id $Process.Id -Force -ErrorAction SilentlyContinue
+    [void]$Process.WaitForExit(15000)
+    return 'stopped, tray exit unavailable'
+}
+
+Invoke-Gate '19-guardian-disk-full' {
+    $user = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $originalLocal = (Get-Item -LiteralPath $Rb02.ShellKey).GetValue('Local AppData', $null, 'DoNotExpandEnvironmentNames')
+    if (-not $originalLocal) { throw 'NOT_RUN: no Local AppData shell folder value to redirect.' }
+    # One dashboard per session: another one still running would take the launch over.
+    if (Get-Process -Name 'winsight-dashboard' -ErrorAction SilentlyContinue) { throw 'NOT_RUN: a dashboard from an earlier gate is still running.' }
+    $notepad = Join-Path $env:SystemRoot 'System32\notepad.exe'
+    $planted = "`"$notepad`""
+    $attached = $false; $redirected = $false; $dashboard = $null; $completed = $false
+    $steps = New-Object System.Collections.Generic.List[string]
+    try {
+        # 1. A small volume of the gate's own, holding the user's local application data.
+        $used = @([IO.DriveInfo]::GetDrives() | ForEach-Object { $_.Name.Substring(0, 1).ToUpperInvariant() })
+        $letter = @('R', 'Q', 'P', 'O', 'N', 'M', 'L', 'K') | Where-Object { $used -notcontains $_ } | Select-Object -First 1
+        if (-not $letter) { throw 'NOT_RUN: no free drive letter for the test volume.' }
+        New-Item -ItemType Directory -Force (Split-Path -Parent $Rb02.Vhd) | Out-Null
+        Remove-Item -LiteralPath $Rb02.Vhd -Force -ErrorAction SilentlyContinue
+        $attached = $true
+        Invoke-DiskPart @("create vdisk file=`"$($Rb02.Vhd)`" maximum=64 type=fixed", "select vdisk file=`"$($Rb02.Vhd)`"",
+            'attach vdisk', 'create partition primary', 'format fs=ntfs unit=512 quick label=WSRB02', "assign letter=$letter")
+        $local = "${letter}:\LocalAppData"
+        New-Item -ItemType Directory -Force $local | Out-Null
+        & icacls.exe $local /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' "*${user}:(OI)(CI)F" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "icacls could not set the profile-like ACL on $local." }
+        & icacls.exe $local /setowner "*$user" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "icacls could not give $local to the user." }
+        $redirected = $true
+        New-ItemProperty -Path $Rb02.ShellKey -Name 'Local AppData' -Value $local -PropertyType ExpandString -Force | Out-Null
+        $data = Join-Path $local 'WinSight'
+        $baseline = Join-Path $data 'guardian-baseline.tsv'
+        $journal = Join-Path $data 'alerts.log'
+        $steps.Add("volume ${letter}: (NTFS, 512-byte clusters) holds the local app data")
+
+        # 2. Learn silently on the empty volume, then journal real arrivals so that every later line
+        #    needs a new cluster rather than fitting in the file record.
+        $launched = Get-Date
+        $dashboard = Start-Rb02Dashboard
+        Wait-Rb02 { (Test-Path -LiteralPath $baseline) -and (Get-Item -LiteralPath $baseline).LastWriteTime -ge $launched } 600 `
+            'Guardian never saved its baseline on the test volume: the local app data redirection was not honoured.'
+        Start-Sleep -Seconds 10
+        foreach ($n in 1..3) {
+            $name = "$($Rb02.Seed)$n"
+            New-ItemProperty -Path $RunKey -Name $name -Value $planted -PropertyType String -Force | Out-Null
+            Wait-Rb02 { (Get-Rb02JournalLines $journal ([regex]::Escape($name))).Count -gt 0 } 420 "Guardian never journalled $name."
+            if ((Get-Item -LiteralPath $journal).Length -gt 2048) { break }
+        }
+        Close-OtherAlertWindows $dashboard.Id '^\uFFFF$'
+        $before = (Get-Item -LiteralPath $baseline).LastWriteTime
+        foreach ($n in 1..3) { Remove-ItemProperty -Path $RunKey -Name "$($Rb02.Seed)$n" -ErrorAction SilentlyContinue }
+        Wait-Rb02 { (Get-Item -LiteralPath $baseline).LastWriteTime -gt $before } 300 'Guardian never saved the removal of the seed values.'
+        $steps.Add("learned, $((Get-Item -LiteralPath $journal).Length)-byte journal; $(Stop-Rb02Dashboard $dashboard)")
+        $dashboard = $null
+
+        # 3. A coverage gain beyond the listing limit, as after an update that reads RunOnceEx for the
+        #    first time: the entries exist, and the saved baseline has no coverage for that surface.
+        $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($Rb02.Planting)
+        try { foreach ($i in 1..$Rb02.Planted) { $key.SetValue(('{0}{1:D4}' -f $Rb02.Prefix, $i), $planted) } }
+        finally { $key.Dispose() }
+        $lines = [IO.File]::ReadAllText($baseline) -split "`n"
+        $coverage = @($lines | Where-Object { $_.StartsWith("@covered`t") })
+        $runCoverage = @($coverage | Where-Object { (ConvertFrom-Rb02Field $_.Split("`t")[1]) -eq $Rb02.Surface })
+        if ($runCoverage.Count -ne 1) {
+            throw "Expected one baseline coverage line for '$($Rb02.Surface)'; sources: $(($coverage | ForEach-Object { ConvertFrom-Rb02Field $_.Split("`t")[1] }) -join ', ')"
+        }
+        [IO.File]::WriteAllText($baseline, (($lines | Where-Object { $_ -ne $runCoverage[0] }) -join "`n"), (New-Object Text.UTF8Encoding($false)))
+        $steps.Add("$($Rb02.Planted) RunOnceEx values planted, RunOnceEx coverage removed from the saved baseline")
+
+        # 4. Fill the volume. The second file is unbuffered so it stops at the last free cluster.
+        & fsutil.exe file createnew "${letter}:\fill-0.bin" ([math]::Max(0, [IO.DriveInfo]::new($letter).AvailableFreeSpace - 1MB)) | Out-Null
+        $chunk = New-Object byte[] 512
+        $stream = [IO.FileStream]::new("${letter}:\fill-1.bin", [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None, 1)
+        try { while ($true) { $stream.Write($chunk, 0, $chunk.Length) } }
+        catch [IO.IOException] { }
+        finally { try { $stream.Dispose() } catch { } }
+        $free = [IO.DriveInfo]::new($letter).AvailableFreeSpace
+        if ($free -ge 4096) { throw "The test volume still has $free bytes free." }
+        $baselineFull = Get-Sha256 $baseline
+        $steps.Add("volume full ($free bytes free)")
+
+        # 5. On the full volume: the notice and a live arrival cannot be journalled. Guardian must say it
+        #    is degraded, still put the arrival on screen, and leave the saved baseline untouched.
+        $gainPending = { param($h) $h.Details -match 'last fault Notification: IOException' -and $h.Details -match '(\d+) entr\(ies\) first readable' -and [int]$Matches[1] -ge $Rb02.Planted }
+        $dashboard = Start-Rb02Dashboard
+        $health = Wait-Rb02Health $dashboard.Id $gainPending 900 'The undelivered coverage gain'
+        if ($health.Status -eq 'Active') { throw "The status reads Active while Guardian is degraded: $($health.Details)" }
+        $steps.Add("full: status $($health.Status), '$($health.Details -replace '\s+', ' ')'")
+        Close-OtherAlertWindows $dashboard.Id $Rb02.Live
+        New-ItemProperty -Path $RunKey -Name $Rb02.Live -Value $planted -PropertyType String -Force | Out-Null
+        $window = Find-AlertWindowFor $dashboard.Id 'BlockButton' $Rb02.Live 420
+        if (-not $window) { throw 'A live arrival on the full volume raised no alert window.' }
+        Invoke-UiButton $window 'LaterButton'
+        $liveJournalled = (Get-Rb02JournalLines $journal ([regex]::Escape($Rb02.Live))).Count -gt 0
+        Start-Sleep -Seconds 90   # the automatic retries (2 s, 10 s, 60 s) run out
+        $health = Get-Rb02Health $dashboard.Id
+        if (-not $liveJournalled -and $health.Details -notmatch 'undelivered alert') {
+            throw "The live arrival is neither journalled nor pending: $($health.Details)"
+        }
+        if ($dashboard.HasExited) { throw 'The dashboard exited on the full volume.' }
+        if ((Get-Sha256 $baseline) -ne $baselineFull) { throw 'The baseline was saved while a notice was undelivered.' }
+        $steps.Add("live arrival on screen, journalled=$liveJournalled, baseline unchanged")
+
+        # 6. A restart on the full volume loses nothing: the same notice and arrival come back.
+        $route = Stop-Rb02Dashboard $dashboard
+        $dashboard = $null
+        if ((Get-Sha256 $baseline) -ne $baselineFull) { throw 'Shutting down on the full volume acknowledged an undelivered notice.' }
+        $dashboard = Start-Rb02Dashboard
+        [void](Wait-Rb02Health $dashboard.Id $gainPending 900 'The coverage gain after a restart on the full volume')
+        $window = Find-AlertWindowFor $dashboard.Id 'BlockButton' $Rb02.Live 420
+        if ($window) { Invoke-UiButton $window 'LaterButton' }
+        elseif ((Get-Rb02Health $dashboard.Id).Details -notmatch 'undelivered alert') { throw 'The live arrival was lost across a restart on the full volume.' }
+        $steps.Add("restart while full ($route): notice pending again, arrival window=$([bool]$window)")
+
+        # 7. Space comes back with Guardian running: the fault reaches the journal on its own, then a
+        #    retry delivers everything and only then is the baseline saved, with every planted entry.
+        $freed = Get-Date
+        Remove-Item -LiteralPath "${letter}:\fill-0.bin", "${letter}:\fill-1.bin" -Force
+        Wait-Rb02 { (Get-Rb02JournalLines $journal "`tGuardian`tMonitorFault`tNotification: IOException").Count -gt 0 } 120 `
+            'The Guardian fault never reached the journal once space came back.'
+        $retried = try { Invoke-ShellTrayMenuItem @($dashboard.Id) 'Retry Guardian' } catch { $false }
+        $recovery = if ($retried) { 'tray Retry Guardian' } else {
+            $route = Stop-Rb02Dashboard $dashboard
+            $dashboard = Start-Rb02Dashboard
+            "restart ($route)"
+        }
+        Wait-Rb02 { @(Get-Rb02JournalLines $journal "`tGuardian`tCoverageGain`t(\d+) existing startup" | Where-Object { $_ -match "`tCoverageGain`t(\d+) " -and [int]$Matches[1] -ge $Rb02.Planted }).Count -gt 0 } 600 `
+            "The $($Rb02.Planted)-entry coverage gain never reached the journal after recovery ($recovery)."
+        Wait-Rb02 { (Get-Rb02JournalLines $journal ([regex]::Escape($Rb02.Live))).Count -gt 0 } 600 'The live arrival never reached the journal after recovery.'
+        Wait-Rb02 { (Get-Sha256 $baseline) -ne $baselineFull } 300 'The baseline was never saved after delivery.'
+        $names = @(Get-Rb02BaselineNames $baseline)
+        $known = @($names | Where-Object { $_ -like "*\$($Rb02.Prefix)*" }).Count
+        if ($known -ne $Rb02.Planted) { throw "The saved baseline holds $known of the $($Rb02.Planted) planted entries." }
+        if ($names -notcontains $Rb02.Live) { throw 'The saved baseline does not hold the live arrival.' }
+        [void](Wait-Rb02Health $dashboard.Id { param($h) $h.Details -notmatch 'undelivered alert' } 120 'Recovery')
+        $steps.Add("recovered by ${recovery}: fault, notice and arrival journalled, baseline holds all $known entries")
+
+        # 8. Delivered means acknowledged: a further restart announces none of it again.
+        $gainLines = (Get-Rb02JournalLines $journal "`tCoverageGain`t").Count
+        $liveLines = (Get-Rb02JournalLines $journal ([regex]::Escape($Rb02.Live))).Count
+        $route = Stop-Rb02Dashboard $dashboard
+        $launched = Get-Date
+        $dashboard = Start-Rb02Dashboard
+        Wait-Rb02 { (Get-Item -LiteralPath $baseline).LastWriteTime -ge $launched } 900 'Guardian never finished its startup reconciliation after recovery.'
+        Start-Sleep -Seconds 20
+        if ((Get-Rb02JournalLines $journal "`tCoverageGain`t").Count -ne $gainLines -or
+            (Get-Rb02JournalLines $journal ([regex]::Escape($Rb02.Live))).Count -ne $liveLines) {
+            throw 'A delivered notice or arrival was announced again after a restart.'
+        }
+        $steps.Add("restart after recovery ($route): nothing announced again")
+        $completed = $true
+        $steps
+    }
+    finally {
+        $cleanup = New-Object System.Collections.Generic.List[string]
+        if ($dashboard) { [void](Stop-Rb02Dashboard $dashboard) }
+        try {
+            $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($Rb02.Planting, $true)
+            if ($key) {
+                try { $key.GetValueNames() | Where-Object { $_ -like "$($Rb02.Prefix)*" } | ForEach-Object { $key.DeleteValue($_) } }
+                finally { $key.Dispose() }
+            }
+        } catch { $cleanup.Add("RunOnceEx values: $($_.Exception.Message)") }
+        foreach ($name in @($Rb02.Live) + (1..3 | ForEach-Object { "$($Rb02.Seed)$_" })) {
+            Remove-ItemProperty -Path $RunKey -Name $name -ErrorAction SilentlyContinue
+        }
+        if ($redirected) {
+            try { New-ItemProperty -Path $Rb02.ShellKey -Name 'Local AppData' -Value $originalLocal -PropertyType ExpandString -Force | Out-Null }
+            catch { $cleanup.Add("Local AppData not restored: $($_.Exception.Message)") }
+        }
+        if ($attached) {
+            try { Invoke-DiskPart @("select vdisk file=`"$($Rb02.Vhd)`"", 'detach vdisk') } catch { $cleanup.Add("detach: $($_.Exception.Message)") }
+            Remove-Item -LiteralPath (Split-Path -Parent $Rb02.Vhd) -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        if ($cleanup.Count -gt 0 -and $completed) { throw "Cleanup failed: $($cleanup -join '; ')" }
+    }
 }
 
 Invoke-Gate '14-dashboard-languages-smoke' {
@@ -1514,10 +1778,15 @@ Invoke-Gate '99-residue' {
     if ($sessions.Count -ne 0) { throw "ETW sessions remain: $($sessions -join ', ')" }
     if (Get-ItemProperty -Path $RunKey -Name $ProbeValue -ErrorAction SilentlyContinue) { throw 'Probe value remains.' }
     if (Test-Path -LiteralPath 'HKCU:\Software\Classes\*\shell\WinSight.Signature') { throw 'Signature verb remains.' }
+    $localAppData = (Get-Item -LiteralPath $Rb02.ShellKey).GetValue('Local AppData', '', 'DoNotExpandEnvironmentNames')
+    if ($localAppData -like '?:\LocalAppData') { throw "Local AppData still redirected to $localAppData." }
+    $runOnce = Get-Item -LiteralPath "HKCU:\$($Rb02.Planting)" -ErrorAction SilentlyContinue
+    if ($runOnce -and @($runOnce.GetValueNames() | Where-Object { $_ -like "$($Rb02.Prefix)*" }).Count -gt 0) { throw 'RB-02 RunOnceEx values remain.' }
+    if (Test-Path -LiteralPath $Rb02.Vhd) { throw 'RB-02 test volume remains.' }
     $alive = @(Get-Process -Name 'winsight', 'winsight-dashboard', 'winsight-firewall-service' -ErrorAction SilentlyContinue)
     if ($alive.Count -ne 0) { throw "WinSight processes remain: $($alive.Id -join ', ')" }
     foreach ($task in $script:LimitedTasks) { Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue }
-    'no service, ETW session, probe value, verb or process left'
+    'no service, ETW session, probe value, verb, process, RB-02 redirection, value or volume left'
 }
 
 $Results.finishedUtc = (Get-Date).ToUniversalTime().ToString('o')
