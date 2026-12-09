@@ -767,9 +767,11 @@ Invoke-Gate '13-guardian-cleanup' {
 # degraded meanwhile. Unit tests prove that with fakes; this gate proves it with the real dashboard on a
 # really full volume. For this gate only, the user's local application data is redirected to a small
 # fixed VHD formatted with 512-byte clusters, so no journal line can hide in the slack of a 4 KiB
-# cluster. The gate undoes the redirection, the planted values and the volume in its own finally.
+# cluster. A .vhd, not a .vhdx: its sectors are always 512 bytes, where diskpart may give a .vhdx 4 KiB
+# sectors, on which NTFS refuses 512-byte clusters ("parameter incorrect"). The gate undoes the
+# redirection, the planted values and the volume in its own finally.
 $Rb02 = @{
-    Vhd      = 'C:\ProgramData\WinSightQualRb02\rb02.vhdx'
+    Vhd      = 'C:\ProgramData\WinSightQualRb02\rb02.vhd'
     ShellKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
     # HKCU RunOnceEx is read in full unelevated and, unlike RunOnce, is not run at logon: a crash
     # between planting and cleanup leaves values, never 4100 programs started at the next sign-in.
