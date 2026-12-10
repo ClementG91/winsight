@@ -193,6 +193,21 @@ public sealed class ReportComparisonTests
     }
 
     [Fact]
+    public void AReferenceSavedBeforeTheRemoteDesktopGroupWasReadSeesNoChange() =>
+        Assert.Empty(Compare(RemoteDesktop(), RemoteDesktop(("users", "none"))).Items);
+
+    [Fact]
+    public void AnAccountAddedToTheRemoteDesktopGroupIsAModification()
+    {
+        var change = Assert.Single(Compare(
+            RemoteDesktop(("users", "none")),
+            RemoteDesktop(("users", @"PC\zoe"))).Items);
+
+        Assert.Equal("modified", change.Fields["change"]);
+        Assert.Equal("users", change.Fields["changedFields"]);
+    }
+
+    [Fact]
     public void AFirefoxExtensionThatLosesItsSignatureIsAModification()
     {
         const string Xpi = @"C:\U\Profiles\a.default\extensions\helper@example.org.xpi";
@@ -355,6 +370,19 @@ public sealed class ReportComparisonTests
     private static ToolReport Persistence(params ReportItem[] items) => Report("persistence", items);
 
     private static ToolReport Report(string tool, params ReportItem[] items) => new(tool, "summary", items);
+
+    /// <summary>The remote report of Remote Desktop, off, with Network Level Authentication and more.</summary>
+    private static ToolReport RemoteDesktop(params (string Name, string Value)[] more) =>
+        Adapters.RemoteAccess(
+            new Core.AcquisitionSnapshot<NetConfig.RemoteAccess>(
+            [
+                new(
+                    NetConfig.RemoteAccessKind.RemoteDesktop,
+                    false,
+                    new[] { ("nla", "required"), ("port", "3389") }.Concat(more).ToDictionary(s => s.Item1, s => s.Item2),
+                    @"HKLM\x"),
+            ]),
+            flaggedOnly: false);
 
     private static ReportItem Startup(
         string name,

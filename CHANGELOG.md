@@ -1,5 +1,12 @@
 ## Unreleased
 
+### Added
+
+- `remote` now says who may sign in through Remote Desktop besides the administrators: the members of the
+  Remote Desktop Users group, read from the local account database without elevation. Remote Desktop turned on
+  while that group holds a group of every account (Everyone, Authenticated Users, Users, Guests, Anonymous,
+  Domain Users or Domain Guests) is flagged. A refused read says "not readable" and counts as a source not read.
+
 ### Changed
 
 - The three programs now share one copy of the .NET runtime instead of each carrying its own (WS-53). They are

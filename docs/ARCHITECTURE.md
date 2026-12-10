@@ -79,8 +79,10 @@ Paths, process names, domains and other forensic values are never rewritten.
   a connection shorter than its polling; the history does not.
 - **Network settings**, registry reads only, machine and current user. When a proxy points at this
   computer, the connection table says which program listens there and its signature is checked.
-- **Remote access**, registry reads only: `RemoteAccessReader` reads Remote Desktop, Remote Assistance,
-  WinRM and the start type of the OpenSSH service from their keys, without asking the service manager.
+- **Remote access**, registry reads and one account read: `RemoteAccessReader` reads Remote Desktop, Remote
+  Assistance, WinRM and the start type of the OpenSSH service from their keys, without asking the service
+  manager. `RemoteDesktopUsers` lists the members of the Remote Desktop Users group with
+  `NetLocalGroupGetMembers`, a read any signed-in account may make.
 - **Changes**, no new reading of Windows: `SystemReference` keeps the JSON report of twelve checks in
   `%LocalAppData%\WinSight\reference.json`, and `ReportComparison` compares it with the same checks run
   again. Each check has a rule that names the fields identifying an item and the few whose change

@@ -37,7 +37,9 @@ public sealed class RemoteAccessReaderTests : IDisposable
         key.SetValue(name, value);
     }
 
-    private AcquisitionSnapshot<RemoteAccess> Read() => RemoteAccessReader.Read(_machine);
+    private GroupMembership _remoteDesktopUsers = GroupMembership.Read([]);
+
+    private AcquisitionSnapshot<RemoteAccess> Read() => RemoteAccessReader.Read(_machine, () => _remoteDesktopUsers);
 
     private RemoteAccess Access(RemoteAccessKind kind) => Assert.Single(Read().Items, access => access.Kind == kind);
 
@@ -299,4 +301,89 @@ public sealed class RemoteAccessReaderTests : IDisposable
     [Fact]
     public void ThisComputerIsReadWithoutError() =>
         Assert.Equal(4, RemoteAccessReader.Read().Items.Count);
+
+    [Fact]
+    public void AnEmptyRemoteDesktopGroupIsSaid()
+    {
+        var rdp = Access(RemoteAccessKind.RemoteDesktop);
+
+        Assert.Equal("none", rdp.Settings["users"]);
+        Assert.False(rdp.Settings.ContainsKey("broadGroup"));
+    }
+
+    [Fact]
+    public void TheMembersOfTheRemoteDesktopGroupAreNamedInOrder()
+    {
+        _remoteDesktopUsers = GroupMembership.Read(
+        [
+            new GroupMember(@"PC\zoe", "S-1-5-21-1-2-3-1002"),
+            new GroupMember(@"CONTOSO\Help Desk", "S-1-5-21-4-5-6-1105"),
+        ]);
+
+        var rdp = Access(RemoteAccessKind.RemoteDesktop);
+
+        Assert.Equal(@"CONTOSO\Help Desk, PC\zoe", rdp.Settings["users"]);
+        Assert.False(rdp.Settings.ContainsKey("broadGroup"));
+        Assert.Equal(0, Read().UnreadableSources);
+    }
+
+    [Theory]
+    [InlineData("S-1-1-0")]          // Everyone
+    [InlineData("S-1-5-7")]          // Anonymous
+    [InlineData("S-1-5-11")]         // Authenticated Users
+    [InlineData("S-1-5-32-545")]     // Users
+    [InlineData("S-1-5-32-546")]     // Guests
+    [InlineData("S-1-5-21-1-2-3-513")] // Domain Users, or None on a computer outside a domain
+    [InlineData("S-1-5-21-1-2-3-514")] // Domain Guests
+    public void AGroupOfEveryAccountInTheRemoteDesktopGroupIsNamed(string sid)
+    {
+        _remoteDesktopUsers = GroupMembership.Read(
+        [
+            new GroupMember(@"PC\zoe", "S-1-5-21-1-2-3-1002"),
+            new GroupMember("Broad", sid),
+        ]);
+
+        var rdp = Access(RemoteAccessKind.RemoteDesktop);
+
+        Assert.Equal("Broad", rdp.Settings["broadGroup"]);
+        Assert.Equal(@"Broad, PC\zoe", rdp.Settings["users"]);
+    }
+
+    [Theory]
+    [InlineData("S-1-5-21-1-2-3-512")]  // Domain Admins: few accounts, not broad
+    [InlineData("S-1-5-32-544")]        // Administrators
+    [InlineData("S-1-5-21-513")]        // too short to be a domain account
+    public void ANarrowGroupIsNotCalledBroad(string sid)
+    {
+        _remoteDesktopUsers = GroupMembership.Read([new GroupMember("Narrow", sid)]);
+
+        Assert.False(Access(RemoteAccessKind.RemoteDesktop).Settings.ContainsKey("broadGroup"));
+    }
+
+    [Fact]
+    public void ARefusedGroupReadIsSaidAndCounted()
+    {
+        _remoteDesktopUsers = GroupMembership.Refused(5);
+
+        var read = Read();
+        var rdp = Assert.Single(read.Items, access => access.Kind == RemoteAccessKind.RemoteDesktop);
+
+        Assert.Equal("not readable", rdp.Settings["users"]);
+        Assert.False(rdp.Settings.ContainsKey("broadGroup"));
+        Assert.Equal(1, read.UnreadableSources);
+    }
+
+    /// <summary>
+    /// Any signed-in account may list a local group: the read needs no elevation. The group exists on
+    /// every edition WinSight supports, empty unless somebody added an account.
+    /// </summary>
+    [Fact]
+    public void TheRemoteDesktopGroupOfThisComputerIsReadWithoutElevation()
+    {
+        var membership = RemoteDesktopUsers.Read();
+
+        Assert.True(membership.Error == 0, $"error {membership.Error}");
+        Assert.NotNull(membership.Members);
+        Assert.All(membership.Members, member => Assert.StartsWith("S-1-", member.Sid, StringComparison.Ordinal));
+    }
 }

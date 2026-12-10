@@ -1172,6 +1172,23 @@ public sealed class DashboardFindingPresenterTests
         });
 
     [Theory]
+    [InlineData("en", "Network Level Authentication: required; who may sign in: none")]
+    [InlineData("fr", "authentification au niveau du réseau : exigée; qui peut se connecter : aucun")]
+    [InlineData("es", "autenticación a nivel de red: obligatoria; quién puede iniciar sesión: ninguno")]
+    public void WhoMaySignInIsSaidInEveryLanguage(string culture, string detail) =>
+        WithCulture(culture, text =>
+        {
+            var shown = DashboardFindingPresenter.Present("remote", Item(Severity.Info, new()
+            {
+                ["kind"] = "RemoteDesktop",
+                ["state"] = "off",
+                ["settings"] = "nla: required",
+                ["users"] = "none",
+            }), text);
+            Assert.Equal(detail, shown.Detail);
+        });
+
+    [Theory]
     [InlineData("en", "Windows Remote Management (WinRM): not checked", "startup: automatic; listeners: not readable without administrator rights")]
     [InlineData("fr", "Gestion à distance de Windows (WinRM) : non vérifié", "démarrage : automatique; écouteurs : illisibles sans droits d'administrateur")]
     [InlineData("es", "Administración remota de Windows (WinRM): no comprobado", "inicio: automático; escuchas: no legibles sin derechos de administrador")]

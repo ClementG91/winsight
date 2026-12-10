@@ -11,10 +11,11 @@ public static partial class Adapters
     /// the OpenSSH server, on or off, and how each is protected.
     /// </summary>
     /// <remarks>
-    /// Each way in is listed, on or off, so that turning one on shows as a change. Three settings are
-    /// flagged: Remote Desktop open without Network Level Authentication, a policy that lets a session
-    /// be watched or taken over without asking its user, and WinRM allowed to accept unencrypted
-    /// traffic or plain passwords while it listens. Windows lets only administrators read the WinRM
+    /// Each way in is listed, on or off, so that turning one on shows as a change. Four settings are
+    /// flagged: Remote Desktop open without Network Level Authentication, Remote Desktop open to a
+    /// group of every account (such as Everyone or Users), a policy that lets a session be watched or
+    /// taken over without asking its user, and WinRM allowed to accept unencrypted traffic or plain
+    /// passwords while it listens. Windows lets only administrators read the WinRM
     /// listeners: without them, WinRM set to start with Windows is shown as not checked.
     /// </remarks>
     public static ToolReport RemoteAccess(bool flaggedOnly) => RemoteAccess(RemoteAccessReader.Read(), flaggedOnly);
@@ -34,9 +35,17 @@ public static partial class Adapters
                 + CoverageSuffix(access));
     }
 
+    /// <summary>The settings that say who may sign in, kept out of the compared "settings" field.</summary>
+    private static readonly string[] AccountSettings = ["users", "broadGroup"];
+
     private static ReportItem RemoteAccessRow(RemoteAccess access)
     {
-        var settings = string.Join("; ", access.Settings.Select(setting => $"{setting.Key}: {setting.Value}"));
+        static string Join(IEnumerable<KeyValuePair<string, string>> settings) =>
+            string.Join("; ", settings.Select(setting => $"{setting.Key}: {setting.Value}"));
+
+        // Who may sign in has fields of its own, out of "settings": a reference taken before WinSight read
+        // the group has no such field, so it is compared from the next reference on, not shown as changed.
+        var settings = Join(access.Settings.Where(setting => !AccountSettings.Contains(setting.Key)));
         var fields = new Dictionary<string, string?>
         {
             ["kind"] = access.Kind.ToString(),
@@ -63,7 +72,7 @@ public static partial class Adapters
         return new ReportItem(
             severity,
             $"{RemoteAccessLabel(access.Kind)}: {state}",
-            note is null ? settings : $"{settings}  [{note}]",
+            note is null ? Join(access.Settings) : $"{Join(access.Settings)}  [{note}]",
             fields);
     }
 
@@ -79,6 +88,8 @@ public static partial class Adapters
                 ("ShadowWithoutConsent", "a policy lets a session be watched or taken over without asking its user"),
             RemoteAccessKind.RemoteDesktop when access.Enabled && Setting("nla") == "not required" =>
                 ("NoNetworkLevelAuthentication", "the sign-in screen opens for anyone who reaches it, before they prove who they are"),
+            RemoteAccessKind.RemoteDesktop when access.Enabled && Setting("broadGroup") is not null =>
+                ("BroadRemoteDesktopGroup", "a group of every account, or of anyone, may sign in through Remote Desktop"),
             RemoteAccessKind.RemoteManagement when access.Enabled
                 && (Setting("unencrypted") is not null || Setting("basic") is not null) =>
                 ("UnprotectedRemoteManagement", "accepts unencrypted traffic or plain passwords"),

@@ -43,6 +43,36 @@ public sealed class RemoteAccessReportTests
         Assert.Contains("before they prove who they are", item.Detail, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true, "BroadRemoteDesktopGroup")]
+    [InlineData(false, null)]
+    public void ABroadGroupMayUseRemoteDesktopIsFlaggedOnlyWhileItIsOn(bool enabled, string? concern)
+    {
+        var item = One(Access(RemoteAccessKind.RemoteDesktop, enabled,
+            ("nla", "required"), ("users", "Everyone"), ("broadGroup", "Everyone")));
+
+        Assert.Equal(concern, Concern(item));
+        Assert.Equal(enabled ? Severity.Notable : Severity.Info, item.Severity);
+        Assert.Equal("Everyone", item.Fields["users"]);
+    }
+
+    [Fact]
+    public void WhoMaySignInIsShownButKeptOutOfTheComparedSettings()
+    {
+        var item = One(Access(RemoteAccessKind.RemoteDesktop, false,
+            ("nla", "required"), ("users", @"PC\zoe"), ("broadGroup", "Everyone")));
+
+        Assert.Equal("nla: required", item.Fields["settings"]);
+        Assert.Equal(@"nla: required; users: PC\zoe; broadGroup: Everyone", item.Detail);
+        Assert.Equal(@"PC\zoe", item.Fields["users"]);
+        Assert.Equal("Everyone", item.Fields["broadGroup"]);
+    }
+
+    [Fact]
+    public void MissingNetworkLevelAuthenticationIsTheConcernNamedBeforeABroadGroup() =>
+        Assert.Equal("NoNetworkLevelAuthentication", Concern(One(Access(RemoteAccessKind.RemoteDesktop, true,
+            ("nla", "not required"), ("broadGroup", "Everyone")))));
+
     [Fact]
     public void RemoteDesktopOffWithoutNetworkLevelAuthenticationIsNotFlagged() =>
         Assert.Equal(Severity.Info, One(Access(RemoteAccessKind.RemoteDesktop, false, ("nla", "not required"))).Severity);
