@@ -17,8 +17,10 @@ namespace WinSight.AvMonitor;
 /// </remarks>
 public sealed class AudioSessionChangeSignal : IChangeSignal
 {
-    private static readonly TimeSpan EndpointRescan = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan DefaultEndpointRescan = TimeSpan.FromSeconds(30);
 
+    private readonly Func<List<(string Id, IAudioSessionManager2 Manager)>> _endpoints;
+    private readonly TimeSpan _endpointRescan;
     private readonly AutoResetEvent _changed = new(false);
     private readonly AutoResetEvent _rescan = new(false);
     private readonly ManualResetEvent _stop = new(false);
@@ -28,7 +30,19 @@ public sealed class AudioSessionChangeSignal : IChangeSignal
     private volatile bool _observing;
     private bool _disposed;
 
-    public AudioSessionChangeSignal() => _sink = new Sink(_changed, _rescan);
+    public AudioSessionChangeSignal()
+        : this(CaptureSessionManagers, DefaultEndpointRescan)
+    {
+    }
+
+    /// <summary>A signal over the given capture endpoints, for tests: Core Audio is never touched.</summary>
+    internal AudioSessionChangeSignal(
+        Func<List<(string Id, IAudioSessionManager2 Manager)>> endpoints, TimeSpan endpointRescan)
+    {
+        _endpoints = endpoints;
+        _endpointRescan = endpointRescan;
+        _sink = new Sink(_changed, _rescan);
+    }
 
     public bool IsObserving => _observing && !Volatile.Read(ref _disposed);
 
@@ -66,7 +80,7 @@ public sealed class AudioSessionChangeSignal : IChangeSignal
                     Disarm(endpoints, sessions);
                 }
                 _armedOnce.Set();
-                if (WaitHandle.WaitAny([_stop, _rescan], EndpointRescan) == 0)
+                if (WaitHandle.WaitAny([_stop, _rescan], _endpointRescan) == 0)
                 {
                     return;
                 }
@@ -87,7 +101,7 @@ public sealed class AudioSessionChangeSignal : IChangeSignal
     /// <summary>Registers for new sessions on every active capture endpoint and for state changes on each session.</summary>
     private void Arm(Dictionary<string, IAudioSessionManager2> endpoints, Dictionary<string, IAudioSessionControl2> sessions)
     {
-        var current = CaptureSessionManagers();
+        var current = _endpoints();
         var currentIds = current.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
         if (!currentIds.SetEquals(endpoints.Keys))
         {

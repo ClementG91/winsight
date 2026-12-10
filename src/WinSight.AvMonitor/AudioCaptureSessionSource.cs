@@ -14,6 +14,17 @@ namespace WinSight.AvMonitor;
 /// </remarks>
 public sealed class AudioCaptureSessionSource : ILiveCaptureSource
 {
+    private readonly Func<List<(string Id, IAudioSessionManager2 Manager)>> _endpoints;
+
+    public AudioCaptureSessionSource()
+        : this(CaptureSessionManagers)
+    {
+    }
+
+    /// <summary>A source over the given capture endpoints, for tests: Core Audio is never touched.</summary>
+    internal AudioCaptureSessionSource(Func<List<(string Id, IAudioSessionManager2 Manager)>> endpoints) =>
+        _endpoints = endpoints;
+
     public DeviceKind Kind => DeviceKind.Microphone;
 
     public CapabilityStore Store => CapabilityStore.AudioSession;
@@ -23,7 +34,7 @@ public sealed class AudioCaptureSessionSource : ILiveCaptureSource
         List<(string Id, IAudioSessionManager2 Manager)>? managers = null;
         try
         {
-            managers = CaptureSessionManagers();
+            managers = _endpoints();
             var sessions = new List<LiveCaptureSession>();
             foreach (var (_, manager) in managers)
             {

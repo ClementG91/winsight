@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 
 using Xunit;
 
+using static WinSight.AvMonitor.MediaFoundationSensorInterop;
+
 namespace WinSight.AvMonitor.Tests;
 
 /// <summary>
@@ -150,6 +152,84 @@ public sealed class CameraSensorActivitySourceTests
         }));
     }
 
+    [Fact]
+    public void AReportNamesEachCameraWithTheProcessesUsingIt()
+    {
+        using var source = new CameraSensorActivitySource(_ => true, live: false);
+        var callback = new CameraSensorActivitySource.Callback(source);
+
+        var hr = callback.OnActivitiesReport(new FakeReport(
+            new FakeSensor(FrontCamera, new FakeProcess(10, streaming: true)),
+            new FakeSensor(VirtualCamera, new FakeProcess(20, streaming: false))));
+
+        Assert.Equal(0, hr);
+        var read = source.Read();
+        Assert.False(read.Failed);
+        Assert.Equal(
+            [new LiveCaptureSession(10, true), new LiveCaptureSession(20, false)],
+            read.Sessions.OrderBy(s => s.ProcessId));
+    }
+
+    [Fact]
+    public void AReportWithoutProcessesForACameraReleasesIt()
+    {
+        using var source = new CameraSensorActivitySource(_ => true, live: false);
+        var callback = new CameraSensorActivitySource.Callback(source);
+        callback.OnActivitiesReport(new FakeReport(new FakeSensor(FrontCamera, new FakeProcess(10, streaming: true))));
+
+        callback.OnActivitiesReport(new FakeReport(new FakeSensor(FrontCamera)));
+
+        var read = source.Read();
+        Assert.False(read.Failed);
+        Assert.Empty(read.Sessions);
+    }
+
+    [Fact]
+    public void ACameraWhoseLinkCannotBeReadIsAGapNotAnotherCamerasState()
+    {
+        using var source = new CameraSensorActivitySource(_ => true, live: false);
+        var callback = new CameraSensorActivitySource.Callback(source);
+
+        callback.OnActivitiesReport(new FakeReport(new FakeSensor(string.Empty, new FakeProcess(10, streaming: true))));
+
+        Assert.True(source.Read().Failed);
+        source.MarkReport(complete: true);
+        Assert.Empty(source.Read().Sessions); // the camera with no link was never recorded
+    }
+
+    public static TheoryData<string> IncompleteReports => ["count", "sensor", "processCount", "activity", "pid", "streaming", "throws"];
+
+    [Theory]
+    [MemberData(nameof(IncompleteReports))]
+    public void AReportThatCannotBeReadInFullIsAFailureNeverAnException(string failing)
+    {
+        const int EFail = unchecked((int)0x80004005);
+        using var source = new CameraSensorActivitySource(_ => true, live: false);
+        var callback = new CameraSensorActivitySource.Callback(source);
+        var process = new FakeProcess(10, streaming: true)
+        {
+            ActivityResult = failing == "activity" ? EFail : 0,
+            PidResult = failing == "pid" ? EFail : 0,
+            StreamingResult = failing == "streaming" ? EFail : 0,
+        };
+        var sensor = new FakeSensor(FrontCamera, process)
+        {
+            ReportResult = failing == "sensor" ? EFail : 0,
+            ProcessCountResult = failing == "processCount" ? EFail : 0,
+        };
+        var report = new FakeReport(sensor)
+        {
+            CountResult = failing == "count" ? EFail : 0,
+            Throws = failing == "throws",
+        };
+
+        var hr = callback.OnActivitiesReport(report);
+
+        Assert.Equal(0, hr); // nothing is thrown back into Media Foundation
+        Assert.True(source.Read().Failed);
+        Assert.False(source.IsMonitoring);
+    }
+
     [Theory]
     [InlineData(unchecked((int)0x80070005))] // E_ACCESSDENIED, mapped by the framework to UnauthorizedAccessException
     [InlineData(unchecked((int)0x80004003))] // E_POINTER, mapped to NullReferenceException
@@ -160,5 +240,86 @@ public sealed class CameraSensorActivitySourceTests
 
         Assert.True(CoreAudioInterop.IsFailure(thrown!));
         Assert.Equal(hr, thrown!.HResult);
+    }
+
+    // Managed stand-ins for the Media Foundation report objects. Each method returns the HRESULT it was
+    // given, so a test can fail exactly one call of the report.
+    private sealed class FakeReport(params FakeSensor[] sensors) : IMFSensorActivitiesReport
+    {
+        public int CountResult { get; init; }
+
+        public bool Throws { get; init; }
+
+        public int GetCount(out uint count)
+        {
+            if (Throws)
+            {
+                throw new ReportGoneException();
+            }
+            count = (uint)sensors.Length;
+            return CountResult;
+        }
+
+        public int GetActivityReport(uint index, out IMFSensorActivityReport report)
+        {
+            report = sensors[index];
+            return sensors[index].ReportResult;
+        }
+    }
+
+    private sealed class ReportGoneException() : COMException("The report went away.", unchecked((int)0x80004005));
+
+    private sealed class FakeSensor(string link, params FakeProcess[] processes) : IMFSensorActivityReport
+    {
+        public int ReportResult { get; init; }
+
+        public int ProcessCountResult { get; init; }
+
+        public int GetFriendlyName(IntPtr buffer, uint capacity, out uint written)
+        {
+            written = 0;
+            return 0;
+        }
+
+        public int GetSymbolicLink(IntPtr buffer, uint capacity, out uint written)
+        {
+            var chars = (link + "\0").ToCharArray();
+            Marshal.Copy(chars, 0, buffer, chars.Length);
+            written = (uint)chars.Length;
+            return 0;
+        }
+
+        public int GetProcessCount(out uint count)
+        {
+            count = (uint)processes.Length;
+            return ProcessCountResult;
+        }
+
+        public int GetProcessActivity(uint index, out IMFSensorProcessActivity activity)
+        {
+            activity = processes[index];
+            return processes[index].ActivityResult;
+        }
+    }
+
+    private sealed class FakeProcess(uint processId, bool streaming) : IMFSensorProcessActivity
+    {
+        public int ActivityResult { get; init; }
+
+        public int PidResult { get; init; }
+
+        public int StreamingResult { get; init; }
+
+        public int GetProcessId(out uint id)
+        {
+            id = processId;
+            return PidResult;
+        }
+
+        public int GetStreamingState(out bool state)
+        {
+            state = streaming;
+            return StreamingResult;
+        }
     }
 }

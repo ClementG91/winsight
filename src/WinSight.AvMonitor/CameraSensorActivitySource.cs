@@ -261,8 +261,10 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
     }
 
     /// <summary>The COM callback. It reads the report and never throws back into Media Foundation.</summary>
+    /// <remarks>Internal so tests can hand it a managed report: every release goes through
+    /// <see cref="ReleaseReport"/>, which leaves an object that is not a COM wrapper alone.</remarks>
     [ComVisible(true)]
-    private sealed class Callback(CameraSensorActivitySource owner) : IMFSensorActivitiesReportCallback
+    internal sealed class Callback(CameraSensorActivitySource owner) : IMFSensorActivitiesReportCallback
     {
         public int OnActivitiesReport(IMFSensorActivitiesReport report)
         {
@@ -285,7 +287,7 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
                         var link = ReadString((buffer, capacity) =>
                             (sensor.GetSymbolicLink(buffer, capacity, out var written), written));
                         var processes = Processes(sensor, ref complete);
-                        Marshal.ReleaseComObject(sensor);
+                        ReleaseReport(sensor);
                         if (link.Length == 0)
                         {
                             // Without its link the camera cannot be told from another: the report is
@@ -328,9 +330,17 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
                 {
                     processes.Add(new LiveCaptureSession(unchecked((int)processId), streaming));
                 }
-                Marshal.ReleaseComObject(activity);
+                ReleaseReport(activity);
             }
             return processes;
+        }
+
+        private static void ReleaseReport(object report)
+        {
+            if (Marshal.IsComObject(report))
+            {
+                Marshal.ReleaseComObject(report);
+            }
         }
     }
 
