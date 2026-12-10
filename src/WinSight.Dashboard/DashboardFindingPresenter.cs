@@ -141,6 +141,9 @@ public static class DashboardFindingPresenter
 
     private const string CoverageKind = "acquisitionCoverage";
 
+    /// <summary>The camera/mic line saying live uses are missing from the Windows consent store.</summary>
+    private const string ConsentStoreNotKeptKind = "consentStoreNotKept";
+
     /// <summary>The row that says part of the data could not be read.</summary>
     private static FindingPresentation IncompleteRead(LocalizationManager text) =>
         new(text["IncompleteReadTitle"], text["IncompleteReadDetail"]);
@@ -270,6 +273,12 @@ public static class DashboardFindingPresenter
         if (Field(item, "kind") == CoverageKind)
         {
             return IncompleteRead(text);
+        }
+        if (Field(item, "kind") == ConsentStoreNotKeptKind)
+        {
+            return new FindingPresentation(
+                text["ConsentStoreNotKeptTitle"],
+                text.Format("ConsentStoreNotKeptDetail", Field(item, "unrecordedLiveUses") ?? text["UnknownValue"]));
         }
         var title = SensorTitle(item, text);
         var path = SensorPath(item);

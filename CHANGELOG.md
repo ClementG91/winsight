@@ -1,3 +1,16 @@
+## Unreleased
+
+### Fixed
+
+- `av`, `av --watch` and the dashboard's camera/microphone alert saw nothing on Windows 11 builds 26200 and 26300:
+  since the October 2026 cumulative updates Windows no longer writes the consent store they read. They now also
+  read what is capturing right now: the microphone from the Core Audio sessions of every capture device, and the
+  camera from the Media Foundation activity monitor, each with the process id, without elevation. The consent
+  store is still read for history. A live use the consent store did not record says so once, as "Windows consent
+  store not kept". Each item says where it was seen (`source`) and, for a live use, its `pid`. The camera monitor
+  reports only when a camera is opened or released, so a camera already streaming when a one-shot `av` starts may
+  only show in `av --watch` and the dashboard.
+
 ## 0.16.2 - 2026-12-10
 
 ### Added

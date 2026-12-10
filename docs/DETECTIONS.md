@@ -167,9 +167,13 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
   `Tcpip\Parameters\DataBasePath` moves the file Windows uses, the relocation is reported and the
   hosts file is read from the new directory. A share, a relative path or a variable other than
   `%SystemRoot%`/`%windir%` is reported as relocated but not read.
-- **Camera and microphone evidence is what Windows' consent store records.** Access that bypasses
-  the capability broker (legacy DirectShow capture, a driver) leaves no consent-store record and is
-  not seen. Only class-level keyboard/mouse filter drivers are read, not per-device `Enum`
+- **Camera and microphone evidence is what Windows records and what is capturing now.** History is
+  the consent store, which Windows 11 builds 26200 and 26300 stopped writing with the October 2026
+  cumulative updates; a live use it missed raises "Windows consent store not kept". What is capturing
+  now comes from the Core Audio sessions of the capture devices (microphone) and the Media Foundation
+  camera activity monitor, which reports only when a camera is opened or released: a camera already
+  streaming when a one-shot `av` starts may be missed there and is seen by `av --watch`. Capture that
+  bypasses the audio engine or the camera frame server (a driver, a kernel-mode client) is not seen. Only class-level keyboard/mouse filter drivers are read, not per-device `Enum`
   instance filters or the HID class.
 - **Network usage is what Windows recorded, not a capture.** It holds totals per application, without
   addresses or content, for up to 60 days. Traffic through a VPN is counted twice, for the application

@@ -47,25 +47,45 @@ public sealed class AvWatchHost : IDisposable
 
     internal AvWatchHost(CameraMicMonitor? monitor, IReadOnlyList<TimeSpan>? restartDelays)
     {
-        // Production camera/mic watch is event-driven: a fresh consent-store change signal per Watch run
-        // wakes the loop the moment a device is turned on, with the 1 s poll kept as the fallback.
-        _monitor = monitor ?? new CameraMicMonitor(changeSignalFactory: () => new ConsentStoreChangeSignal());
+        // Production camera/mic watch is event-driven: a fresh change signal per Watch run (consent store,
+        // microphone sessions, camera reports) wakes the loop the moment a device is turned on, with the
+        // 1 s poll kept as the fallback. The live sources stay up across restarts and go with the host.
+        if (monitor is null)
+        {
+            _ownedSources = new CameraMicLiveSources();
+            _monitor = new CameraMicMonitor(_ownedSources.Reader, changeSignalFactory: _ownedSources.CreateChangeSignal);
+            _surfaces = CameraMicLiveSources.Surfaces;
+        }
+        else
+        {
+            _monitor = monitor;
+            _surfaces = ConsentStoreSurfaces;
+        }
         _restartDelays = restartDelays ?? [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(120)];
     }
+
+    /// <summary>Webcam and microphone in HKCU and HKLM: what an injected consent-store monitor reads.</summary>
+    private const int ConsentStoreSurfaces = 4;
+
+    private readonly CameraMicLiveSources? _ownedSources;
+    private readonly int _surfaces;
 
     /// <summary>Raised on the polling thread for a device activation/deactivation.</summary>
     public event EventHandler<DeviceEvent>? Detected;
 
     public AvWatchStatus Status => Volatile.Read(ref _status);
 
-    /// <summary>Four acquisition surfaces: webcam and microphone, in HKCU and HKLM.</summary>
+    /// <summary>
+    /// The acquisition surfaces: webcam and microphone in HKCU and HKLM, plus, in production, the microphone
+    /// sessions and the camera monitor.
+    /// </summary>
     public MonitorHealth Health(bool enabled)
     {
         var status = Status;
         return MonitorHealth.For("Camera/Mic", enabled,
             armed: status.IsRunning && status.HasSnapshot && status.Failure is null
-                ? Math.Clamp(4 - status.UnreadableSources, 0, 4) : 0,
-            requested: 4,
+                ? Math.Clamp(_surfaces - status.UnreadableSources, 0, _surfaces) : 0,
+            requested: _surfaces,
             lostObservations: status.UnreadableItems > 0 || status.NotificationFailures > 0);
     }
 
@@ -238,5 +258,6 @@ public sealed class AvWatchHost : IDisposable
         {
             _ = worker.Join(TimeSpan.FromSeconds(2));
         }
+        _ownedSources?.Dispose();
     }
 }

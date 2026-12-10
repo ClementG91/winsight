@@ -271,6 +271,8 @@
   <data name="SensorMicrophone" xml:space="preserve"><value>Microphone</value></data>
   <data name="SensorItemTitle" xml:space="preserve"><value>{0}/{1}</value></data>
   <data name="SensorInUseNow" xml:space="preserve"><value>In use now</value></data>
+  <data name="ConsentStoreNotKeptTitle" xml:space="preserve"><value>Windows consent store not kept</value></data>
+  <data name="ConsentStoreNotKeptDetail" xml:space="preserve"><value>{0} live use(s) missing from the Windows consent store: on Windows 11 26200 and later its history stops at the last use it recorded. Live uses are still seen.</value></data>
   <data name="SensorLeftOpen" xml:space="preserve"><value>No stop recorded since {0}, before Windows last started: probably a leftover record</value></data>
   <data name="SensorLastUsed" xml:space="preserve"><value>Last used: {0}</value></data>
   <data name="SensorStartUnknown" xml:space="preserve"><value>start not recorded</value></data>
