@@ -1,4 +1,4 @@
-## Unreleased
+## 0.16.2 - 2026-12-10
 
 ### Added
 
@@ -33,6 +33,11 @@
   local application data is moved to a full 64 MB volume. The gate checks four things: the real dashboard
   reports Guardian as degraded, still shows a new arrival on screen, never saves a baseline that would
   acknowledge an undelivered notice, and delivers everything exactly once after the space comes back.
+
+The CI-built x64 artifact of `80fefce` (WS-53 and RB-02) passed all 31 gates of the single-VM x64 Hyper-V
+campaign, including upgrade from published v0.16.1, and the new gate 19 on the same bytes. E3, merged after,
+is covered by CI only, and the published bytes are not qualified byte for byte; see
+[the record](docs/validation/2026-12-10-v0.16.2-x64-qualification-80fefce.md).
 
 ## 0.16.1 - 2026-12-07
 
