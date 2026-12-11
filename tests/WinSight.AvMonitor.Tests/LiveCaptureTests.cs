@@ -82,6 +82,51 @@ public sealed class LiveCaptureTests
         Assert.True(usage.Active);
     }
 
+    // A camera report is kept for as long as the camera is in use, by pid. A pid is given to another
+    // process once its owner exits; the start time seen with the report tells them apart.
+
+    [Theory]
+    [InlineData(@"C:\Tools\other.exe")] // the pid now belongs to an unrelated program
+    [InlineData(Recorder)] // the same program, started again under the same pid
+    public void APidNowHeldByAnotherProcessIsNotTheOneSeenCapturing(string imageNow)
+    {
+        var camera = new FakeSource(DeviceKind.Webcam, CapabilityStore.CameraSensor,
+            new LiveCaptureSession(10, Capturing: true) { Start = new ProcessStartBinding(100) });
+        var resolver = new FakeResolver { [10] = new(imageNow, null) { StartTicks = 200 } };
+
+        var read = new LiveCaptureReader([camera], resolver, () => Now).ReadWithProvenance();
+
+        Assert.Empty(read.Items);
+        Assert.True(read.IsComplete);
+    }
+
+    [Fact]
+    public void TheProcessSeenCapturingIsNamedWhileItStillHoldsItsPid()
+    {
+        var camera = new FakeSource(DeviceKind.Webcam, CapabilityStore.CameraSensor,
+            new LiveCaptureSession(10, Capturing: true) { Start = new ProcessStartBinding(100) });
+        var resolver = new FakeResolver { [10] = new(Recorder, null) { StartTicks = 100 } };
+
+        var usage = Assert.Single(new LiveCaptureReader([camera], resolver, () => Now).ReadWithProvenance().Items);
+
+        Assert.Equal((Recorder, (int?)10), (usage.App, usage.ProcessId));
+    }
+
+    [Theory]
+    [InlineData(null, 100L)] // its start could not be read when it was seen
+    [InlineData(100L, null)] // its start cannot be read now
+    public void AProcessWhoseIdentityCannotBeConfirmedIsNotNamed(long? seen, long? now)
+    {
+        var camera = new FakeSource(DeviceKind.Webcam, CapabilityStore.CameraSensor,
+            new LiveCaptureSession(10, Capturing: true) { Start = new ProcessStartBinding(seen) });
+        var resolver = new FakeResolver { [10] = new(Recorder, null) { StartTicks = now } };
+
+        var usage = Assert.Single(new LiveCaptureReader([camera], resolver, () => Now).ReadWithProvenance().Items);
+
+        Assert.Equal(LiveCaptureReader.UnidentifiedApp(10), usage.App);
+        Assert.True(usage.Active);
+    }
+
     [Fact]
     public void SeveralProcessesOfOneAppAreOneUsageWithoutASinglePid()
     {

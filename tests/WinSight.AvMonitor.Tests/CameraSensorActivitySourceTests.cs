@@ -54,6 +54,42 @@ public sealed class CameraSensorActivitySourceTests
     }
 
     [Fact]
+    public void AReportRecordsWhenTheProcessItNamesStarted()
+    {
+        using var source = new CameraSensorActivitySource(_ => true, live: false, processStart: pid => pid * 1000L);
+        var callback = new CameraSensorActivitySource.Callback(source);
+
+        callback.OnActivitiesReport(new FakeReport(new FakeSensor(FrontCamera, new FakeProcess(10, streaming: true))));
+
+        Assert.Equal(new ProcessStartBinding(10_000), Assert.Single(source.Read().Sessions).Start);
+    }
+
+    [Fact]
+    public void AStartThatCannotBeReadIsKeptAsUnknownNotLeftOut()
+    {
+        using var source = new CameraSensorActivitySource(_ => true, live: false, processStart: _ => null);
+        var callback = new CameraSensorActivitySource.Callback(source);
+
+        callback.OnActivitiesReport(new FakeReport(new FakeSensor(FrontCamera, new FakeProcess(10, streaming: true))));
+
+        Assert.Equal(new ProcessStartBinding(null), Assert.Single(source.Read().Sessions).Start);
+    }
+
+    [Fact]
+    public void ALaterReportForTheSamePidRecordsTheNewProcess()
+    {
+        var start = 100L;
+        using var source = new CameraSensorActivitySource(_ => true, live: false, processStart: _ => start);
+        var callback = new CameraSensorActivitySource.Callback(source);
+        callback.OnActivitiesReport(new FakeReport(new FakeSensor(FrontCamera, new FakeProcess(10, streaming: true))));
+
+        start = 200; // the first process exited without a report; another got its pid and opened the camera
+        callback.OnActivitiesReport(new FakeReport(new FakeSensor(FrontCamera, new FakeProcess(10, streaming: true))));
+
+        Assert.Equal(new ProcessStartBinding(200), Assert.Single(source.Read().Sessions).Start);
+    }
+
+    [Fact]
     public void AProcessThatHasExitedIsNotStillUsingTheCamera()
     {
         // A stop Media Foundation never reported must not leave the camera "in use" forever.

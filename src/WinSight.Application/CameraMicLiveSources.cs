@@ -21,13 +21,17 @@ public sealed class CameraMicLiveSources : IDisposable
     /// <summary>How long a one-shot read waits for the camera monitor's first report.</summary>
     public static readonly TimeSpan CameraSettle = TimeSpan.FromSeconds(1.5);
 
-    private readonly CameraSensorActivitySource _camera = new();
+    private readonly CameraSensorActivitySource _camera;
 
     public CameraMicLiveSources()
     {
+        var inspector = new Win32ProcessInspector();
+        // The camera monitor keeps a report until the next one; each process it names is bound to its
+        // start time when seen, so a pid given to another process meanwhile is not taken for it.
+        _camera = new CameraSensorActivitySource(pid => inspector.Capture(pid)?.StartTimestampUtcTicks);
         Reader = new CompositeCapabilityAccessReader(
             new CapabilityAccessReader(),
-            new LiveCaptureReader([new AudioCaptureSessionSource(), _camera], new Win32CaptureProcessResolver()));
+            new LiveCaptureReader([new AudioCaptureSessionSource(), _camera], new Win32CaptureProcessResolver(inspector)));
     }
 
     /// <summary>The consent store and the live sources, read as one. Reuse it across reads.</summary>
@@ -65,8 +69,15 @@ public sealed class Win32CaptureProcessResolver : ICaptureProcessResolver
             return null; // no single owner (a shared session) or the idle process
         }
         var identity = _inspector.Capture(processId);
-        return identity is null || string.IsNullOrEmpty(identity.ImagePath)
-            ? null
-            : new CaptureProcessIdentity(identity.ImagePath, ProcessPackageFamily.Of(processId));
+        if (identity is null || string.IsNullOrEmpty(identity.ImagePath))
+        {
+            return null;
+        }
+        var family = ProcessPackageFamily.Of(processId);
+        // The package is read in a second call: it belongs to this process only if the pid still names
+        // the process that started then.
+        return _inspector.Capture(processId)?.StartTimestampUtcTicks == identity.StartTimestampUtcTicks
+            ? new CaptureProcessIdentity(identity.ImagePath, family) { StartTicks = identity.StartTimestampUtcTicks }
+            : null;
     }
 }

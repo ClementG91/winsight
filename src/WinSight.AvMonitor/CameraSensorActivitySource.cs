@@ -29,6 +29,7 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
     private readonly AutoResetEvent _changed = new(false);
     private readonly ManualResetEvent _reported = new(false);
     private readonly Func<int, bool> _isRunning;
+    private readonly Func<int, long?>? _processStart;
     private Callback? _callback;
     private IMFSensorActivityMonitor? _monitor;
     private bool _mfStarted;
@@ -43,10 +44,21 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
     {
     }
 
+    /// <summary>A source that records when each process it sees started, so a reused pid is told apart.</summary>
+    /// <param name="processStart">
+    /// The start of a running process as a Windows file time (UTC), or null when it cannot be read. Called
+    /// on the monitor's callback thread for each process a report names: it must stay cheap (no hashing).
+    /// </param>
+    public CameraSensorActivitySource(Func<int, long?> processStart)
+        : this(IsRunning, live: true, processStart)
+    {
+    }
+
     /// <summary>A source fed only through <see cref="Apply"/>, for tests: Media Foundation is never touched.</summary>
-    internal CameraSensorActivitySource(Func<int, bool> isRunning, bool live)
+    internal CameraSensorActivitySource(Func<int, bool> isRunning, bool live, Func<int, long?>? processStart = null)
     {
         _isRunning = isRunning;
+        _processStart = processStart;
         _live = live;
     }
 
@@ -289,7 +301,7 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
                         }
                         var link = ReadString((buffer, capacity) =>
                             (sensor.GetSymbolicLink(buffer, capacity, out var written), written));
-                        var processes = Processes(sensor, ref complete);
+                        var processes = Processes(sensor, owner._processStart, ref complete);
                         ReleaseReport(sensor);
                         if (link.Length == 0)
                         {
@@ -310,7 +322,8 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
             return SOk;
         }
 
-        private static List<LiveCaptureSession> Processes(IMFSensorActivityReport sensor, ref bool complete)
+        private static List<LiveCaptureSession> Processes(
+            IMFSensorActivityReport sensor, Func<int, long?>? processStart, ref bool complete)
         {
             var processes = new List<LiveCaptureSession>();
             if (sensor.GetProcessCount(out var count) < 0)
@@ -331,11 +344,29 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
                 }
                 else
                 {
-                    processes.Add(new LiveCaptureSession(unchecked((int)processId), streaming));
+                    var pid = unchecked((int)processId);
+                    // Read as the report arrives, while the process it names is the one holding the pid.
+                    processes.Add(new LiveCaptureSession(pid, streaming)
+                    {
+                        Start = processStart is null ? null : new ProcessStartBinding(StartOf(processStart, pid)),
+                    });
                 }
                 ReleaseReport(activity);
             }
             return processes;
+        }
+
+        /// <summary>The start the caller reads, or null when it cannot: an observation is never dropped for it.</summary>
+        private static long? StartOf(Func<int, long?> processStart, int processId)
+        {
+            try
+            {
+                return processStart(processId);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            {
+                return null;
+            }
         }
 
         private static void ReleaseReport(object report)
