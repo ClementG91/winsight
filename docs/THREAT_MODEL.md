@@ -246,8 +246,12 @@ as follows.
   script address is never opened. Passwords in a proxy address are masked when they are read.
 - **A remote-access setting written to look safe.** The reader takes what the registry says, as Windows
   applies it: a policy over the local value, and a missing value as Windows' own default. Values are
-  numbers compared with known ones; an unknown one is shown as it is and judged on nothing. Who may
-  connect is not read.
+  numbers compared with known ones; an unknown one is shown as it is and judged on nothing. Who may sign
+  in through Remote Desktop is read (the members of Remote Desktop Users, from the local account
+  database); the accounts WinRM, OpenSSH and Remote Assistance accept are not. Whether WinRM and the
+  OpenSSH server run now is asked of the service manager, read only; a service set to start by hand is
+  not called off unless it is proven stopped. A running service still does not prove that a connection
+  can get through the firewall.
 - **An untrusted path from File Explorer.** The signature verb's argument is validated as an ordinary
   local file before anything opens it: a UNC path (which would authenticate to a share) or a device
   path is refused.

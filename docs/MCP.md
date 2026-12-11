@@ -172,7 +172,7 @@ The `av` scanner asks Windows for the readable name of Store apps (`appName`). I
 name, so it can imitate another app: `packageFamily` is the identifier to rely on.
 The `netconfig` scanner reads the registry and contacts nothing. Passwords in a proxy address are masked
 before they reach the report, with or without `includeSensitive`.
-The `remote` scanner reads the registry only; it holds no command line, so `includeSensitive` changes nothing in it.
+The `remote` scanner reads the registry, the members of the Remote Desktop Users group and whether the WinRM and OpenSSH services run now (read only, as `sc.exe query`); it holds no command line, so `includeSensitive` changes nothing in it.
 `winsight_alerts` reads WinSight's own journal rather than scanning, so it is not queued
 behind a running scan; it has a bound of its own.
 

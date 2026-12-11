@@ -1,5 +1,9 @@
 # Production readiness
 
+**This page is the authoritative statement of what each release is qualified for.** The audit
+(`AUDIT.md`), the roadmap, the design notes and the dated records under `validation/` keep their
+historical scope; where they disagree with the table below, the table is current.
+
 Current corrections, recovery decisions and final-byte qualification limits are tracked in the
 [October 5 regression record](validation/2026-10-05-readiness-regressions.md), with the original
 [October 3 audit matrix](validation/2026-10-03-readiness-remediation.md) and

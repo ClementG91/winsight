@@ -172,7 +172,14 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
   cumulative updates; a live use it missed raises "Windows consent store not kept". What is capturing
   now comes from the Core Audio sessions of the capture devices (microphone) and the Media Foundation
   camera activity monitor. A one-shot `av` waits up to 1.5 s for that monitor's first report, which names a
-  camera already streaming and its process; with no camera in use none arrives. Capture that
+  camera already streaming and its process; with no camera in use none arrives. The 1.5 s is a measured
+  heuristic, not a guarantee: a report later than that is missed by a one-shot `av`, though `av --watch`
+  and the dashboard see it. A microphone captured in exclusive mode has no shared-mode session and is
+  seen only through the consent store, where Windows still writes it. A camera use is named after the
+  process that was capturing when the report arrived, bound to its start time: if that process has gone
+  and its pid belongs to another, the use is dropped; if its identity cannot be confirmed, it is shown as
+  an unidentified process. What has been checked by hand is in
+  [the live detection matrix](validation/AV_LIVE_MATRIX.md). Capture that
   bypasses the audio engine or the camera frame server (a driver, a kernel-mode client) is not seen. Only class-level keyboard/mouse filter drivers are read, not per-device `Enum`
   instance filters or the HID class.
 - **Network usage is what Windows recorded, not a capture.** It holds totals per application, without

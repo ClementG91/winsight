@@ -1,5 +1,10 @@
 # WinSight Deep Audit
 
+> **Document historique.** Cet audit décrit l'état de septembre 2026 (v0.13.0 à v0.14.0) et ses mises à
+> jour datées. Ses métriques, priorités et points « à requalifier » ne sont pas l'état actuel : WS-53,
+> par exemple, a depuis été qualifié sur les fichiers publiés de v0.16.2. L'état courant, version par
+> version, est dans [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md), qui fait foi.
+
 | | |
 |---|---|
 | Date | 2026-09-21, mis à jour du 23 au 26 septembre |

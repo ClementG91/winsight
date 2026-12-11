@@ -3,6 +3,10 @@
 Where WinSight came from, what is deliberately not built, and what is next. This is the development
 narrative that used to live in the README; the README is now a product page.
 
+> This page mixes what was planned with what shipped, as it was written at the time. What a release
+> actually contains is in the [CHANGELOG](../CHANGELOG.md), and what has been qualified, release by
+> release, is in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md), which is authoritative.
+
 ## Why this exists
 
 Windows has no equivalent of Objective-See: a coherent family of free, open-source, transparent

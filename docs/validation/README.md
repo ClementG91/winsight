@@ -7,6 +7,9 @@ this project a whole qualification cycle.
 
 Start with [`VM_QUALIFICATION_KIT.md`](VM_QUALIFICATION_KIT.md) to reproduce any of these.
 
+Camera and microphone detection cannot be proven on a VM without devices; it is checked by hand
+with [`AV_LIVE_MATRIX.md`](AV_LIVE_MATRIX.md), where every row not run stays `NOT_RUN`.
+
 ## Latest x64 campaign
 
 | Scope | Result | Candidate | CI run | Record |
