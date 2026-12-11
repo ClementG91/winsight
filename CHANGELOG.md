@@ -1,5 +1,16 @@
 ## Unreleased
 
+### Security
+
+- The bundled .NET runtime moves to 10.0.16 (SDK 10.0.405), the December 2026 security update, and the pinned
+  `Microsoft.Extensions.*`, `System.Management`, `System.Diagnostics.EventLog` and `System.Security.Cryptography.Pkcs`
+  packages to 10.0.16 with it.
+
+### Changed
+
+- `ModelContextProtocol` 2.4.1, which fixes three serialization bugs of 2.4.0 (annotated content blocks,
+  schema-required `null` properties, doubly encoded sampling media). Microsoft.NET.Test.Sdk 18.13.0 for the tests.
+
 ### Validation
 
 - The published v0.16.2 x64 release assets passed all 32 distinct gates of the x64 Hyper-V campaign on
