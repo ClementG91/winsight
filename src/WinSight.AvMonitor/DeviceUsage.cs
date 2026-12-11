@@ -1,10 +1,30 @@
 namespace WinSight.AvMonitor;
 
-/// <summary>Which CapabilityAccessManager consent store an observation came from.</summary>
+/// <summary>Where an observation of a capture device came from.</summary>
 public enum CapabilityStore
 {
+    /// <summary>The CapabilityAccessManager consent store of the signed-in user (HKCU).</summary>
     CurrentUser,
+
+    /// <summary>The machine-wide CapabilityAccessManager consent store (HKLM).</summary>
     LocalMachine,
+
+    /// <summary>A live Core Audio capture session: the process is recording from a microphone now.</summary>
+    AudioSession,
+
+    /// <summary>A live Media Foundation sensor report: the process is streaming from a camera now.</summary>
+    CameraSensor,
+}
+
+/// <summary>What a <see cref="CapabilityStore"/> is.</summary>
+public static class CapabilityStores
+{
+    /// <summary>
+    /// True for the Windows consent store, which keeps a start/stop history; false for the live sources,
+    /// which only say what is capturing right now.
+    /// </summary>
+    public static bool IsConsentStore(this CapabilityStore store) =>
+        store is CapabilityStore.CurrentUser or CapabilityStore.LocalMachine;
 }
 
 /// <summary>A privacy-sensitive capture device WinSight watches.</summary>
@@ -36,4 +56,10 @@ public sealed record DeviceUsage(
 {
     /// <summary>The consent store this observation was read from; null when the reader does not say.</summary>
     public CapabilityStore? Store { get; init; }
+
+    /// <summary>
+    /// The one process a live source saw capturing, when exactly one was seen. The consent store never
+    /// knows it; null there and whenever several processes of the app capture at once.
+    /// </summary>
+    public int? ProcessId { get; init; }
 }

@@ -329,6 +329,29 @@ public sealed class DashboardFindingPresenterTests
             Assert.Equal(expected, DashboardFindingPresenter.Present(tool, item, text).Title);
         });
 
+    /// <summary>
+    /// The line saying Windows no longer keeps its consent store is not a device use: drawn as one it
+    /// read "Microphone, last used: unknown".
+    /// </summary>
+    [Theory]
+    [InlineData("en", "Windows consent store not kept", "2 live use(s)")]
+    [InlineData("fr", "Registre de consentement de Windows non tenu", "2 utilisation(s) en direct")]
+    [InlineData("es", "Registro de consentimiento de Windows no actualizado", "2 uso(s) en directo")]
+    public void AStaleConsentStoreIsNotDrawnAsADeviceUse(string culture, string title, string count) =>
+        WithCulture(culture, text =>
+        {
+            var item = Item(Severity.Unverified, new()
+            {
+                ["kind"] = "consentStoreNotKept",
+                ["unrecordedLiveUses"] = "2",
+            });
+
+            var result = DashboardFindingPresenter.Present("camera-mic", item, text);
+
+            Assert.Equal(title, result.Title);
+            Assert.StartsWith(count, result.Detail, StringComparison.Ordinal);
+        });
+
     [Theory]
     [InlineData("en", "No stop recorded since")]
     [InlineData("fr", "Aucun arrêt enregistré depuis le")]

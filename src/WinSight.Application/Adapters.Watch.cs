@@ -23,7 +23,8 @@ public static partial class Adapters
         // Event driven: a consent-store change is read at once, with the poll as the fallback.
         var locator = new CaptureDeviceProcessLocator(new RunningImageSource(), new Win32ProcessInspector());
         var names = new PackageNameResolver(new InstalledPackageNameSource());
-        new CameraMicMonitor(changeSignalFactory: () => new ConsentStoreChangeSignal()).Watch(OnEvent, cts.Token);
+        using var sources = new CameraMicLiveSources();
+        new CameraMicMonitor(sources.Reader, changeSignalFactory: sources.CreateChangeSignal).Watch(OnEvent, cts.Token);
         return 0;
 
         void OnEvent(DeviceEvent e)

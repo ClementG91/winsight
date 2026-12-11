@@ -1,0 +1,361 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+using static WinSight.AvMonitor.MediaFoundationSensorInterop;
+
+namespace WinSight.AvMonitor;
+
+/// <summary>
+/// Which processes are streaming from a camera now, from the Media Foundation sensor activity monitor.
+/// Documented, read-only and available without elevation.
+/// </summary>
+/// <remarks>
+/// <para>The monitor pushes reports; it does not answer a question. This source keeps the last report of
+/// every camera and answers <see cref="Read"/> from that state, so it has to be started and kept running.
+/// Measured on Windows 11 build 26300: with a camera already streaming (Windows Camera on a Phone Link
+/// virtual camera), a report naming it and its process arrives soon after start, as Microsoft's documented
+/// "is the camera in use" pattern expects; with no camera in use, none arrives until the next activity. A
+/// one-shot reader therefore waits briefly with <see cref="WaitForReport"/>, and silence after that wait
+/// means no camera is streaming.</para>
+/// <para>A process that opens a camera without streaming (device enumeration does that) is reported with
+/// <see cref="LiveCaptureSession.Capturing"/> false. A process that has exited is dropped at read time, so
+/// a stop that was never reported cannot leave a camera "in use" forever.</para>
+/// </remarks>
+public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
+{
+    private readonly Lock _gate = new();
+    private readonly Lock _startGate = new();
+    private readonly Dictionary<string, IReadOnlyList<LiveCaptureSession>> _bySensor = new(StringComparer.OrdinalIgnoreCase);
+    private readonly AutoResetEvent _changed = new(false);
+    private readonly ManualResetEvent _reported = new(false);
+    private readonly Func<int, bool> _isRunning;
+    private Callback? _callback;
+    private IMFSensorActivityMonitor? _monitor;
+    private bool _mfStarted;
+    private bool _failed;
+    private bool _disposed;
+
+    private readonly bool _live;
+    private bool _startedWithoutMonitor;
+
+    public CameraSensorActivitySource()
+        : this(IsRunning, live: true)
+    {
+    }
+
+    /// <summary>A source fed only through <see cref="Apply"/>, for tests: Media Foundation is never touched.</summary>
+    internal CameraSensorActivitySource(Func<int, bool> isRunning, bool live)
+    {
+        _isRunning = isRunning;
+        _live = live;
+    }
+
+    public DeviceKind Kind => DeviceKind.Webcam;
+
+    public CapabilityStore Store => CapabilityStore.CameraSensor;
+
+    /// <summary>True while the monitor is running and every report so far could be read.</summary>
+    public bool IsMonitoring
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return (_monitor is not null || _startedWithoutMonitor) && !_failed && !_disposed;
+            }
+        }
+    }
+
+    /// <summary>Starts the monitor if it is not running. Returns false when Media Foundation cannot monitor here.</summary>
+    /// <remarks>
+    /// Media Foundation is called under a start lock of its own, not the state lock its callback takes:
+    /// a report delivered while <c>Start</c> is still running must not wait for it.
+    /// </remarks>
+    public bool Start()
+    {
+        lock (_startGate)
+        {
+            lock (_gate)
+            {
+                if (_disposed)
+                {
+                    return false; // a read racing disposal is a source not read, not a crash
+                }
+                if (_monitor is not null || _startedWithoutMonitor)
+                {
+                    return true;
+                }
+                if (!_live)
+                {
+                    _startedWithoutMonitor = true;
+                    return true;
+                }
+            }
+            var monitor = StartMonitor();
+            lock (_gate)
+            {
+                if (monitor is null || _disposed)
+                {
+                    _failed = true;
+                    if (monitor is not null)
+                    {
+                        StopAndRelease(monitor); // disposed meanwhile: Dispose found no monitor to stop
+                    }
+                    return false;
+                }
+                _monitor = monitor;
+                _failed = false;
+                return true;
+            }
+        }
+    }
+
+    /// <summary>Starts Media Foundation and a running monitor; null when this machine cannot monitor.</summary>
+    private IMFSensorActivityMonitor? StartMonitor()
+    {
+        try
+        {
+            if (!_mfStarted)
+            {
+                _mfStarted = MFStartup(MfVersion, MfStartupLite) >= 0;
+            }
+            _callback ??= new Callback(this);
+            if (MFCreateSensorActivityMonitor(_callback, out var monitor) < 0)
+            {
+                return null;
+            }
+            if (monitor.Start() < 0)
+            {
+                Marshal.ReleaseComObject(monitor);
+                return null;
+            }
+            return monitor;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException
+                                     or COMException or InvalidCastException)
+        {
+            // Windows N editions ship without Media Foundation; there is then no camera monitor.
+            return null;
+        }
+    }
+
+    private static void StopAndRelease(IMFSensorActivityMonitor monitor)
+    {
+        try
+        {
+            _ = monitor.Stop(); // a failure means it is already stopped
+        }
+        catch (COMException)
+        {
+            // Already gone.
+        }
+        Marshal.ReleaseComObject(monitor);
+    }
+
+    /// <summary>Waits up to <paramref name="timeout"/> for a first report, for a reader that looks once.</summary>
+    public void WaitForReport(TimeSpan timeout) => _reported.WaitOne(timeout);
+
+    public LiveCaptureRead Read()
+    {
+        if (!Start())
+        {
+            return LiveCaptureRead.Unavailable;
+        }
+        List<LiveCaptureSession> sessions;
+        lock (_gate)
+        {
+            if (_failed)
+            {
+                return LiveCaptureRead.Unavailable;
+            }
+            sessions = [.. _bySensor.Values.SelectMany(s => s)];
+        }
+        return new LiveCaptureRead([.. sessions.Where(s => _isRunning(s.ProcessId))]);
+    }
+
+    /// <summary>A change signal over this source, for the watch loop. Disposing it leaves the source running.</summary>
+    public IChangeSignal CreateChangeSignal() => new Signal(this);
+
+    /// <summary>Applies one sensor report. Internal so the state handling can be tested without a camera.</summary>
+    internal void Apply(string sensor, IReadOnlyList<LiveCaptureSession> processes)
+    {
+        lock (_gate)
+        {
+            if (processes.Count == 0)
+            {
+                _bySensor.Remove(sensor);
+            }
+            else
+            {
+                _bySensor[sensor] = processes;
+            }
+        }
+        SetQuietly(_changed);
+        SetQuietly(_reported);
+    }
+
+    /// <summary>Records whether the last report could be read in full. A later good report recovers.</summary>
+    internal void MarkReport(bool complete)
+    {
+        lock (_gate)
+        {
+            _failed = !complete;
+        }
+        SetQuietly(_changed);
+    }
+
+    private static bool IsRunning(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return !process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false; // no such process
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return true; // running but not openable: still a use
+        }
+    }
+
+    private static void SetQuietly(EventWaitHandle handle)
+    {
+        try
+        {
+            handle.Set();
+        }
+        catch (ObjectDisposedException)
+        {
+            // A report that arrived during disposal.
+        }
+    }
+
+    public void Dispose()
+    {
+        IMFSensorActivityMonitor? monitor;
+        bool mfStarted;
+        lock (_startGate) // after any Start in progress, so Media Foundation is not shut down under it
+        {
+            lock (_gate)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+                _disposed = true;
+                monitor = _monitor;
+                _monitor = null;
+                mfStarted = _mfStarted;
+            }
+        }
+        if (monitor is not null)
+        {
+            StopAndRelease(monitor);
+        }
+        if (mfStarted)
+        {
+            _ = MFShutdown(); // nothing to do on failure: the process keeps no Media Foundation work
+        }
+        _changed.Dispose();
+        _reported.Dispose();
+    }
+
+    /// <summary>The COM callback. It reads the report and never throws back into Media Foundation.</summary>
+    /// <remarks>Internal so tests can hand it a managed report: every release goes through
+    /// <see cref="ReleaseReport"/>, which leaves an object that is not a COM wrapper alone.</remarks>
+    [ComVisible(true)]
+    internal sealed class Callback(CameraSensorActivitySource owner) : IMFSensorActivitiesReportCallback
+    {
+        public int OnActivitiesReport(IMFSensorActivitiesReport report)
+        {
+            var complete = true;
+            try
+            {
+                if (report.GetCount(out var count) < 0)
+                {
+                    complete = false;
+                }
+                else
+                {
+                    for (uint i = 0; i < count; i++)
+                    {
+                        if (report.GetActivityReport(i, out var sensor) < 0)
+                        {
+                            complete = false;
+                            continue;
+                        }
+                        var link = ReadString((buffer, capacity) =>
+                            (sensor.GetSymbolicLink(buffer, capacity, out var written), written));
+                        var processes = Processes(sensor, ref complete);
+                        ReleaseReport(sensor);
+                        if (link.Length == 0)
+                        {
+                            // Without its link the camera cannot be told from another: the report is
+                            // incomplete (a gap) rather than one camera's state written over another's.
+                            complete = false;
+                            continue;
+                        }
+                        owner.Apply(link, processes);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is COMException or InvalidCastException or InvalidComObjectException)
+            {
+                complete = false;
+            }
+            owner.MarkReport(complete);
+            return SOk;
+        }
+
+        private static List<LiveCaptureSession> Processes(IMFSensorActivityReport sensor, ref bool complete)
+        {
+            var processes = new List<LiveCaptureSession>();
+            if (sensor.GetProcessCount(out var count) < 0)
+            {
+                complete = false;
+                return processes;
+            }
+            for (uint k = 0; k < count; k++)
+            {
+                if (sensor.GetProcessActivity(k, out var activity) < 0)
+                {
+                    complete = false;
+                    continue;
+                }
+                if (activity.GetProcessId(out var processId) < 0 || activity.GetStreamingState(out var streaming) < 0)
+                {
+                    complete = false;
+                }
+                else
+                {
+                    processes.Add(new LiveCaptureSession(unchecked((int)processId), streaming));
+                }
+                ReleaseReport(activity);
+            }
+            return processes;
+        }
+
+        private static void ReleaseReport(object report)
+        {
+            if (Marshal.IsComObject(report))
+            {
+                Marshal.ReleaseComObject(report);
+            }
+        }
+    }
+
+    private sealed class Signal(CameraSensorActivitySource source) : IChangeSignal
+    {
+        public bool IsObserving => source.IsMonitoring;
+
+        public WaitHandle? Start() => source.Start() ? source._changed : null;
+
+        public void Dispose()
+        {
+            // The source belongs to its owner and keeps monitoring between watch runs.
+        }
+    }
+}

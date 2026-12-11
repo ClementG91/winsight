@@ -268,6 +268,8 @@
   <data name="SensorMicrophone" xml:space="preserve"><value>Microphone</value></data>
   <data name="SensorItemTitle" xml:space="preserve"><value>{0}/{1}</value></data>
   <data name="SensorInUseNow" xml:space="preserve"><value>Utilisé actuellement</value></data>
+  <data name="ConsentStoreNotKeptTitle" xml:space="preserve"><value>Registre de consentement de Windows non tenu</value></data>
+  <data name="ConsentStoreNotKeptDetail" xml:space="preserve"><value>{0} utilisation(s) en direct absente(s) du registre de consentement de Windows : sur Windows 11 26200 et suivants, son historique s’arrête à la dernière utilisation enregistrée. Les utilisations en direct restent détectées.</value></data>
   <data name="SensorLeftOpen" xml:space="preserve"><value>Aucun arrêt enregistré depuis le {0}, avant le dernier démarrage de Windows : probablement une trace restée ouverte</value></data>
   <data name="SensorLastUsed" xml:space="preserve"><value>Dernière utilisation : {0}</value></data>
   <data name="SensorStartUnknown" xml:space="preserve"><value>début non enregistré</value></data>

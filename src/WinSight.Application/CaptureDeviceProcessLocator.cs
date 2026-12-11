@@ -79,10 +79,20 @@ public sealed class CaptureDeviceProcessLocator
     private readonly IRunningImageSource _processes;
     private readonly IProcessInspector _inspector;
 
+    private readonly Func<int, string?> _packageFamilyOf;
+
     public CaptureDeviceProcessLocator(IRunningImageSource processes, IProcessInspector inspector)
+        : this(processes, inspector, ProcessPackageFamily.Of)
+    {
+    }
+
+    /// <summary>Creates a locator with its own package family lookup, for tests.</summary>
+    internal CaptureDeviceProcessLocator(
+        IRunningImageSource processes, IProcessInspector inspector, Func<int, string?> packageFamilyOf)
     {
         _processes = processes ?? throw new ArgumentNullException(nameof(processes));
         _inspector = inspector ?? throw new ArgumentNullException(nameof(inspector));
+        _packageFamilyOf = packageFamilyOf ?? throw new ArgumentNullException(nameof(packageFamilyOf));
     }
 
     /// <summary>Finds the running processes behind <paramref name="usage"/>.</summary>
@@ -93,6 +103,15 @@ public sealed class CaptureDeviceProcessLocator
         {
             return new CaptureDeviceProcessMatch(DeviceProcessResolution.NotRunning, [],
                 usage.Packaged ? "no package family recorded" : "no image path recorded");
+        }
+
+        // A live source names the process it saw. It is taken only after the same checks the search
+        // applies: still running with the image (or package) of the app, so a pid recycled to another
+        // program in between falls through to the search instead of being offered as the device user.
+        if (usage.ProcessId is { } pid && Confirm(usage, pid) is { } seen)
+        {
+            return new CaptureDeviceProcessMatch(DeviceProcessResolution.Resolved, [seen],
+                "the process a live source saw using the device");
         }
 
         Func<RunningImage, bool> belongs = usage.Packaged
@@ -130,5 +149,20 @@ public sealed class CaptureDeviceProcessLocator
                     ? $"{matched.Count} running processes belong to this package"
                     : $"{matched.Count} running processes share this image"),
         };
+    }
+
+    /// <summary>The process with this pid when it is still the app of <paramref name="usage"/>; otherwise null.</summary>
+    private CaptureDeviceProcess? Confirm(DeviceUsage usage, int pid)
+    {
+        var identity = _inspector.Capture(pid);
+        if (identity is null || string.IsNullOrEmpty(identity.ImagePath))
+        {
+            return null;
+        }
+        var isTheApp = usage.Packaged
+            ? string.Equals(_packageFamilyOf(pid), usage.App, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(identity.ImagePath, RuntimeBrokerPath, StringComparison.OrdinalIgnoreCase)
+            : string.Equals(identity.ImagePath, usage.App, StringComparison.OrdinalIgnoreCase);
+        return isTheApp ? new CaptureDeviceProcess(identity, identity.ImagePath) : null;
     }
 }

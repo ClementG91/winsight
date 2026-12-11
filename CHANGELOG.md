@@ -11,6 +11,17 @@
 - `ModelContextProtocol` 2.4.1, which fixes three serialization bugs of 2.4.0 (annotated content blocks,
   schema-required `null` properties, doubly encoded sampling media). Microsoft.NET.Test.Sdk 18.13.0 for the tests.
 
+### Fixed
+
+- `av`, `av --watch` and the dashboard's camera/microphone alert saw nothing on Windows 11 builds 26200 and 26300:
+  since the October 2026 cumulative updates Windows no longer writes the consent store they read. They now also
+  read what is capturing right now: the microphone from the Core Audio sessions of every capture device, and the
+  camera from the Media Foundation activity monitor, each with the process id, without elevation. The consent
+  store is still read for history. A live use the consent store did not record says so once, as "Windows consent
+  store not kept". Each item says where it was seen (`source`) and, for a live use, its `pid`. A one-shot `av`
+  started while a camera is streaming reports it with its `pid` too: it waits up to 1.5 s for the camera monitor's
+  first report, which names the camera in use.
+
 ### Validation
 
 - The published v0.16.2 x64 release assets passed all 32 distinct gates of the x64 Hyper-V campaign on

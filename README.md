@@ -73,7 +73,7 @@ firewall service. More, in English, French and Spanish: <a href="https://winsigh
 | **Outbound firewall** | LuLu | Per-application block/allow enforced through the Windows Filtering Platform; audit-only until you arm it |
 | **Guardian** | BlockBlock | A decision window the moment a new startup item appears - Allow, Block (quarantined, restorable) or decide later - plus reconciliation of what changed while WinSight was not running |
 | **Ransomware detection** | RansomWhere? | Visible machine-varied decoys, rename/delete bursts, entropy-on-write, and bounded container-signature integrity checks |
-| **Camera & mic monitor** | OverSight | ConsentStore activation history/transitions with per-store read coverage, readable Store app names, best-effort process naming in alerts and a timeline of past uses |
+| **Camera & mic monitor** | OverSight | ConsentStore activation history/transitions plus live mic (Core Audio sessions) and camera (Media Foundation activity monitor) capture with the process id, per-store read coverage, readable Store app names, best-effort process naming in alerts and a timeline of past uses |
 | **Connections & DNS** | Netiquette, DNSMonitor | TCP/UDP connection-table snapshots plus live DNS queries, attributed to processes where Windows exposes an owner |
 | **Network usage** | - | What each application received and sent, per day or per hour, as a list and a chart, from the history Windows already keeps. Nothing is captured, and there is no address or content in it. Optional alert when an application uses the network for the first time |
 | **Network settings** | - | DNS servers, DNS rules, proxies and proxy scripts, with the program behind a proxy that runs on this computer |

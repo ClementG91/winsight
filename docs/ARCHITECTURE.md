@@ -62,9 +62,13 @@ Paths, process names, domains and other forensic values are never rewritten.
   (Authenticode). This is the same surface Autoruns covers, but OSS and scriptable.
 - **Camera/Mic**, activation history and transitions from the
   `CapabilityAccessManager\ConsentStore\{webcam,microphone}` registry (per-app
-  `LastUsedTimeStart/Stop`), watched with registry notifications plus bounded polling.
-  Application/process matching is best-effort; WinSight does not currently cross-check ETW,
-  `MMDevice` or live audio sessions and cannot prove every device capture.
+  `LastUsedTimeStart/Stop`), plus live capture with a process id: Core Audio sessions
+  (`IAudioSessionManager2` on every active capture endpoint) for the microphone and
+  `MFCreateSensorActivityMonitor` for the camera, all unelevated. Windows 11 26200/26300 stopped
+  writing the consent store in October 2026, so the live sources are what sees a use there. Watched
+  with registry notifications, audio session notifications and camera reports, plus bounded polling.
+  A live source's pid is taken only after its image (or package) is checked again. It cannot prove
+  every device capture.
 - **Net + DNS**, connection table via **IPHelper** (`GetExtendedTcpTable`/Udp),
   live events + DNS via ETW (`Microsoft-Windows-DNS-Client`,
   `Microsoft-Windows-Kernel-Network`). Map socket → PID → signed binary. DNS caller delivery is

@@ -160,6 +160,13 @@ public sealed class McpSideEffectBoundaryTests
         ["iphlpapi.dll!GetExtendedUdpTable"] = "query",
         ["netapi32.dll!NetLocalGroupGetMembers"] = "query (members of the Remote Desktop Users group, level 2, this computer only)",
         ["netapi32.dll!NetApiBufferFree"] = "frees the buffer NetLocalGroupGetMembers allocated",
+        ["mfplat.dll!MFStartup"] = "process-local Media Foundation start (lite), for the camera activity monitor",
+        ["mfplat.dll!MFShutdown"] = "process-local Media Foundation stop, paired with MFStartup",
+        ["mfsensorgroup.dll!MFCreateSensorActivityMonitor"] = "query (which processes open a camera; reports only, nothing is opened or changed)",
+        ["kernel32.dll!OpenProcess"] = "PROCESS_QUERY_LIMITED_INFORMATION only, a constant at each call site (Win32ProcessInspector, ProcessPackageFamily), to name the process a live camera/mic source saw",
+        ["kernel32.dll!GetProcessTimes"] = "query (creation time, so a reused pid is not blamed)",
+        ["kernel32.dll!QueryFullProcessImageName"] = "query (image path of that process)",
+        ["kernel32.dll!GetPackageFamilyName"] = "query (package family of that process)",
     };
 
     /// <summary>

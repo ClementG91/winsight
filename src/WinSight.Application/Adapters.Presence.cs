@@ -7,12 +7,15 @@ namespace WinSight.Application;
 
 public static partial class Adapters
 {
-    public static ToolReport CameraMic(bool flaggedOnly) =>
-        CameraMic(
-            new CapabilityAccessReader().ReadWithCoverage(),
+    public static ToolReport CameraMic(bool flaggedOnly)
+    {
+        using var sources = new CameraMicLiveSources();
+        return CameraMic(
+            sources.ReadOnce(),
             new PackageNameResolver(new InstalledPackageNameSource()),
             flaggedOnly,
             DateTime.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64));
+    }
 
     /// <summary>Room for a clock adjusted slightly after Windows started.</summary>
     private static readonly TimeSpan BootMargin = TimeSpan.FromMinutes(5);
@@ -46,6 +49,8 @@ public static partial class Adapters
                 new Dictionary<string, string?>
                 {
                     ["kind"] = device,
+                    ["source"] = SourceName(u.Store),
+                    ["pid"] = u.ProcessId?.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     ["app"] = u.App,
                     ["appName"] = appName,
                     ["packageFamily"] = u.Packaged ? u.App : null,
@@ -56,6 +61,7 @@ public static partial class Adapters
                     ["lastStop"] = u.LastStop?.ToString("o"),
                 });
         }
+        AddConsentStoreFinding(b, usages, bootUtc);
         AddCoverageFinding(b, acquisition);
         var leftovers = usages.Count(LeftOpen);
         return b.Build(
@@ -64,6 +70,44 @@ public static partial class Adapters
             + CoverageSuffix(acquisition));
 
         bool LeftOpen(DeviceUsage usage) => usage.Active && usage.LastStart < bootUtc - BootMargin;
+    }
+
+    /// <summary>The name a report gives the source of an observation.</summary>
+    private static string? SourceName(CapabilityStore? store) => store switch
+    {
+        CapabilityStore.CurrentUser or CapabilityStore.LocalMachine => "consentStore",
+        CapabilityStore.AudioSession => "audioSession",
+        CapabilityStore.CameraSensor => "cameraSensor",
+        _ => null,
+    };
+
+    /// <summary>
+    /// Says so when the live sources see a use the Windows consent store has not recorded since Windows
+    /// started: the store's history is then frozen, not complete.
+    /// </summary>
+    /// <remarks>
+    /// Windows 11 builds 26200 and 26300 stopped writing the consent store with the October 2026
+    /// cumulative updates; its history ends at the last use recorded before. Without this line a frozen
+    /// history reads like a quiet machine.
+    /// </remarks>
+    private static void AddConsentStoreFinding(ToolReport.Builder b, IReadOnlyList<DeviceUsage> usages, DateTime bootUtc)
+    {
+        var unrecorded = ConsentStoreFreshness.Unrecorded(usages, bootUtc - BootMargin);
+        if (unrecorded.Count == 0)
+        {
+            return;
+        }
+        b.Add(
+            Severity.Unverified,
+            "Windows consent store not kept",
+            $"{unrecorded.Count} live use(s) are missing from the Windows camera/microphone consent store. "
+            + "On Windows 11 builds 26200 and later Windows stopped writing it, so its history ends at the "
+            + "last use it recorded. Live uses are still seen; their history is kept by `av --watch` and the dashboard.",
+            new Dictionary<string, string?>
+            {
+                ["kind"] = "consentStoreNotKept",
+                ["unrecordedLiveUses"] = unrecorded.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            });
     }
 
     /// <summary>

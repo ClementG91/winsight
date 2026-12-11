@@ -220,8 +220,11 @@ public sealed class CameraMicMonitor(
             if (before.TryGetValue(key, out var earlier))
             {
                 // Still active, but started again since the last poll: stopped and restarted
-                // between polls, or during a gap in which the stop itself was not readable.
-                if (usage.LastStart > earlier.LastStart)
+                // between polls, or during a gap in which the stop itself was not readable. Starts are
+                // only compared within one kind of source: a live source dates a use from when it first
+                // saw it, the consent store from when Windows recorded it, and the second can be later
+                // than the first for the very same use.
+                if (usage.LastStart > earlier.LastStart && SameKindOfSource(usage, earlier))
                 {
                     events.Add(new DeviceEvent(AvEventKind.Activated, usage));
                 }
@@ -240,6 +243,10 @@ public sealed class CameraMicMonitor(
         }
         return events;
     }
+
+    private static bool SameKindOfSource(DeviceUsage a, DeviceUsage b) =>
+        a.Store == b.Store
+        || (a.Store is not { } first || first.IsConsentStore()) == (b.Store is not { } second || second.IsConsentStore());
 
     private CapabilityAccessSnapshot ReadSnapshot()
     {
