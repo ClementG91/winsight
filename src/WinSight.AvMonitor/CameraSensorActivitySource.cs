@@ -12,8 +12,11 @@ namespace WinSight.AvMonitor;
 /// <remarks>
 /// <para>The monitor pushes reports; it does not answer a question. This source keeps the last report of
 /// every camera and answers <see cref="Read"/> from that state, so it has to be started and kept running.
-/// Measured on Windows 11 build 26300: no report arrives at start, the first one comes with the next
-/// activity. A one-shot reader therefore waits briefly with <see cref="WaitForReport"/>.</para>
+/// Measured on Windows 11 build 26300: with a camera already streaming (Windows Camera on a Phone Link
+/// virtual camera), a report naming it and its process arrives soon after start, as Microsoft's documented
+/// "is the camera in use" pattern expects; with no camera in use, none arrives until the next activity. A
+/// one-shot reader therefore waits briefly with <see cref="WaitForReport"/>, and silence after that wait
+/// means no camera is streaming.</para>
 /// <para>A process that opens a camera without streaming (device enumeration does that) is reported with
 /// <see cref="LiveCaptureSession.Capturing"/> false. A process that has exited is dropped at read time, so
 /// a stop that was never reported cannot leave a camera "in use" forever.</para>
