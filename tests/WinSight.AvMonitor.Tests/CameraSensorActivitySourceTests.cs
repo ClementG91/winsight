@@ -198,7 +198,7 @@ public sealed class CameraSensorActivitySourceTests
     }
 
     [Fact]
-    public async Task ACameraAlreadyStreamingWhenAOneShotReadStartsIsReportedWithItsProcess()
+    public void ACameraAlreadyStreamingWhenAOneShotReadStartsIsReportedWithItsProcess()
     {
         // Measured on Windows 11 build 26300 (Windows Camera streaming from a Phone Link virtual camera):
         // the monitor sends a report naming the camera soon after it starts, which a one-shot `av` waits for.
@@ -208,15 +208,19 @@ public sealed class CameraSensorActivitySourceTests
         var resolver = new OneProcessResolver(10016, new CaptureProcessIdentity(@"C:\Program Files\WindowsApps\WindowsCamera.exe", Camera));
 
         Assert.True(source.Start());
-        var startReport = Task.Run(async () =>
+        // A dedicated thread, like Media Foundation's own callback thread: a pool task can wait seconds
+        // for admission on a loaded runner, which would time the wait out without testing it.
+        var reporter = new Thread(() =>
         {
-            await Task.Delay(100);
+            Thread.Sleep(100);
             callback.OnActivitiesReport(new FakeReport(new FakeSensor(VirtualCamera, new FakeProcess(10016, streaming: true))));
         });
+        reporter.IsBackground = true;
         var waited = System.Diagnostics.Stopwatch.StartNew();
+        reporter.Start();
         source.WaitForReport(TimeSpan.FromSeconds(10));
         waited.Stop();
-        await startReport.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(reporter.Join(TimeSpan.FromSeconds(10)));
         var read = new LiveCaptureReader([source], resolver).ReadWithProvenance();
 
         Assert.True(waited.Elapsed < TimeSpan.FromSeconds(5)); // the report ended the wait, not the timeout
