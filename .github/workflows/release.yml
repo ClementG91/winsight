@@ -163,10 +163,35 @@ jobs:
             out/release/*-qualification.ps1
           if-no-files-found: error
 
+  # Building from the tag is not passing CI. A tag pushed right after a merge names a commit whose
+  # own CI on main may still be running, or may fail after the pull request was green (v0.16.3 was
+  # tagged on a commit whose arm64 leg failed). Publishing waits until the required checks passed on
+  # this exact commit, read only; a failed, cancelled or missing check, or one unfinished at the
+  # deadline, refuses the release. It runs beside `build`, so a green CI costs no extra time.
+  checks:
+    runs-on: windows-2025
+    timeout-minutes: 75
+    permissions:
+      checks: read
+      contents: read
+    env:
+      RELEASE_SHA: ${{ github.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Require the checks to have passed on the tag commit
+        shell: pwsh
+        run: |
+          ./scripts/Test-ReleaseChecks.ps1 -Sha $env:RELEASE_SHA -Repository $env:GITHUB_REPOSITORY -TimeoutMinutes 60
+          if ($LASTEXITCODE -ne 0) { throw "The required checks did not pass on $env:RELEASE_SHA." }
+
   # Pinned for the same reason as `build`: this job re-verifies the checksums and creates the public
   # release, so the image it runs on is part of how the artifacts are attested.
   publish:
-    needs: build
+    needs: [build, checks]
     runs-on: windows-2025
     timeout-minutes: 15
     permissions:
