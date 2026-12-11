@@ -1,4 +1,42 @@
-## 0.16.3 - 2026-12-11
+## 0.16.4 - 2026-12-11
+
+v0.16.3 was tagged but never published: its release stopped at the attestation step during a Sigstore
+outage, and its commit had failed one arm64 CI leg on main, which nothing in the release workflow
+checked. Everything listed under 0.16.3 ships in 0.16.4.
+
+### Fixed
+
+- `changes` and `diff` compared every field without case, so a startup command whose token or Base64
+  payload only changed case read as unchanged. Fields are now compared exactly, except the Windows paths
+  and account names Windows itself does not tell apart by case. The detail still never quotes a command.
+- `remote` said the OpenSSH server was off whenever it was set to start by hand, and WinRM set to start
+  by hand was off whenever its listeners (readable only by administrators) could not be read, though a
+  service started by hand answers as well. `remote` now asks the service manager, read only, whether
+  each service runs: SSH running is on whatever its startup, and either is called off only when proven
+  stopped, otherwise unknown. The row says `service: running`, `stopped` or `not readable`; that field is
+  not compared by `changes`.
+- A camera use kept from the camera monitor's last report was named after whichever process held its
+  pid at read time. If the program capturing exited without a stop report and its pid was reused, `av`,
+  `av --watch` and the dashboard named an unrelated program. Each process a report names is now bound to
+  its start time when the report arrives; a use whose pid now belongs to another process is dropped,
+  and one whose identity cannot be confirmed is shown as an unidentified process.
+
+### Changed
+
+- A release is published only once the required checks (build-test, CodeQL C# and Actions) passed on
+  the exact commit the tag names. The release workflow reads them read-only beside the build and
+  refuses a failed, cancelled, skipped or missing check, or one unfinished after 60 minutes.
+
+### Documentation
+
+- PRIVACY now says what ransomware protection really opens: compressed formats are read up to 4 KiB to
+  check their own signature, not skipped unopened. THREAT_MODEL and MCP say what `remote` reads.
+  DETECTIONS states the camera and microphone limits (the 1.5 s one-shot wait is a heuristic; exclusive
+  mode microphone capture is not seen live), with a hand-run matrix in `docs/validation/AV_LIVE_MATRIX.md`.
+  The recovery and administration guides use `sc.exe`: in Windows PowerShell 5.1, `sc` is `Set-Content`.
+  PRODUCTION_READINESS is the authoritative status; AUDIT and ROADMAP say they are historical.
+
+## 0.16.3 - 2026-12-11 (tagged, not published)
 
 ### Security
 

@@ -155,7 +155,10 @@ public sealed class ReportComparisonTests
 
         static ReportItem Setting(string value) => new(Severity.Info, "proxy", value, new Dictionary<string, string?>
         {
-            ["scope"] = "machine", ["kind"] = "AutoConfigUrl", ["subject"] = "*", ["value"] = value,
+            ["scope"] = "machine",
+            ["kind"] = "AutoConfigUrl",
+            ["subject"] = "*",
+            ["value"] = value,
         });
     }
 
