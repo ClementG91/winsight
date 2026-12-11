@@ -7,9 +7,9 @@
   read what is capturing right now: the microphone from the Core Audio sessions of every capture device, and the
   camera from the Media Foundation activity monitor, each with the process id, without elevation. The consent
   store is still read for history. A live use the consent store did not record says so once, as "Windows consent
-  store not kept". Each item says where it was seen (`source`) and, for a live use, its `pid`. The camera monitor
-  reports only when a camera is opened or released, so a camera already streaming when a one-shot `av` starts may
-  only show in `av --watch` and the dashboard.
+  store not kept". Each item says where it was seen (`source`) and, for a live use, its `pid`. A one-shot `av`
+  started while a camera is streaming reports it with its `pid` too: it waits up to 1.5 s for the camera monitor's
+  first report, which names the camera in use.
 
 ### Validation
 

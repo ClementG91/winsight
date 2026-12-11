@@ -171,8 +171,8 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
   the consent store, which Windows 11 builds 26200 and 26300 stopped writing with the October 2026
   cumulative updates; a live use it missed raises "Windows consent store not kept". What is capturing
   now comes from the Core Audio sessions of the capture devices (microphone) and the Media Foundation
-  camera activity monitor, which reports only when a camera is opened or released: a camera already
-  streaming when a one-shot `av` starts may be missed there and is seen by `av --watch`. Capture that
+  camera activity monitor. A one-shot `av` waits up to 1.5 s for that monitor's first report, which names a
+  camera already streaming and its process; with no camera in use none arrives. Capture that
   bypasses the audio engine or the camera frame server (a driver, a kernel-mode client) is not seen. Only class-level keyboard/mouse filter drivers are read, not per-device `Enum`
   instance filters or the HID class.
 - **Network usage is what Windows recorded, not a capture.** It holds totals per application, without

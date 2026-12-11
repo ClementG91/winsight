@@ -197,6 +197,34 @@ public sealed class CameraSensorActivitySourceTests
         Assert.Empty(source.Read().Sessions); // the camera with no link was never recorded
     }
 
+    [Fact]
+    public async Task ACameraAlreadyStreamingWhenAOneShotReadStartsIsReportedWithItsProcess()
+    {
+        // Measured on Windows 11 build 26300 (Windows Camera streaming from a Phone Link virtual camera):
+        // the monitor sends a report naming the camera soon after it starts, which a one-shot `av` waits for.
+        const string Camera = "Microsoft.WindowsCamera_8wekyb3d8bbwe";
+        using var source = new CameraSensorActivitySource(_ => true, live: false);
+        var callback = new CameraSensorActivitySource.Callback(source);
+        var resolver = new OneProcessResolver(10016, new CaptureProcessIdentity(@"C:\Program Files\WindowsApps\WindowsCamera.exe", Camera));
+
+        Assert.True(source.Start());
+        var startReport = Task.Run(async () =>
+        {
+            await Task.Delay(100);
+            callback.OnActivitiesReport(new FakeReport(new FakeSensor(VirtualCamera, new FakeProcess(10016, streaming: true))));
+        });
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        source.WaitForReport(TimeSpan.FromSeconds(10));
+        waited.Stop();
+        await startReport.WaitAsync(TimeSpan.FromSeconds(10));
+        var read = new LiveCaptureReader([source], resolver).ReadWithProvenance();
+
+        Assert.True(waited.Elapsed < TimeSpan.FromSeconds(5)); // the report ended the wait, not the timeout
+        var usage = Assert.Single(read.Items);
+        Assert.Equal((DeviceKind.Webcam, Camera, true, (int?)10016), (usage.Kind, usage.App, usage.Active, usage.ProcessId));
+        Assert.True(read.IsComplete);
+    }
+
     public static TheoryData<string> IncompleteReports => ["count", "sensor", "processCount", "activity", "pid", "streaming", "throws"];
 
     [Theory]
@@ -265,6 +293,11 @@ public sealed class CameraSensorActivitySourceTests
             report = sensors[index];
             return sensors[index].ReportResult;
         }
+    }
+
+    private sealed class OneProcessResolver(int processId, CaptureProcessIdentity identity) : ICaptureProcessResolver
+    {
+        public CaptureProcessIdentity? Resolve(int id) => id == processId ? identity : null;
     }
 
     private sealed class ReportGoneException() : COMException("The report went away.", unchecked((int)0x80004005));
