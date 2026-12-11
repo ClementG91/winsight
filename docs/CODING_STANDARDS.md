@@ -10,6 +10,13 @@ not finished, and under thread-pool starvation they deadlock. Both patterns were
 privileged service and both were removed: one was performing synchronous file I/O inside an ETW trace
 callback, where a slow consumer makes the kernel drop events.
 
+The one exception is a synchronous boundary that cannot become async without changing a public
+contract, and only when the wait cannot deadlock: no synchronization context is captured, the caller
+is never the UI thread, and a deadline or the caller's token bounds the wait. The reason is written
+where it happens. Two such boundaries exist today: `Adapters.NetworkUsage` (scans always run off the
+UI thread and the reader never resumes on a captured context) and `VirusTotalClient` (its synchronous
+lookup reads the response under the request's own deadline). Anything else follows the rule above.
+
 **A loop that runs until shutdown owns a dedicated thread, never a pool thread.** A work item that
 never returns holds its pool thread for the life of the process, and the pool grows slowly once
 saturated. This failed a release build before it was fixed.

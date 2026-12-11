@@ -35,8 +35,11 @@ public static partial class Adapters
                 + CoverageSuffix(access));
     }
 
-    /// <summary>The settings that say who may sign in, kept out of the compared "settings" field.</summary>
-    private static readonly string[] AccountSettings = ["users", "broadGroup"];
+    /// <summary>
+    /// Kept out of the compared "settings" field: who may sign in, which a reference taken before WinSight
+    /// read it does not have, and whether the service runs now, which moves by itself.
+    /// </summary>
+    private static readonly string[] AccountSettings = ["users", "broadGroup", "service"];
 
     private static ReportItem RemoteAccessRow(RemoteAccess access)
     {
@@ -59,11 +62,7 @@ public static partial class Adapters
         var (concern, note) = RemoteAccessConcern(access);
         fields["concern"] = concern;
         var severity = concern is null ? Severity.Info : Severity.Notable;
-        // WinRM set to start with Windows is how remote management is turned on; whether it listens
-        // could not be read, so it is neither flagged nor called off.
-        if (concern is null && access.Kind == RemoteAccessKind.RemoteManagement
-            && access.Settings.GetValueOrDefault("startup") == "automatic"
-            && access.Settings.GetValueOrDefault("listeners") == "not readable without administrator rights")
+        if (concern is null && !access.Enabled && !ProvenOff(access))
         {
             severity = Severity.Unverified;
         }
@@ -74,6 +73,25 @@ public static partial class Adapters
             $"{RemoteAccessLabel(access.Kind)}: {state}",
             note is null ? Join(access.Settings) : $"{Join(access.Settings)}  [{note}]",
             fields);
+    }
+
+    /// <summary>
+    /// Whether a way in that is not on is proven off, rather than not known. WinRM whose listeners could
+    /// not be read is off only when its service is proven stopped and not set to start with Windows; the
+    /// OpenSSH server set to start by hand, only when its service is proven stopped.
+    /// </summary>
+    private static bool ProvenOff(RemoteAccess access)
+    {
+        var startup = access.Settings.GetValueOrDefault("startup");
+        var service = access.Settings.GetValueOrDefault("service");
+        return access.Kind switch
+        {
+            RemoteAccessKind.RemoteManagement
+                when access.Settings.GetValueOrDefault("listeners") == "not readable without administrator rights" =>
+                startup is "disabled" or "not installed" || (startup != "automatic" && service == "stopped"),
+            RemoteAccessKind.SecureShell when startup == "manual" => service == "stopped",
+            _ => true,
+        };
     }
 
     /// <summary>What makes a way in worth a look, if anything.</summary>

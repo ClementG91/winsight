@@ -79,6 +79,14 @@ public static class ReportComparison
 
     private static string[] Signed => [SignatureField, "signer", "userInstalledTrust"];
 
+    // Compared without case: Windows paths and account names, which Windows itself does not tell apart
+    // by case and reports in varying case. Every other field is compared exactly: an argument, a
+    // Base64 payload or a URL path that only changed case is read differently by what uses it.
+    private static readonly HashSet<string> CaseInsensitiveFields = new(StringComparer.Ordinal)
+    {
+        "image", "location", "actionablePath", "signer", "users", "broadGroup", "registeredAntivirus",
+    };
+
     /// <summary>The scan commands whose reports can be compared.</summary>
     public static IReadOnlyList<string> Commands { get; } = Rules.Values.Select(rule => rule.Command).ToList();
 
@@ -211,12 +219,15 @@ public static class ReportComparison
         var changed = rule.Compared
             .Where(name => signatureKnown || !SignatureFields.Contains(name))
             .Where(name => before.Fields.ContainsKey(name) && after.Fields.ContainsKey(name))
-            .Where(name => !string.Equals(Field(before, name), Field(after, name), StringComparison.OrdinalIgnoreCase));
+            .Where(name => !string.Equals(Field(before, name), Field(after, name), FieldComparison(name)));
         var flagChanged = rule.ComparesSeverity
             && signatureKnown
             && (before.Severity == Severity.Notable) != (after.Severity == Severity.Notable);
         return (flagChanged ? changed.Append(SeverityField) : changed).Order(StringComparer.Ordinal).ToList();
     }
+
+    private static StringComparison FieldComparison(string name) =>
+        CaseInsensitiveFields.Contains(name) ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     /// <summary>Whether the signature was checked, for an item that has one at all.</summary>
     private static bool IsKnown(ReportItem item) =>

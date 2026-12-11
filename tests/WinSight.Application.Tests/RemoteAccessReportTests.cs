@@ -105,15 +105,23 @@ public sealed class RemoteAccessReportTests
     public void WinRmNotListeningIsNotFlaggedWhateverItsPolicies() =>
         Assert.Null(Concern(One(Access(RemoteAccessKind.RemoteManagement, false, ("unencrypted", "allowed")))));
 
+    /// <summary>
+    /// Without its listeners, WinRM is "off" only when it is proven stopped and not set to start with
+    /// Windows. Running, started with Windows, or not known: whether it listens is unknown.
+    /// </summary>
     [Theory]
-    [InlineData("automatic", Severity.Unverified, "unknown")]
-    [InlineData("manual", Severity.Info, "off")]
-    public void WinRmWhoseListenersCannotBeReadIsNotCheckedWhenItStartsWithWindows(
-        string startup, Severity severity, string state)
+    [InlineData("automatic", "stopped", Severity.Unverified, "unknown")]
+    [InlineData("automatic", "running", Severity.Unverified, "unknown")]
+    [InlineData("manual", "stopped", Severity.Info, "off")]
+    [InlineData("manual", "running", Severity.Unverified, "unknown")]
+    [InlineData("manual", "not readable", Severity.Unverified, "unknown")]
+    [InlineData("disabled", "stopped", Severity.Info, "off")]
+    public void WinRmWhoseListenersCannotBeReadIsOffOnlyWhenProvenStopped(
+        string startup, string service, Severity severity, string state)
     {
         var item = One(Access(
             RemoteAccessKind.RemoteManagement, false,
-            ("startup", startup), ("listeners", "not readable without administrator rights")));
+            ("startup", startup), ("listeners", "not readable without administrator rights"), ("service", service)));
 
         Assert.Equal((severity, state), (item.Severity, item.Fields["state"]));
         Assert.Equal($"Windows Remote Management (WinRM): {state}", item.Title);
@@ -128,6 +136,29 @@ public sealed class RemoteAccessReportTests
             RemoteAccessKind.RemoteManagement, true, ("startup", "automatic"), ("listeners", listeners), ("basic", "allowed")));
 
         Assert.Equal((Severity.Notable, "on"), (item.Severity, item.Fields["state"]));
+    }
+
+    [Theory]
+    [InlineData("stopped", Severity.Info, "off")]
+    [InlineData("not readable", Severity.Unverified, "unknown")]
+    public void AManualSshServerIsOffOnlyWhenProvenStopped(string service, Severity severity, string state)
+    {
+        var item = One(Access(RemoteAccessKind.SecureShell, false, ("startup", "manual"), ("service", service)));
+
+        Assert.Equal((severity, state), (item.Severity, item.Fields["state"]));
+        Assert.Equal($"OpenSSH server: {state}", item.Title);
+    }
+
+    /// <summary>Whether a service runs moves by itself: it is shown, and kept out of the compared settings.</summary>
+    [Fact]
+    public void WhetherTheServiceRunsIsShownButNotCompared()
+    {
+        var item = One(Access(RemoteAccessKind.SecureShell, true, ("startup", "manual"), ("service", "running")));
+
+        Assert.Equal("startup: manual", item.Fields["settings"]);
+        Assert.Equal("running", item.Fields["service"]);
+        Assert.Equal("startup: manual; service: running", item.Detail);
+        Assert.Equal("on", item.Fields["state"]);
     }
 
     [Fact]

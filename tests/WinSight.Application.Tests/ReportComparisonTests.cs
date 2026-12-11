@@ -124,12 +124,60 @@ public sealed class ReportComparisonTests
         Assert.Equal("severity", change.Fields["changedFields"]);
     }
 
-    /// <summary>Windows paths and registry names are not case sensitive.</summary>
+    /// <summary>
+    /// An argument is read by the program it is given to, which often tells case apart: a token, a
+    /// Base64 payload or a URL path that only changed case is another command.
+    /// </summary>
+    [Theory]
+    [InlineData(@"C:\Apps\runner.exe --token abcDEF", @"C:\Apps\runner.exe --token abcdef")]
+    [InlineData("powershell.exe -enc SQBFAFgAIAAoAE4AZQB3AA==", "powershell.exe -enc sqbfafgaiaaoae4azqb3aa==")]
+    public void ACommandThatOnlyChangesCaseIsAModification(string first, string second)
+    {
+        var before = Startup("Runner", @"C:\Apps\runner.exe", command: first);
+        var after = Startup("Runner", @"C:\Apps\runner.exe", command: second);
+
+        var change = Assert.Single(Compare(Persistence(before), Persistence(after)).Items);
+
+        Assert.Equal("modified", change.Fields["change"]);
+        Assert.Equal("command", change.Fields["changedFields"]);
+        Assert.Equal("command changed", change.Detail); // still never quoted
+    }
+
+    [Fact]
+    public void ANetworkSettingValueThatOnlyChangesCaseIsAModification()
+    {
+        var before = Setting("http://proxy.example/Script.pac");
+        var after = Setting("http://proxy.example/script.pac");
+
+        var change = Assert.Single(Compare(Report("netconfig", before), Report("netconfig", after)).Items);
+
+        Assert.Equal("value", change.Fields["changedFields"]);
+
+        static ReportItem Setting(string value) => new(Severity.Info, "proxy", value, new Dictionary<string, string?>
+        {
+            ["scope"] = "machine",
+            ["kind"] = "AutoConfigUrl",
+            ["subject"] = "*",
+            ["value"] = value,
+        });
+    }
+
+    /// <summary>An account name is a Windows identity: its case is not a change.</summary>
+    [Fact]
+    public void AnAccountNameThatOnlyChangesCaseIsNotAModification()
+    {
+        var before = RemoteDesktop(("users", @"CONTOSO\alice"));
+        var after = RemoteDesktop(("users", @"contoso\ALICE"));
+
+        Assert.Empty(Compare(before, after).Items);
+    }
+
+    /// <summary>Windows paths and registry names are not case sensitive. The command is the same text.</summary>
     [Fact]
     public void NamesAreMatchedWithoutCase()
     {
-        var before = Startup("Sync", @"C:\Apps\sync.exe");
-        var after = Startup("SYNC", @"c:\apps\SYNC.EXE");
+        var before = Startup("Sync", @"C:\Apps\sync.exe", command: "sync.exe /background");
+        var after = Startup("SYNC", @"c:\apps\SYNC.EXE", command: "sync.exe /background");
 
         Assert.Empty(Compare(Persistence(before), Persistence(after)).Items);
     }

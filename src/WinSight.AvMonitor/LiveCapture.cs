@@ -6,7 +6,20 @@ namespace WinSight.AvMonitor;
 /// True while the process is actually recording or streaming. A camera can be opened without streaming
 /// (device enumeration does that every few minutes on an ordinary desktop); only a capture is a use.
 /// </param>
-public sealed record LiveCaptureSession(int ProcessId, bool Capturing);
+public sealed record LiveCaptureSession(int ProcessId, bool Capturing)
+{
+    /// <summary>
+    /// When the process seen started, for a source that keeps what it saw until told otherwise (the
+    /// camera monitor). A pid is given to another process once its owner exits, so a kept observation
+    /// is named only while the process holding the pid is the one that started then. Null for a source
+    /// read afresh each time, whose pid is current by construction.
+    /// </summary>
+    public ProcessStartBinding? Start { get; init; }
+}
+
+/// <summary>The start time of the process a source saw, or why it is not known.</summary>
+/// <param name="Ticks">Its creation time as a Windows file time (UTC); null when it could not be read.</param>
+public sealed record ProcessStartBinding(long? Ticks);
 
 /// <summary>What a live source saw on one read.</summary>
 /// <param name="Sessions">The processes holding the device.</param>
@@ -41,7 +54,11 @@ public interface ILiveCaptureSource
 /// <summary>The identity the consent store would give the app behind a process.</summary>
 /// <param name="ImagePath">The full image path of the process.</param>
 /// <param name="PackageFamily">The package family name for a Store or MSIX app; null for a desktop app.</param>
-public sealed record CaptureProcessIdentity(string ImagePath, string? PackageFamily);
+public sealed record CaptureProcessIdentity(string ImagePath, string? PackageFamily)
+{
+    /// <summary>When the process started, as a Windows file time (UTC); null when it could not be read.</summary>
+    public long? StartTicks { get; init; }
+}
 
 /// <summary>Resolves a process id to the identity the consent store would use for its app.</summary>
 public interface ICaptureProcessResolver

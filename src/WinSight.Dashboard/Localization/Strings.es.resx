@@ -673,6 +673,7 @@
   <data name="RemoteSetting_basic" xml:space="preserve"><value>contraseñas en claro (Basic)</value></data>
   <data name="RemoteSetting_users" xml:space="preserve"><value>quién puede iniciar sesión</value></data>
   <data name="RemoteSetting_broadGroup" xml:space="preserve"><value>grupo de todas las cuentas</value></data>
+  <data name="RemoteSetting_service" xml:space="preserve"><value>servicio</value></data>
   <data name="RemoteValue_required" xml:space="preserve"><value>obligatoria</value></data>
   <data name="RemoteValue_notrequired" xml:space="preserve"><value>no obligatoria</value></data>
   <data name="RemoteValue_local" xml:space="preserve"><value>este equipo</value></data>
@@ -696,4 +697,6 @@
   <data name="RemoteAccessUnknown" xml:space="preserve"><value>no comprobado</value></data>
   <data name="RemoteValue_notreadablewithoutadministratorrights" xml:space="preserve"><value>no legibles sin derechos de administrador</value></data>
   <data name="RemoteValue_notreadable" xml:space="preserve"><value>no legibles</value></data>
+  <data name="RemoteValue_running" xml:space="preserve"><value>en ejecución</value></data>
+  <data name="RemoteValue_stopped" xml:space="preserve"><value>detenido</value></data>
 </root>

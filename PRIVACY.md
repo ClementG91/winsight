@@ -35,11 +35,18 @@ This is not a scan result and leaves no record, but it is file access on your pe
 you should know it happens. While the protection is enabled, WinSight watches Documents, Desktop,
 Pictures, Downloads, Videos and Music, including their subfolders. For each file created or modified
 there it reads **the first 4 KiB** to score how random the content looks - which is how encryption in
-progress is distinguished from ordinary saving. Formats that are compressed by design (Office
-documents, archives, photos, video) are skipped without being opened at all.
+progress is distinguished from ordinary saving. Formats that are compressed by design (Office and
+OpenDocument files, ZIP, 7-Zip, RAR and other archives, photos, audio, video, PDF, executables and
+packages) are opened and read the same way, up to 4 KiB, but only to check that the file starts as its
+format says: a file whose header matches is left alone without being scored, and only one whose header
+does not match is scored. A few formats are skipped without being opened at all (`.iso`, `.mpg`,
+`.mpeg`, `.br`, `.bak`), as are files inside a `.git` folder.
 
 Nothing read this way is stored, logged, or transmitted. The score is a number, it is used
-immediately, and it is discarded. Turning the protection off stops the reading and removes the
+immediately, and it is discarded. What the protection concludes is kept: an alert names the folder and
+the files that triggered it, and a response you approve is written to the local response journal,
+the rule store or the quarantine folder. If you connect an AI client to WinSight's MCP server, what a
+tool returns (file paths included) goes to that client, which may send it on to its own service. Turning the protection off stops the reading and removes the
 decoys.
 
 ### Network usage

@@ -14,14 +14,14 @@ Before changing anything, find out what is really happening. The UI is a client;
 are the truth.
 
 ```powershell
-sc query WinSightFirewall
+sc.exe query WinSightFirewall
 & .\winsight-firewall-service.exe enforce-status
 & .\winsight-firewall-service.exe wfp-status
 ```
 
 | Output | Meaning |
 |---|---|
-| `sc query` → error 1060 | The service is not installed. Current dynamic-session filters cannot remain active, but run `wfp-status` to detect residue from a pre-dynamic WinSight version. |
+| `sc.exe query` → error 1060 | The service is not installed. Current dynamic-session filters cannot remain active, but run `wfp-status` to detect residue from a pre-dynamic WinSight version. |
 | `wfp-status` → all `absent` | WinSight has no WFP objects. Any blocking you see is not WinSight's. |
 | `wfp-status` → `provider: present, sublayer: present` | WinSight is armed. |
 | `enforce-status` → `AuditOnly` | The persisted intent is not to filter. |
@@ -72,7 +72,7 @@ All `absent` means WinSight owns no filters at all. Stopping a current service c
 session and is safe and reversible; verify the postcondition rather than assuming it:
 
 ```powershell
-sc stop WinSightFirewall
+sc.exe stop WinSightFirewall
 & .\winsight-firewall-service.exe wfp-status   # must be all absent
 ```
 
@@ -84,7 +84,7 @@ legacy residue or a defect and should be handled by the elevated `uninstall` rec
 The dashboard is an unprivileged client. "Unavailable" means it could not complete an authenticated
 exchange, which has three ordinary causes:
 
-1. **The service is not running** - `sc query WinSightFirewall`, then `sc start WinSightFirewall`.
+1. **The service is not running** - `sc.exe query WinSightFirewall`, then `sc.exe start WinSightFirewall`.
 2. **The service is not installed** - error 1060. See [`ADMINISTRATION.md`](ADMINISTRATION.md).
 3. **You are running as a network logon** - the pipe denies the Network SID by design and always will.
 
@@ -139,9 +139,9 @@ file it cannot parse. The machine is **not filtering** in that state.
 To reset deliberately, with the service stopped:
 
 ```powershell
-sc stop WinSightFirewall
+sc.exe stop WinSightFirewall
 Rename-Item "$env:ProgramData\WinSight\firewall\policies.json" "policies.json.bad"
-sc start WinSightFirewall
+sc.exe start WinSightFirewall
 ```
 
 Keep the `.bad` file - it is evidence if the corruption was not accidental.
@@ -399,7 +399,7 @@ Preserve and inventory all four slots together; deletion is not a supported reco
 
 ```powershell
 & .\winsight-firewall-service.exe uninstall
-sc query WinSightFirewall          # must be error 1060
+sc.exe query WinSightFirewall          # must be error 1060
 & .\winsight-firewall-service.exe wfp-status   # must be all absent
 ```
 
@@ -413,7 +413,7 @@ output and report it under [`SECURITY.md`](../SECURITY.md).
 Collect, and open an issue:
 
 - `winsight --version` and your Windows build
-- `sc query WinSightFirewall`
+- `sc.exe query WinSightFirewall`
 - `enforce-status` and `wfp-status` output
 - Whether the machine was armed, and what changed just before
 

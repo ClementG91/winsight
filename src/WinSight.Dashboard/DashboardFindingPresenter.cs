@@ -519,11 +519,13 @@ public static class DashboardFindingPresenter
             var other => other ?? string.Empty,
         };
         var title = text.Format("RemoteAccessTitle", text.GetOrFallback($"RemoteAccess{kind}", item.Title), state);
-        // Who may sign in is a field of its own, out of "settings" (see Adapters.RemoteAccess).
+        // Who may sign in and whether the service runs are fields of their own, out of "settings"
+        // (see Adapters.RemoteAccess).
         var users = Field(item, "users") is { } members ? $"; users: {members}" : string.Empty;
+        var service = Field(item, "service") is { } running ? $"; service: {running}" : string.Empty;
         var settings = string.Join(
             "; ",
-            (Field(item, "settings") + users)
+            (Field(item, "settings") + users + service)
                 .Split("; ", StringSplitOptions.RemoveEmptyEntries)
                 .Select(setting => setting.Split(": ", 2) is [var name, var value]
                     ? text.Format(

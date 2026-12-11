@@ -93,6 +93,17 @@ public sealed class LiveCaptureReader : ICapabilityAccessReader
                 continue; // opened without capturing: not a use
             }
             var identity = _resolver.Resolve(session.ProcessId);
+            if (session.Start is { } seen)
+            {
+                if (seen.Ticks is { } then && identity?.StartTicks is { } now && then != now)
+                {
+                    continue; // the pid now belongs to another process: the one seen has gone
+                }
+                if (seen.Ticks is null || identity?.StartTicks is null)
+                {
+                    identity = null; // cannot be confirmed to be the process seen: not named
+                }
+            }
             var app = identity is null
                 ? new LiveApp(UnidentifiedApp(session.ProcessId), false, session.ProcessId)
                 : identity.PackageFamily is { Length: > 0 } family
