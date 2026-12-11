@@ -124,6 +124,7 @@ public sealed class LocalizationTests
         "RansomwareProtectionShort",
         "RemoteSetting_control", // "control" is the same word in Spanish
         "RemoteSetting_port", // "port" is the same word in French
+        "RemoteSetting_service", // "service" is the same word in French
         "RemoteValue_manual", // "manual" is the same word in Spanish
         "SensorMicrophone",
         "SignatureStateLabel", // "Signature" is the same word in French

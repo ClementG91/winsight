@@ -39,7 +39,10 @@ public sealed class RemoteAccessReaderTests : IDisposable
 
     private GroupMembership _remoteDesktopUsers = GroupMembership.Read([]);
 
-    private AcquisitionSnapshot<RemoteAccess> Read() => RemoteAccessReader.Read(_machine, () => _remoteDesktopUsers);
+    private readonly Dictionary<string, ServiceRunState> _services = new(StringComparer.OrdinalIgnoreCase);
+
+    private AcquisitionSnapshot<RemoteAccess> Read() => RemoteAccessReader.Read(
+        _machine, () => _remoteDesktopUsers, name => _services.GetValueOrDefault(name, ServiceRunState.Stopped));
 
     private RemoteAccess Access(RemoteAccessKind kind) => Assert.Single(Read().Items, access => access.Kind == kind);
 
@@ -187,14 +190,20 @@ public sealed class RemoteAccessReaderTests : IDisposable
         Assert.Equal("allowed", winrm.Settings["basic"]);
     }
 
+    /// <summary>A listener answers only while WinRM runs: started with Windows, started by hand, or not known.</summary>
     [Theory]
-    [InlineData(3, true, "manual")]
-    [InlineData(4, false, "disabled")]
-    [InlineData(7, false, "unknown")]
-    public void WinRmWithAListenerIsOnUnlessItsServiceIsDisabled(int start, bool enabled, string startup)
+    [InlineData(3, ServiceRunState.Running, true, "manual")]
+    [InlineData(3, ServiceRunState.Stopped, false, "manual")]
+    [InlineData(3, ServiceRunState.Unknown, true, "manual")]
+    [InlineData(2, ServiceRunState.Stopped, true, "automatic")]
+    [InlineData(4, ServiceRunState.Stopped, false, "disabled")]
+    [InlineData(7, ServiceRunState.Stopped, false, "unknown")]
+    public void WinRmWithAListenerIsOnWhileItsServiceCanAnswer(
+        int start, ServiceRunState service, bool enabled, string startup)
     {
         Set(Services + @"\WinRM", "Start", start);
         _machine.CreateSubKey(WsMan + @"\*+HTTP").Dispose();
+        _services["WinRM"] = service;
 
         var winrm = Access(RemoteAccessKind.RemoteManagement);
 
@@ -215,23 +224,55 @@ public sealed class RemoteAccessReaderTests : IDisposable
         Assert.False(winrm.Settings.ContainsKey("unencrypted"));
     }
 
+    /// <summary>
+    /// The OpenSSH server is on when it starts with Windows, or when it runs now whatever its startup:
+    /// a server started by hand answers as well. Started with Windows and stopped now is still set to
+    /// answer after the next start, so it stays on; what runs now is said beside it.
+    /// </summary>
     [Theory]
-    [InlineData(null, false, "not installed")]
-    [InlineData(2, true, "automatic")]
-    [InlineData(0, true, "automatic")]
-    [InlineData(1, true, "automatic")]
-    [InlineData(3, false, "manual")]
-    [InlineData(4, false, "disabled")]
-    public void TheSshServerIsOnWhenItStartsWithWindows(int? start, bool enabled, string startup)
+    [InlineData(null, ServiceRunState.NotInstalled, false, "not installed", null)]
+    [InlineData(2, ServiceRunState.Running, true, "automatic", "running")]
+    [InlineData(2, ServiceRunState.Stopped, true, "automatic", "stopped")]
+    [InlineData(0, ServiceRunState.Running, true, "automatic", "running")]
+    [InlineData(1, ServiceRunState.Running, true, "automatic", "running")]
+    [InlineData(3, ServiceRunState.Running, true, "manual", "running")]
+    [InlineData(3, ServiceRunState.Stopped, false, "manual", "stopped")]
+    [InlineData(3, ServiceRunState.Unknown, false, "manual", "not readable")]
+    [InlineData(4, ServiceRunState.Stopped, false, "disabled", "stopped")]
+    public void TheSshServerIsOnWhenItStartsWithWindowsOrRunsNow(
+        int? start, ServiceRunState service, bool enabled, string startup, string? running)
     {
         if (start is { } value)
         {
             Set(Services + @"\sshd", "Start", value);
         }
+        _services["sshd"] = service;
 
         var ssh = Access(RemoteAccessKind.SecureShell);
 
         Assert.Equal((enabled, startup), (ssh.Enabled, ssh.Settings["startup"]));
+        Assert.Equal(running, ssh.Settings.GetValueOrDefault("service"));
+    }
+
+    [Fact]
+    public void AServiceNotInstalledIsNotAskedAbout()
+    {
+        var asked = new List<string>();
+
+        RemoteAccessReader.Read(_machine, () => _remoteDesktopUsers, name =>
+        {
+            asked.Add(name);
+            return ServiceRunState.Stopped;
+        });
+
+        Assert.Empty(asked);
+    }
+
+    [Fact]
+    public void TheServiceManagerOfThisComputerIsReadWithoutElevation()
+    {
+        Assert.NotEqual(ServiceRunState.Unknown, ServiceStatus.Read("WinRM"));
+        Assert.Equal(ServiceRunState.NotInstalled, ServiceStatus.Read("WinSight-no-such-service-" + Guid.NewGuid().ToString("N")));
     }
 
     [Fact]

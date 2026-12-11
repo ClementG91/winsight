@@ -33,13 +33,16 @@ public sealed record RemoteAccess(
 
 /// <summary>
 /// Reads how this computer can be reached from elsewhere: Remote Desktop, Remote Assistance, WinRM and
-/// the OpenSSH server. Read-only: the registry, and the members of the Remote Desktop group; no service
-/// is asked and nothing is contacted.
+/// the OpenSSH server. Read-only: the registry, the members of the Remote Desktop group, and whether the
+/// WinRM and OpenSSH services run now; nothing is started, changed or contacted.
 /// </summary>
 /// <remarks>
 /// A policy wins over the local setting, as Windows applies it. Who may use Remote Desktop besides the
-/// administrators (the members of its group) is the one read outside the registry: a read-only call
-/// into the local account database, see <see cref="RemoteDesktopUsers"/>.
+/// administrators (the members of its group) is read from the local account database, see
+/// <see cref="RemoteDesktopUsers"/>. Whether WinRM and OpenSSH run now is asked of the service manager,
+/// see <see cref="ServiceStatus"/>: a service started by hand answers as well as one started with
+/// Windows, so its startup alone cannot say it is off. A running service still does not prove that
+/// anyone can connect through the firewall.
 /// </remarks>
 public sealed class RemoteAccessReader
 {
@@ -55,16 +58,23 @@ public sealed class RemoteAccessReader
     internal const int DefaultRdpPort = 3389;
 
     private readonly RegistryKey _machine;
+    private readonly Func<string, ServiceRunState> _serviceState;
     private readonly List<RemoteAccess> _access = [];
     private int _unreadable;
 
-    private RemoteAccessReader(RegistryKey machine) => _machine = machine;
-
-    public static AcquisitionSnapshot<RemoteAccess> Read() => Read(Registry.LocalMachine, RemoteDesktopUsers.Read);
-
-    internal static AcquisitionSnapshot<RemoteAccess> Read(RegistryKey machine, Func<GroupMembership> remoteDesktopUsers)
+    private RemoteAccessReader(RegistryKey machine, Func<string, ServiceRunState> serviceState)
     {
-        var reader = new RemoteAccessReader(machine);
+        _machine = machine;
+        _serviceState = serviceState;
+    }
+
+    public static AcquisitionSnapshot<RemoteAccess> Read() =>
+        Read(Registry.LocalMachine, RemoteDesktopUsers.Read, ServiceStatus.Read);
+
+    internal static AcquisitionSnapshot<RemoteAccess> Read(
+        RegistryKey machine, Func<GroupMembership> remoteDesktopUsers, Func<string, ServiceRunState> serviceState)
+    {
+        var reader = new RemoteAccessReader(machine, serviceState);
         reader.ReadRemoteDesktop(remoteDesktopUsers());
         reader.ReadRemoteAssistance();
         reader.ReadRemoteManagement();
@@ -177,6 +187,7 @@ public sealed class RemoteAccessReader
     private void ReadRemoteManagement()
     {
         var startup = Startup("WinRM");
+        var service = Running("WinRM", startup);
         var listeners = new List<string>();
         // Windows lets only administrators read the listeners. Without them the row says so itself,
         // rather than marking every ordinary run incomplete.
@@ -193,6 +204,7 @@ public sealed class RemoteAccessReader
                 : listeners.Count == 0 ? "none"
                 : string.Join(", ", listeners),
         };
+        AddService(settings, service);
         if (Number(policy, "AllowUnencryptedTraffic") == 1)
         {
             settings["unencrypted"] = "allowed";
@@ -201,21 +213,43 @@ public sealed class RemoteAccessReader
         {
             settings["basic"] = "allowed";
         }
-        Add(
-            RemoteAccessKind.RemoteManagement,
-            listeners.Count > 0 && startup is "automatic" or "manual",
-            settings,
-            $@"{Services}\WinRM");
+        // A listener answers while the service runs. Set to start with Windows counts as running; a
+        // manual service whose state could not be read is counted as answering rather than called off.
+        var answers = startup == "automatic" || service == ServiceRunState.Running
+            || (startup == "manual" && service == ServiceRunState.Unknown);
+        Add(RemoteAccessKind.RemoteManagement, listeners.Count > 0 && answers, settings, $@"{Services}\WinRM");
     }
 
     private void ReadSecureShell()
     {
         var startup = Startup("sshd");
+        var service = Running("sshd", startup);
+        var settings = new Dictionary<string, string> { ["startup"] = startup };
+        AddService(settings, service);
         Add(
             RemoteAccessKind.SecureShell,
-            startup == "automatic",
-            new Dictionary<string, string> { ["startup"] = startup },
+            startup == "automatic" || service == ServiceRunState.Running,
+            settings,
             $@"{Services}\sshd");
+    }
+
+    /// <summary>Whether an installed service runs now. One that is not installed is not asked about.</summary>
+    private ServiceRunState Running(string service, string startup) =>
+        startup == "not installed" ? ServiceRunState.NotInstalled : _serviceState(service);
+
+    private static void AddService(Dictionary<string, string> settings, ServiceRunState service)
+    {
+        var value = service switch
+        {
+            ServiceRunState.Running => "running",
+            ServiceRunState.Stopped => "stopped",
+            ServiceRunState.Unknown => "not readable",
+            _ => null,
+        };
+        if (value is not null)
+        {
+            settings["service"] = value;
+        }
     }
 
     /// <summary>How a service starts, from its own key: no question to the service manager.</summary>

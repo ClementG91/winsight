@@ -676,6 +676,7 @@
   <data name="RemoteSetting_basic" xml:space="preserve"><value>plain passwords (Basic)</value></data>
   <data name="RemoteSetting_users" xml:space="preserve"><value>who may sign in</value></data>
   <data name="RemoteSetting_broadGroup" xml:space="preserve"><value>group of every account</value></data>
+  <data name="RemoteSetting_service" xml:space="preserve"><value>service</value></data>
   <data name="RemoteValue_required" xml:space="preserve"><value>required</value></data>
   <data name="RemoteValue_notrequired" xml:space="preserve"><value>not required</value></data>
   <data name="RemoteValue_local" xml:space="preserve"><value>this computer</value></data>
@@ -699,4 +700,6 @@
   <data name="RemoteAccessUnknown" xml:space="preserve"><value>not checked</value></data>
   <data name="RemoteValue_notreadablewithoutadministratorrights" xml:space="preserve"><value>not readable without administrator rights</value></data>
   <data name="RemoteValue_notreadable" xml:space="preserve"><value>not readable</value></data>
+  <data name="RemoteValue_running" xml:space="preserve"><value>running</value></data>
+  <data name="RemoteValue_stopped" xml:space="preserve"><value>stopped</value></data>
 </root>
