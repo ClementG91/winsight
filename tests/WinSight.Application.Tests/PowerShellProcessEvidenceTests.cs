@@ -543,7 +543,7 @@ public sealed class PowerShellProcessEvidenceTests(ITestOutputHelper output)
         if (!normalized.Equals(value.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase)) { return false; }
         // Follows Microsoft.NET.Test.Sdk in Directory.Packages.props: bump both together, with the
         // engine hashes taken from the nuget.org package whose SHA-512 matches its catalog entry.
-        const string package = @"\microsoft.codecoverage\18.12.0\build\netstandard2.0\";
+        const string package = @"\microsoft.codecoverage\18.13.0\build\netstandard2.0\";
         if (!normalized.EndsWith(package + leaf, StringComparison.OrdinalIgnoreCase)) { return false; }
         var root = normalized[..^leaf.Length];
         if (packageRoot is not null && !packageRoot.Equals(root, StringComparison.OrdinalIgnoreCase)) { return false; }
