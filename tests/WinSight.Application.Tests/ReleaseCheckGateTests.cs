@@ -153,6 +153,8 @@ public sealed class ReleaseCheckGateTests : IDisposable
         return RunScript(path);
     }
 
+    private static readonly TimeSpan ScriptDeadline = TimeSpan.FromSeconds(240);
+
     private static async Task<(int ExitCode, string Output)> RunScript(string checkRunsPath)
     {
         var start = new ProcessStartInfo
@@ -174,10 +176,22 @@ public sealed class ReleaseCheckGateTests : IDisposable
             start.ArgumentList.Add(argument);
         }
         using var process = Process.Start(start)!;
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        var output = process.StandardOutput.ReadToEndAsync(deadline.Token);
-        var error = process.StandardError.ReadToEndAsync(deadline.Token);
-        await process.WaitForExitAsync(deadline.Token);
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        // A guard against a hung script, not a speed requirement: the script itself returns at once, but a
+        // cold Windows PowerShell 5.1 on a loaded CI runner took more than 60 s to start (as CfaProviderContractTests
+        // allows 240 s for the same reason).
+        using var deadline = new CancellationTokenSource(ScriptDeadline);
+        try
+        {
+            await process.WaitForExitAsync(deadline.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync();
+            Assert.Fail($"The gate script did not exit within {ScriptDeadline}. Output: {await output}{await error}");
+        }
         return (process.ExitCode, await output + await error);
     }
 }
