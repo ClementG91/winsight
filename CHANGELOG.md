@@ -1,4 +1,4 @@
-## Unreleased
+## 0.16.3 - 2026-12-11
 
 ### Security
 
@@ -27,6 +27,9 @@
 - The published v0.16.2 x64 release assets passed all 32 distinct gates of the x64 Hyper-V campaign on
   2026-12-10, including the network gate and gate 19, with 12/12 provenance checks for each run; see
   [the record](docs/validation/2026-12-11-v0.16.2-x64-published-qualification.md).
+- v0.16.3 itself is not yet qualified on its own bytes. CI covers build, tests, packaging and the installer on
+  x64 and arm64. The live camera source was checked by hand on Windows 11 build 26300 with a Phone Link virtual
+  camera, from `av --watch` and from a one-shot `av`, elevated and not.
 
 ## 0.16.2 - 2026-12-10
 
