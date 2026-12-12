@@ -1,3 +1,25 @@
+## 0.16.5 - 2026-12-12
+
+### Fixed
+
+- Quitting the dashboard from its tray icon left its ETW attribution session running, and with it the
+  network alerts and the tray icon: the camera monitor added in 0.16.3 threw while it was stopped from
+  the dashboard's window thread, and the exit stopped there. Found by the VM campaign on the published
+  v0.16.4 files (gate 21; [record](docs/validation/2026-12-12-v0.16.4-x64-published-qualification.md)).
+  Every Media Foundation call now runs in the multithreaded apartment, stopping the monitor never
+  throws, and each step of the dashboard's exit runs whatever the one before it did; a failing step is
+  written to a crash report. `av` and `av --watch` were not affected.
+- The firewall service install printed `sc start WinSightFirewall`, and the installer's recovery message
+  `sc stop` / `sc delete`: in Windows PowerShell 5.1 `sc` is `Set-Content`, which writes a file instead.
+  They now say `sc.exe`.
+
+### Validation
+
+- The published v0.16.4 x64 assets did not qualify: 30 of the 32 single-VM gates passed and the network
+  gate passed (7/7 and 5/5), but gate 21 (above) and gate 19 (Guardian on a full disk: no window for a
+  live arrival) failed, with 12/12 provenance for each run. Gate 19 restarts the dashboard through the
+  same exit; it is rerun with this fix before 0.16.5 is published.
+
 ## 0.16.4 - 2026-12-11
 
 v0.16.3 was tagged but never published: its release stopped at the attestation step during a Sigstore
