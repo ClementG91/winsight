@@ -73,7 +73,10 @@ public sealed class InstallerUninstallContractTests
         Assert.All(messages, message =>
         {
             Assert.Contains("\"%1\" uninstall", message, StringComparison.Ordinal);
-            Assert.Contains("sc delete WinSightFirewall", message, StringComparison.Ordinal);
+            // sc.exe, not sc: in Windows PowerShell 5.1 sc is Set-Content.
+            Assert.Contains("sc.exe stop WinSightFirewall", message, StringComparison.Ordinal);
+            Assert.Contains("sc.exe delete WinSightFirewall", message, StringComparison.Ordinal);
+            Assert.DoesNotMatch(@"(^|[^.\w])sc (stop|delete)", message);
             Assert.DoesNotContain("before deleting", message, StringComparison.Ordinal);
             Assert.DoesNotContain("avant de supprimer ce fichier", message, StringComparison.Ordinal);
             Assert.DoesNotContain("antes de eliminar ese archivo", message, StringComparison.Ordinal);

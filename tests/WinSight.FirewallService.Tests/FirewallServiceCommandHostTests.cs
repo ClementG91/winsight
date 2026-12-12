@@ -153,7 +153,8 @@ public sealed class FirewallServiceCommandHostTests
         Assert.Equal(0, execution.Dispatch.ExitCode);
         Assert.Equal(
             $"Installed '{FirewallServiceInstaller.DisplayName}' (demand-start; enforcement is opt-in and runtime state is reported separately).{Environment.NewLine}" +
-            $"Start it with:  sc start {FirewallServiceInstaller.ServiceName}{Environment.NewLine}",
+            // sc.exe, not sc: in Windows PowerShell 5.1 sc is Set-Content and would write a file named "start".
+            $"Start it with:  sc.exe start {FirewallServiceInstaller.ServiceName}{Environment.NewLine}",
             execution.StandardOutput);
         Assert.Empty(execution.StandardError);
         Assert.Equal(1, capability.ElevationCalls);

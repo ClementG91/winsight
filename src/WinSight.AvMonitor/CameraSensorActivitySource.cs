@@ -103,7 +103,7 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
                     return true;
                 }
             }
-            var monitor = StartMonitor();
+            var monitor = InMultithreadedApartment(StartMonitor);
             lock (_gate)
             {
                 if (monitor is null || _disposed)
@@ -111,7 +111,7 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
                     _failed = true;
                     if (monitor is not null)
                     {
-                        StopAndRelease(monitor); // disposed meanwhile: Dispose found no monitor to stop
+                        _ = InMultithreadedApartment(() => StopAndRelease(monitor)); // disposed meanwhile: Dispose found no monitor to stop
                     }
                     return false;
                 }
@@ -151,17 +151,67 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
         }
     }
 
-    private static void StopAndRelease(IMFSensorActivityMonitor monitor)
+    /// <summary>Stops and releases the monitor. Called in the multithreaded apartment; it never throws.</summary>
+    private static bool StopAndRelease(IMFSensorActivityMonitor monitor)
     {
         try
         {
             _ = monitor.Stop(); // a failure means it is already stopped
         }
-        catch (COMException)
+        catch (Exception ex) when (ex is COMException or InvalidCastException or InvalidComObjectException)
         {
             // Already gone.
         }
-        Marshal.ReleaseComObject(monitor);
+        try
+        {
+            Marshal.ReleaseComObject(monitor);
+        }
+        catch (Exception ex) when (ex is InvalidComObjectException or ArgumentException)
+        {
+            // Already released.
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Runs a Media Foundation call in the multithreaded apartment, where the monitor is made and kept.
+    /// </summary>
+    /// <remarks>
+    /// The monitor belongs to the apartment that made it. Made on a single-threaded (UI) thread it is cut
+    /// off once that thread ends; made in the multithreaded apartment it cannot be reached from a UI
+    /// thread. The dashboard starts it on its watch thread and disposes it on its UI thread, and v0.16.4's
+    /// stop from there threw, which ended the dashboard's exit before its ETW session was closed. So every
+    /// call that touches the monitor or Media Foundation's lifetime runs here: inline on a multithreaded
+    /// thread, otherwise on a short-lived one this thread waits for.
+    /// </remarks>
+    private static T InMultithreadedApartment<T>(Func<T> work)
+    {
+        if (Thread.CurrentThread.GetApartmentState() == ApartmentState.MTA)
+        {
+            return work();
+        }
+        T result = default!;
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                result = work();
+            }
+            catch (Exception ex)
+            {
+                failure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex);
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "WinSight camera monitor",
+        };
+        thread.SetApartmentState(ApartmentState.MTA);
+        thread.Start();
+        thread.Join();
+        failure?.Throw();
+        return result;
     }
 
     /// <summary>Waits up to <paramref name="timeout"/> for a first report, for a reader that looks once.</summary>
@@ -263,13 +313,20 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
                 mfStarted = _mfStarted;
             }
         }
-        if (monitor is not null)
+        if (monitor is not null || mfStarted)
         {
-            StopAndRelease(monitor);
-        }
-        if (mfStarted)
-        {
-            _ = MFShutdown(); // nothing to do on failure: the process keeps no Media Foundation work
+            _ = InMultithreadedApartment(() =>
+            {
+                if (monitor is not null)
+                {
+                    StopAndRelease(monitor);
+                }
+                if (mfStarted)
+                {
+                    _ = MFShutdown(); // nothing to do on failure: the process keeps no Media Foundation work
+                }
+                return true;
+            });
         }
         _changed.Dispose();
         _reported.Dispose();

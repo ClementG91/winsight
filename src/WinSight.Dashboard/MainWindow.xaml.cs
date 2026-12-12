@@ -300,32 +300,60 @@ public partial class MainWindow : Window, IDisposable
             return;
         }
 
+        _disposed = true;
         CrashReporter.Recovered -= OnRecoveredFromUiError;
-        _scanCancellation?.Dispose();
-        _guardianBalloonTimer.Stop();
-        _guardianBalloonTimer.Tick -= FlushGuardianBalloon;
+        // Every step runs whatever the one before it did: a monitor that throws while it is released
+        // must not leave decoys, the kernel trace session or the tray icon behind (v0.16.4 did).
+        var exit = new ShutdownSequence();
+        exit.Add("scan", () => _scanCancellation?.Dispose());
+        exit.Add("guardian balloon", () =>
+        {
+            _guardianBalloonTimer.Stop();
+            _guardianBalloonTimer.Tick -= FlushGuardianBalloon;
+        });
         // Decision windows are not owned by this (often hidden) window, so close them explicitly: with
         // the default shutdown mode an open one would otherwise keep the process alive after exit.
-        foreach (var alertWindow in _openAlertWindows.Values.ToList())
+        exit.Add("alert windows", () =>
         {
-            alertWindow.Close();
+            foreach (var alertWindow in _openAlertWindows.Values.ToList())
+            {
+                alertWindow.Close();
+            }
+            _openAlertWindows.Clear();
+        });
+        exit.Add("protection health", () =>
+        {
+            _protectionHealthTimer.Stop();
+            _protectionHealthTimer.Tick -= RefreshProtectionHealthOnTick;
+        });
+        exit.Add("ransomware protection", StopRansomwareProtection); // removes any planted decoys before we go
+        exit.Add("guardian", () =>
+        {
+            _guardian.Detected -= OnGuardianDetected;
+            _guardian.CoverageGained -= OnGuardianCoverageGained;
+            _guardian.Dispose();
+        });
+        exit.Add("camera and microphone", () =>
+        {
+            _avWatch.Detected -= OnCameraMicDetected;
+            _avWatch.Dispose();
+        });
+        exit.Add("network alerts", StopNetworkAppAlerts);
+        exit.Add("attribution", () =>
+        {
+            _attribution?.Dispose(); // closes the trace session before the process goes
+            _attribution = null;
+        });
+        exit.Add("tray icon", () =>
+        {
+            _trayIcon.Visible = false;
+            _trayIcon.Dispose();
+            _applicationIcon?.Dispose();
+        });
+        foreach (var failure in exit.Run())
+        {
+            _ = CrashReporter.TryCapture(failure.Exception, $"exit: {failure.Step}");
         }
-        _openAlertWindows.Clear();
-        _protectionHealthTimer.Stop();
-        _protectionHealthTimer.Tick -= RefreshProtectionHealthOnTick;
-        StopRansomwareProtection(); // removes any planted decoys before we go
-        _guardian.Detected -= OnGuardianDetected;
-        _guardian.CoverageGained -= OnGuardianCoverageGained;
-        _guardian.Dispose();
-        _avWatch.Detected -= OnCameraMicDetected;
-        _avWatch.Dispose();
-        StopNetworkAppAlerts();
-        _attribution?.Dispose(); // closes the trace session before the process goes
-        _attribution = null;
-        _trayIcon.Visible = false;
-        _trayIcon.Dispose();
-        _applicationIcon?.Dispose();
-        _disposed = true;
         GC.SuppressFinalize(this);
     }
 }

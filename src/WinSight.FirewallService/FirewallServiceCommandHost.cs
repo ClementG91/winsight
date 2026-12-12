@@ -107,7 +107,7 @@ public sealed class FirewallServiceCommandHost
                 capability.Install(executablePath);
                 var output =
                     $"Installed '{FirewallServiceInstaller.DisplayName}' (demand-start; enforcement is opt-in and runtime state is reported separately).{Environment.NewLine}" +
-                    $"Start it with:  sc start {FirewallServiceInstaller.ServiceName}";
+                    $"Start it with:  sc.exe start {FirewallServiceInstaller.ServiceName}";
                 return new CommandResult(0, StandardOutput: output);
             }
             catch (ServicePathTrustException refusal)
