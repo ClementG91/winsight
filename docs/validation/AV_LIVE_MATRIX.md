@@ -23,6 +23,11 @@ with `([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]
 | 10 | Two users signed in (fast user switching) | `av` in each session | each session sees its own captures | NOT_RUN |
 | 11 | Media Foundation absent (Windows N without the Media Feature Pack) | `av` | a gap for the camera source, never "nothing in use" | NOT_RUN |
 | 12 | Camera report later than 1.5 s | `av` right after starting the camera | may miss it (documented heuristic); `av --watch` sees it | NOT_RUN |
+| 13 | The camera monitor starts, and stops from another thread | `CameraSensorActivitySourceApartmentTests` with `WINSIGHT_REQUIRE_CAMERA_MONITOR=1` | started in all four thread pairs, no error on stop | Pass on the code after v0.16.5, 2026-12-12 (26300, no camera in use): stopped in 0 to 4 ms |
+| 14 | Same while a camera is streaming, and a stop slower than one second | as 13, during row 1 | the dashboard still exits, its ETW session closed | NOT_RUN |
+
+Rows 13 and 14 say whether the monitor really ran. Without that variable the same tests also pass where it
+never started, which is what they are for on a machine without Media Foundation, and no evidence here.
 
 Limits stated in the product documentation ([DETECTIONS.md](../DETECTIONS.md)): the 1.5 s wait of a
 one-shot `av` is a measured heuristic; exclusive-mode microphone capture has no shared-mode session;

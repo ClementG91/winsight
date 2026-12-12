@@ -28,6 +28,44 @@ internal static class DashboardExport
         }
     }
 
+    /// <summary>Puts the report at the path chosen in the save window, over the file that was confirmed there.</summary>
+    /// <remarks>
+    /// The window asks before it replaces a file, so unlike <see cref="ReportExport.TryWrite"/> this does
+    /// replace one, on any folder the user can write to, a share included. The report is written beside it
+    /// first: if the disk fills up or the share goes away, the previous report is still whole. The name
+    /// itself is replaced, so a link there is replaced too and the file it led to is not touched.
+    /// </remarks>
+    public static void Write(string path, byte[] content)
+    {
+        var beside = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            using (var file = new FileStream(beside, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                file.Write(content);
+                file.Flush(flushToDisk: true);
+            }
+            File.Move(beside, path, overwrite: true);
+        }
+        catch
+        {
+            TryDelete(beside);
+            throw;
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The failure that brought us here is the one to report.
+        }
+    }
+
     private static HtmlReportText Labels(LocalizationManager text) => new()
     {
         Language = text.Culture.TwoLetterISOLanguageName,

@@ -648,7 +648,7 @@
   <data name="HtmlFields" xml:space="preserve"><value>All fields</value></data>
   <data name="ToolRemoteLabel" xml:space="preserve"><value>Remote access</value></data>
   <data name="ToolRemoteShort" xml:space="preserve"><value>How this computer can be reached from elsewhere</value></data>
-  <data name="ToolRemoteDescription" xml:space="preserve"><value>Remote Desktop, Remote Assistance, Windows Remote Management (WinRM) and the OpenSSH server: on or off, and how each is protected. Read from the Windows registry; nothing is contacted.</value></data>
+  <data name="ToolRemoteDescription" xml:space="preserve"><value>Remote Desktop, Remote Assistance, Windows Remote Management (WinRM) and the OpenSSH server: on or off, and how each is protected. Read from Windows; nothing is contacted, so on does not mean that somebody can reach it through the firewall.</value></data>
   <data name="ToolRemoteGuidance" xml:space="preserve"><value>Turn off what nobody here uses. Remote Desktop should ask who connects before showing the sign-in screen (Network Level Authentication).</value></data>
   <data name="OpenRemoteDesktopSettings" xml:space="preserve"><value>Open Remote Desktop settings</value></data>
   <data name="RemoteAccessTitle" xml:space="preserve"><value>{0}: {1}</value></data>
@@ -702,4 +702,13 @@
   <data name="RemoteValue_notreadable" xml:space="preserve"><value>not readable</value></data>
   <data name="RemoteValue_running" xml:space="preserve"><value>running</value></data>
   <data name="RemoteValue_stopped" xml:space="preserve"><value>stopped</value></data>
+  <data name="ChangeFieldConfigured" xml:space="preserve"><value>Set to answer</value></data>
+  <data name="RemoteAccessOffStartsWithWindows" xml:space="preserve"><value>off now, starts with Windows</value></data>
+  <data name="RemoteValue_changing" xml:space="preserve"><value>starting or stopping</value></data>
+  <data name="RemoteValue_paused" xml:space="preserve"><value>paused</value></data>
+  <data name="RemoteConfigured_on" xml:space="preserve"><value>starts with Windows</value></data>
+  <data name="RemoteConfigured_onDemand" xml:space="preserve"><value>when its service is started</value></data>
+  <data name="RemoteConfigured_off" xml:space="preserve"><value>no</value></data>
+  <data name="RemoteState_on" xml:space="preserve"><value>on</value></data>
+  <data name="RemoteState_off" xml:space="preserve"><value>off</value></data>
 </root>

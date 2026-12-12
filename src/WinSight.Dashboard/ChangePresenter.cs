@@ -67,6 +67,9 @@ internal static class ChangePresenter
             (_, "exposure") => "HijackExposure",
             ("input", "concern") => "InputConcern",
             ("drivers", "concern") => "DriverConcern",
+            ("remote", "concern") => "RemoteAccessConcern",
+            ("remote", "configured") => "RemoteConfigured_",
+            ("remote", "state") => "RemoteState_",
             _ => string.Empty,
         };
         return resource switch

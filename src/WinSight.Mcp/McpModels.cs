@@ -57,7 +57,7 @@ public sealed record McpScanResult(
     List<McpScannerReport> Reports,
     // Carried on every result rather than only on the ones that happen to contain evidence: a
     // client that learns the rule once should not have to re-learn it per response, and a summary
-    // still carries a machine-written tool name.
+    // can quote the machine as well.
     string UntrustedDataNotice = UntrustedText.Notice);
 
 internal static class McpJson
@@ -75,6 +75,16 @@ internal static class McpResultProjector
     private static readonly HashSet<string> SensitiveFieldNames = new(
         ["command", "commandLine", "previousCommand"],
         StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The accounts allowed in through Remote Desktop, as they are and as they were. How many there are
+    /// ("userCount", "broadGroupCount"), the concern they raise and whether they could be read stay.
+    /// </summary>
+    private static readonly HashSet<string> AccountFieldNames = new(
+        ["users", "previousUsers", "broadGroup", "previousBroadGroup"],
+        StringComparer.OrdinalIgnoreCase);
+
+    private const string NamesWithheld = "account names withheld";
 
     /// <summary>
     /// The characters of evidence one response may carry, across every report in it.
@@ -125,13 +135,12 @@ internal static class McpResultProjector
                 : [];
             // Title and Detail are prose positions - a client renders them into the conversation -
             // so they are delimited as well as neutralised. Field values sit in named JSON slots
-            // that a client does not read as narrative, so they are neutralised only: wrapping
-            // every one of fifteen fields per finding would triple the payload to restate a
-            // boundary the structure already provides.
+            // whose plain form existing clients read, so they are neutralised only. That makes them no
+            // more trusted than the prose: the notice every result carries says so in as many words.
             var items = selected.Select(item => new McpFinding(
                 item.Severity.ToString().ToLowerInvariant(),
                 UntrustedText.Wrap(ProtectRequired(item.Title, includeSensitive)),
-                UntrustedText.Wrap(ProtectRequired(item.Detail, includeSensitive)),
+                UntrustedText.Wrap(ProtectRequired(Detail(item, includeSensitive), includeSensitive)),
                 includeSensitive
                     ? item.Fields
                         .Where(pair => pair.Value is not null)
@@ -140,7 +149,9 @@ internal static class McpResultProjector
                             pair => UntrustedText.Neutralize(pair.Value!),
                             StringComparer.Ordinal)
                     : item.Fields
-                        .Where(pair => !SensitiveFieldNames.Contains(pair.Key) && pair.Value is not null)
+                        .Where(pair => !SensitiveFieldNames.Contains(pair.Key)
+                            && !AccountFieldNames.Contains(pair.Key)
+                            && pair.Value is not null)
                         .ToDictionary(
                             pair => pair.Key,
                             pair => UntrustedText.Neutralize(Protect(pair.Value, includeSensitive: false)),
@@ -175,7 +186,7 @@ internal static class McpResultProjector
 
             return new McpScannerReport(
                 report.Tool,
-                UntrustedText.Neutralize(report.Summary),
+                UntrustedText.Neutralize(ProtectRequired(report.Summary, includeSensitive)),
                 report.NotableCount,
                 report.Items.Count,
                 withinBudget.Count,
@@ -261,6 +272,15 @@ internal static class McpResultProjector
         }
         return protectedValue;
     }
+
+    /// <summary>
+    /// The detail, without the accounts an item carries. An item that names accounts and has no detail
+    /// without them (one read back from a saved file) loses its detail rather than show them.
+    /// </summary>
+    private static string Detail(ReportItem item, bool includeSensitive) =>
+        includeSensitive || !item.Fields.Keys.Any(AccountFieldNames.Contains)
+            ? item.Detail
+            : item.DetailWithoutNames ?? NamesWithheld;
 
     private static string ProtectRequired(string value, bool includeSensitive) =>
         Protect((string?)value, includeSensitive) ?? string.Empty;

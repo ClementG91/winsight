@@ -1,4 +1,7 @@
+using System.Diagnostics;
+
 using Xunit;
+using Xunit.Abstractions;
 
 namespace WinSight.AvMonitor.Tests;
 
@@ -11,9 +14,11 @@ namespace WinSight.AvMonitor.Tests;
 /// multithreaded watch thread cannot be reached: the stop threw <see cref="InvalidCastException"/>
 /// (E_NOINTERFACE), the dashboard's exit stopped there and its ETW session was left running. Where Media
 /// Foundation cannot monitor (a Windows N edition, some servers) the monitor never starts and there is
-/// nothing to stop, so these tests show nothing there.
+/// nothing to stop, so these tests show nothing there. Each one therefore writes whether the monitor started
+/// and how long its stop took, and a run meant as evidence sets <c>WINSIGHT_REQUIRE_CAMERA_MONITOR=1</c>, which
+/// makes a monitor that did not start a failure.
 /// </remarks>
-public sealed class CameraSensorActivitySourceApartmentTests
+public sealed class CameraSensorActivitySourceApartmentTests(ITestOutputHelper output)
 {
     [Theory]
     [InlineData(ApartmentState.MTA, ApartmentState.STA)] // the dashboard: watch thread, then UI thread
@@ -25,8 +30,9 @@ public sealed class CameraSensorActivitySourceApartmentTests
         var source = new CameraSensorActivitySource();
         try
         {
-            _ = OnThread(startOn, source.Start);
+            var started = Started(OnThread(startOn, source.Start));
 
+            var stop = Stopwatch.StartNew();
             var failure = OnThread<Exception?>(disposeOn, () =>
             {
                 try
@@ -40,6 +46,7 @@ public sealed class CameraSensorActivitySourceApartmentTests
                 }
             });
 
+            output.WriteLine($"{startOn} to {disposeOn}: started={started} stopMs={stop.ElapsedMilliseconds}");
             Assert.Null(failure);
         }
         finally
@@ -53,10 +60,17 @@ public sealed class CameraSensorActivitySourceApartmentTests
     {
         using var source = new CameraSensorActivitySource();
 
-        var started = OnThread(ApartmentState.STA, source.Start);
+        var started = Started(OnThread(ApartmentState.STA, source.Start));
         var read = OnThread(ApartmentState.MTA, source.Read);
 
         Assert.True(!started || !read.Failed);
+    }
+
+    private static bool Started(bool started)
+    {
+        Assert.True(started || Environment.GetEnvironmentVariable("WINSIGHT_REQUIRE_CAMERA_MONITOR") != "1",
+            "The camera monitor did not start, so this run proves nothing about stopping it.");
+        return started;
     }
 
     private static T OnThread<T>(ApartmentState apartment, Func<T> work)

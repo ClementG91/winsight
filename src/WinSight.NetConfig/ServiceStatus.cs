@@ -11,8 +11,14 @@ public enum ServiceRunState
     /// <summary>Stopped.</summary>
     Stopped,
 
-    /// <summary>Running, starting, stopping or paused: its process is there.</summary>
+    /// <summary>Running.</summary>
     Running,
+
+    /// <summary>Starting, stopping, or on its way in or out of a pause: not proof that it answers.</summary>
+    Changing,
+
+    /// <summary>Paused: its process is there, and it may accept nobody.</summary>
+    Paused,
 
     /// <summary>The service manager refused to say.</summary>
     Unknown,
@@ -25,7 +31,7 @@ public enum ServiceRunState
 /// </summary>
 /// <remarks>
 /// A running service does not prove that anyone can connect to it: the firewall and the service's own
-/// settings decide that. It only proves that it is not "off".
+/// settings decide that.
 /// </remarks>
 public static class ServiceStatus
 {
@@ -34,6 +40,8 @@ public static class ServiceStatus
     private const int ScStatusProcessInfo = 0;
     private const int ErrorServiceDoesNotExist = 1060;
     private const uint ServiceStopped = 1;
+    private const uint ServiceRunning = 4;
+    private const uint ServicePaused = 7;
 
     public static ServiceRunState Read(string name)
     {
@@ -59,7 +67,7 @@ public static class ServiceStatus
                 {
                     return ServiceRunState.Unknown;
                 }
-                return status.CurrentState == ServiceStopped ? ServiceRunState.Stopped : ServiceRunState.Running;
+                return FromNative(status.CurrentState);
             }
             finally
             {
@@ -71,6 +79,19 @@ public static class ServiceStatus
             _ = CloseServiceHandle(manager);
         }
     }
+
+    /// <summary>
+    /// The state of SERVICE_STATUS_PROCESS: 2, 3, 5 and 6 are on the way to another one, and a number
+    /// Windows does not document is not a state.
+    /// </summary>
+    internal static ServiceRunState FromNative(uint state) => state switch
+    {
+        ServiceStopped => ServiceRunState.Stopped,
+        ServiceRunning => ServiceRunState.Running,
+        ServicePaused => ServiceRunState.Paused,
+        2 or 3 or 5 or 6 => ServiceRunState.Changing,
+        _ => ServiceRunState.Unknown,
+    };
 
     /// <summary>SERVICE_STATUS_PROCESS.</summary>
     [StructLayout(LayoutKind.Sequential)]

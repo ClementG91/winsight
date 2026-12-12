@@ -426,7 +426,7 @@ public sealed class ReportComparisonTests
             [
                 new(
                     NetConfig.RemoteAccessKind.RemoteDesktop,
-                    false,
+                    NetConfig.RemoteAccessState.Off,
                     new[] { ("nla", "required"), ("port", "3389") }.Concat(more).ToDictionary(s => s.Item1, s => s.Item2),
                     @"HKLM\x"),
             ]),

@@ -514,6 +514,8 @@ public static class DashboardFindingPresenter
         var state = Field(item, "state") switch
         {
             "on" => text["RemoteAccessOn"],
+            // Stopped, and back by itself after the next start of Windows: "off" alone would reassure.
+            "off" when Field(item, "configured") == "on" => text["RemoteAccessOffStartsWithWindows"],
             "off" => text["RemoteAccessOff"],
             "unknown" => text["RemoteAccessUnknown"],
             var other => other ?? string.Empty,

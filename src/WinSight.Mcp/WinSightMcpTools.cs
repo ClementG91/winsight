@@ -52,7 +52,7 @@ public sealed class WinSightMcpTools(
         bool flaggedOnly = true,
         [Description("Include item-level evidence. False returns counts and summaries only.")]
         bool includeEvidence = false,
-        [Description("Include raw command lines and user paths. Requires WINSIGHT_MCP_ALLOW_SENSITIVE=1 on the server.")]
+        [Description("Include raw command lines, user paths and the accounts allowed in through Remote Desktop. Requires WINSIGHT_MCP_ALLOW_SENSITIVE=1 on the server.")]
         bool includeSensitive = false,
         [Description("Maximum evidence items returned, from 1 to 200.")]
         int maxItems = 50,
@@ -104,7 +104,7 @@ public sealed class WinSightMcpTools(
         int pid,
         [Description("Include the unsigned modules and individual connections. False returns counts and the summary only.")]
         bool includeEvidence = false,
-        [Description("Include raw command lines and user paths. Requires WINSIGHT_MCP_ALLOW_SENSITIVE=1 on the server.")]
+        [Description("Include raw command lines, user paths and the accounts allowed in through Remote Desktop. Requires WINSIGHT_MCP_ALLOW_SENSITIVE=1 on the server.")]
         bool includeSensitive = false,
         [Description("Maximum evidence items returned, from 1 to 200.")]
         int maxItems = 50,
@@ -197,7 +197,7 @@ public sealed class WinSightMcpTools(
         bool flaggedOnly = false,
         [Description("Include each change. False returns the counts only.")]
         bool includeEvidence = false,
-        [Description("Include raw command lines and user paths. Requires WINSIGHT_MCP_ALLOW_SENSITIVE=1 on the server.")]
+        [Description("Include raw command lines, user paths and the accounts allowed in through Remote Desktop. Requires WINSIGHT_MCP_ALLOW_SENSITIVE=1 on the server.")]
         bool includeSensitive = false,
         [Description("Maximum changes returned, from 1 to 200.")]
         int maxItems = 50,
@@ -236,7 +236,7 @@ public sealed class WinSightMcpTools(
         bool flaggedOnly = true,
         [Description("Include item-level evidence. False returns counts and summaries only.")]
         bool includeEvidence = false,
-        [Description("Include raw command lines and user paths. Requires WINSIGHT_MCP_ALLOW_SENSITIVE=1 on the server.")]
+        [Description("Include raw command lines, user paths and the accounts allowed in through Remote Desktop. Requires WINSIGHT_MCP_ALLOW_SENSITIVE=1 on the server.")]
         bool includeSensitive = false,
         [Description("Maximum evidence items returned per scanner, from 1 to 200.")]
         int maxItemsPerScanner = 25,

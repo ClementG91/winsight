@@ -211,7 +211,8 @@ public sealed class PersistentResponseLockTests : IDisposable
             Assert.False(File.Exists(LockPath(Journal)));
             Assert.True(read.IsCurrent);
         }
-        Assert.True((await write.WaitAsync(TimeSpan.FromSeconds(3))).Durable);
+        var written = await write.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.True(written.Durable, $"Append after the read ended (2 s lock budget): {written.Status}");
         Assert.Equal(2, new ActionJournal(Journal).ReadWithCoverage().Entries.Count);
     }
 
@@ -276,8 +277,9 @@ public sealed class PersistentResponseLockTests : IDisposable
             await Task.WhenAll(first.StandardInput.WriteLineAsync("go"), second.StandardInput.WriteLineAsync("go"));
             waitUtcTicks = DateTime.UtcNow.Ticks;
             waitStarted = Stopwatch.GetTimestamp();
-            var outputs = await Task.WhenAll(first.StandardOutput.ReadToEndAsync(), second.StandardOutput.ReadToEndAsync())
-                .WaitAsync(TimeSpan.FromSeconds(30));
+            var outputs = await WhileProgressing(
+                Task.WhenAll(first.StandardOutput.ReadToEndAsync(), second.StandardOutput.ReadToEndAsync()),
+                WriterStall, WriterTotal, firstDiagnostic, secondDiagnostic);
             await Task.WhenAll(first.WaitForExitAsync(), second.WaitForExitAsync()).WaitAsync(TimeSpan.FromSeconds(15));
             Assert.Equal(0, first.ExitCode);
             Assert.Equal(0, second.ExitCode);
@@ -307,6 +309,54 @@ public sealed class PersistentResponseLockTests : IDisposable
                 WriteWriterDiagnostic(first, firstDiagnostic, "first", "after-cleanup", waitStarted, waitUtcTicks);
                 WriteWriterDiagnostic(second, secondDiagnostic, "second", "after-cleanup", waitStarted, waitUtcTicks);
             }
+        }
+    }
+
+    // How long one writer may go without finishing a step: the product's own budget for one lock. A lost
+    // release or a deadlock shows here, as fast as under the single 30 s deadline this replaced. That
+    // deadline covered all 192 durable steps at once, so it measured the machine. On an 8-thread computer the
+    // whole run took 4 s alone, 11 to 13 s with every core busy, 7 s with the disk busy and 22 to 39 s with
+    // both, while every step succeeded and none took over 2.9 s.
+    private static readonly TimeSpan WriterStall = TimeSpan.FromSeconds(30);
+    // What bounds a run that progresses without end: three times the slowest measured.
+    private static readonly TimeSpan WriterTotal = TimeSpan.FromSeconds(120);
+
+    /// <summary>Waits for the writers' output for as long as each of them keeps finishing steps.</summary>
+    private static async Task<string[]> WhileProgressing(
+        Task<string[]> outputs, TimeSpan stall, TimeSpan total, params WriterDiagnostics[] writers)
+    {
+        var elapsed = Stopwatch.StartNew();
+        while (await Task.WhenAny(outputs, Task.Delay(100)) != outputs)
+        {
+            var longest = writers.Max(writer => writer.SinceProgress);
+            if (longest >= stall || elapsed.Elapsed >= total)
+            {
+                throw new TimeoutException(FormattableString.Invariant(
+                    $"A writer finished no step for {longest.TotalSeconds:F1} s, {elapsed.Elapsed.TotalSeconds:F1} s after the start."));
+            }
+        }
+        return await outputs;
+    }
+
+    [Fact]
+    public async Task AWriterHeldByALockIsReportedAsStalled()
+    {
+        using var holder = StartProbe("hold", LockPath(Journal));
+        using var writer = StartProbe("write", Journal, Path.Combine(_root, "rules.json"), "held");
+        var diagnostic = new WriterDiagnostics(writer.StandardError);
+        try
+        {
+            await Task.WhenAll(Ready(holder), Ready(writer));
+            await writer.StandardInput.WriteLineAsync("go");
+
+            await Assert.ThrowsAsync<TimeoutException>(() => WhileProgressing(
+                Task.WhenAll(writer.StandardOutput.ReadToEndAsync()),
+                TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(60), diagnostic));
+        }
+        finally
+        {
+            Kill(writer);
+            Kill(holder);
         }
     }
 
@@ -346,15 +396,23 @@ public sealed class PersistentResponseLockTests : IDisposable
         private bool _malformed;
         private bool _eof;
         private bool _drainFailed;
+        private long _progressed = Stopwatch.GetTimestamp();
+        private TimeSpan _longestStep;
 
         public WriterDiagnostics(StreamReader error) => _ = DrainAsync(error);
+
+        /// <summary>Since this writer last finished a step; zero once it has ended and closed its output.</summary>
+        public TimeSpan SinceProgress
+        {
+            get { lock (_gate) { return _eof ? TimeSpan.Zero : Stopwatch.GetElapsedTime(_progressed); } }
+        }
 
         public string Snapshot()
         {
             lock (_gate)
             {
                 return FormattableString.Invariant(
-                    $"frames={_frames};latest={_latest};malformed={_malformed};stderrEof={_eof};drainFailed={_drainFailed}");
+                    $"frames={_frames};latest={_latest};malformed={_malformed};stderrEof={_eof};drainFailed={_drainFailed};longestStepMs={_longestStep.TotalMilliseconds:F0}");
             }
         }
 
@@ -409,6 +467,12 @@ public sealed class PersistentResponseLockTests : IDisposable
                     return;
                 }
                 if (_frames < int.MaxValue) { _frames++; }
+                if (parts[3] != "begin")
+                {
+                    var step = Stopwatch.GetElapsedTime(_progressed);
+                    _longestStep = step > _longestStep ? step : _longestStep;
+                    _progressed = Stopwatch.GetTimestamp();
+                }
                 _latest = FormattableString.Invariant($"{ordinal}:{parts[2]}:{parts[3]}:{elapsed}:{frequency}");
             }
         }
