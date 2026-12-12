@@ -12,6 +12,7 @@ namespace WinSight.Application.Tests;
 public sealed class ReleaseCheckGateTests : IDisposable
 {
     private const string Sha = "548773667524c5ddd29770ce3bb299270315c746";
+    private const long GitHubActions = 15368;
     private const string OtherSha = "727b24c0000000000000000000000000000000aa";
 
     private static readonly string RepositoryRoot = Path.GetFullPath(Path.Combine(
@@ -115,6 +116,111 @@ public sealed class ReleaseCheckGateTests : IDisposable
         Assert.NotEqual(0, result.ExitCode);
     }
 
+    // Any app allowed to write checks can name one "build-test". Branch protection ties the three to
+    // GitHub Actions, so the release does too.
+    [Fact]
+    public async Task ARequiredNameReportedByAnotherAppDoesNotCount()
+    {
+        var runs = Green();
+        runs[0] = Check(1, "build-test", "completed", "success", appId: 4242);
+
+        var result = await Run(runs);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("build-test: missing", result.Output, StringComparison.Ordinal);
+        Assert.Contains("4242", result.Output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("failure", 1)]
+    [InlineData("success", 0)]
+    public async Task AnotherAppsLaterRunNeverReplacesTheOneOfGitHubActions(string actions, int exitCode)
+    {
+        var runs = Green();
+        runs[0] = Check(1, "build-test", "completed", actions);
+        runs.Add(Check(99, "build-test", "completed", actions == "success" ? "failure" : "success", appId: 4242));
+
+        var result = await Run(runs);
+
+        Assert.Equal(exitCode, result.ExitCode);
+    }
+
+    [Fact]
+    public async Task ARerunStillGoingRefusesThoughTheRunBeforeItPassed()
+    {
+        var runs = Green();
+        runs.Add(Check(9, "build-test", "in_progress", null));
+
+        var result = await Run(runs);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("build-test: in_progress", result.Output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("id")]
+    [InlineData("name")]
+    [InlineData("head_sha")]
+    [InlineData("status")]
+    [InlineData("conclusion")]
+    [InlineData("app")]
+    public async Task ACheckRunWithAPropertyMissingRefusesPublishing(string property)
+    {
+        var runs = Green();
+        runs[3].Remove(property);
+
+        var result = await Run(runs);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains(property, result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AListWithFewerRunsThanItsTotalRefusesPublishing()
+    {
+        var result = await Run(Green(), totalCount: 5);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("4 of 5", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EveryPageIsReadBeforeJudging()
+    {
+        // The failed rerun of build-test is on the second page, as the hundred-and-first run.
+        var runs = Green();
+        runs.AddRange(Enumerable.Range(5, 96).Select(id => Check(id, $"other-{id}", "completed", "success")));
+        var last = Check(101, "build-test", "completed", "failure");
+        WriteGitHubAnswer(1, runs, totalCount: 101);
+        WriteGitHubAnswer(2, [last], totalCount: 101);
+
+        var result = await RunAgainstGitHub(timeoutMinutes: 0);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("build-test: failure", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AReadThatKeepsFailingRefusesAtTheDeadline()
+    {
+        var result = await RunAgainstGitHub(timeoutMinutes: 0);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("could not be read", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AReadThatFailsOnceIsTriedAgain()
+    {
+        WriteGitHubAnswer(1, Green(), totalCount: 4);
+        File.WriteAllText(Path.Combine(_directory, "fail-once"), string.Empty);
+
+        var result = await RunAgainstGitHub(timeoutMinutes: 3);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("will try again", result.Output, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void PublishWaitsForTheGateOnTheTagCommit()
     {
@@ -137,25 +243,51 @@ public sealed class ReleaseCheckGateTests : IDisposable
     ];
 
     private static Dictionary<string, object?> Check(
-        long id, string name, string status, string? conclusion, string sha = Sha) => new()
+        long id, string name, string status, string? conclusion, string sha = Sha, long appId = GitHubActions) => new()
         {
             ["id"] = id,
             ["name"] = name,
             ["head_sha"] = sha,
             ["status"] = status,
             ["conclusion"] = conclusion,
+            ["app"] = new { id = appId },
         };
 
-    private Task<(int ExitCode, string Output)> Run(List<Dictionary<string, object?>> runs)
+    private Task<(int ExitCode, string Output)> Run(List<Dictionary<string, object?>> runs, int? totalCount = null)
     {
         var path = Path.Combine(_directory, "runs.json");
-        File.WriteAllText(path, JsonSerializer.Serialize(new { total_count = runs.Count, check_runs = runs }));
+        File.WriteAllText(path, Answer(runs, totalCount ?? runs.Count));
         return RunScript(path);
+    }
+
+    private static string Answer(List<Dictionary<string, object?>> runs, int totalCount) =>
+        JsonSerializer.Serialize(new { total_count = totalCount, check_runs = runs });
+
+    private void WriteGitHubAnswer(int page, List<Dictionary<string, object?>> runs, int totalCount) =>
+        File.WriteAllText(Path.Combine(_directory, $"page{page}.json"), Answer(runs, totalCount));
+
+    /// <summary>Runs the gate as the workflow does, with a <c>gh</c> that answers from files of this test.</summary>
+    private Task<(int ExitCode, string Output)> RunAgainstGitHub(int timeoutMinutes)
+    {
+        File.WriteAllText(Path.Combine(_directory, "gh.ps1"), """
+            $once = Join-Path $PSScriptRoot 'fail-once'
+            if (Test-Path -LiteralPath $once) { Remove-Item -LiteralPath $once; cmd /c exit 1; return }
+            $page = [regex]::Match("$args", '[?&]page=(\d+)').Groups[1].Value
+            $answer = Join-Path $PSScriptRoot "page$page.json"
+            if (-not (Test-Path -LiteralPath $answer)) { cmd /c exit 1; return }
+            cmd /c exit 0
+            Get-Content -LiteralPath $answer -Raw
+            """);
+        return RunGate(
+            ["-Repository", "owner/repository", "-TimeoutMinutes", $"{timeoutMinutes}", "-PollSeconds", "5"], _directory);
     }
 
     private static readonly TimeSpan ScriptDeadline = TimeSpan.FromSeconds(240);
 
-    private static async Task<(int ExitCode, string Output)> RunScript(string checkRunsPath)
+    private static Task<(int ExitCode, string Output)> RunScript(string checkRunsPath) =>
+        RunGate(["-CheckRunsPath", checkRunsPath]);
+
+    private static async Task<(int ExitCode, string Output)> RunGate(string[] gateArguments, string? ghDirectory = null)
     {
         var start = new ProcessStartInfo
         {
@@ -166,12 +298,16 @@ public sealed class ReleaseCheckGateTests : IDisposable
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (var argument in new[]
+        if (ghDirectory is not null)
         {
+            start.Environment["PATH"] = ghDirectory + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
+        }
+        foreach (var argument in (string[])
+        [
             "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
             "-File", Path.Combine(RepositoryRoot, "scripts", "Test-ReleaseChecks.ps1"),
-            "-Sha", Sha, "-CheckRunsPath", checkRunsPath,
-        })
+            "-Sha", Sha, .. gateArguments,
+        ])
         {
             start.ArgumentList.Add(argument);
         }

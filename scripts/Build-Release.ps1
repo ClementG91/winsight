@@ -39,6 +39,13 @@ if (Test-Path -LiteralPath $outputRoot)
 }
 New-Item -ItemType Directory -Path $outputRoot | Out-Null
 
+# What the packaged documents link to online: the sources these binaries come from.
+$commit = (& git -C $repoRoot rev-parse --verify "HEAD^{commit}" | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $commit -cnotmatch '^[0-9a-f]{40}$')
+{
+    throw "The commit being packaged could not be read."
+}
+
 $nativeArchitecture = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString())
 {
     "X64" { "x64" }
@@ -129,21 +136,11 @@ foreach ($architecture in $Architectures)
         Merge-PublishOutput -Source $publishRoot -Destination $packageRoot -Label $application.Label
     }
 
-    Copy-Item -LiteralPath (Join-Path $repoRoot "README.md") -Destination $packageRoot
-    Copy-Item -LiteralPath (Join-Path $repoRoot "LICENSE") -Destination $packageRoot
-    Copy-Item -LiteralPath (Join-Path $repoRoot "docs\INSTALLATION.md") -Destination $packageRoot
-    Copy-Item -LiteralPath (Join-Path $repoRoot "docs\DETECTIONS.md") -Destination $packageRoot
-    Copy-Item -LiteralPath (Join-Path $repoRoot "docs\MCP.md") -Destination $packageRoot
-    # The runtime validation protocol travels with the build it validates. Shipping the artifact
-    # without it meant a validator had to clone the repository to exercise the one thing CI cannot
-    # cover -- and a clean VM, which is exactly where this belongs, has neither git nor gh.
-    Copy-Item -LiteralPath (Join-Path $repoRoot "docs\ARM64_VALIDATION.md") -Destination $packageRoot
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Test-WfpValidation.ps1") -Destination $packageRoot
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Test-TrustBoundary.ps1") -Destination $packageRoot
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Test-IpcBoundary.ps1") -Destination $packageRoot
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Test-IpcNetworkObserver.ps1") -Destination $packageRoot
-    Copy-Item -LiteralPath (Join-Path $repoRoot "assets\branding") `
-        -Destination (Join-Path $packageRoot "assets\branding") -Recurse
+    # The documents and the validation scripts, with links that lead somewhere from the package. Before
+    # the install manifest, the SBOM and the checksums, so each of them describes the final text.
+    & (Join-Path $PSScriptRoot "Copy-PackagedDocs.ps1") -PackageRoot $packageRoot -Commit $commit -Version $Version
+    & (Join-Path $PSScriptRoot "Test-PackagedDocs.ps1") -PackageRoot $packageRoot
+    if ($LASTEXITCODE -ne 0) { throw "The $rid package has documents that link to missing files." }
 
     & (Join-Path $PSScriptRoot "Test-PeArchitecture.ps1") `
         -Path (Join-Path $packageRoot "winsight.exe") -Architecture $architecture
@@ -265,6 +262,10 @@ foreach ($architecture in $Architectures)
             "README.md",
             "LICENSE",
             "INSTALLATION.md",
+            "ADMINISTRATION.md",
+            "RECOVERY.md",
+            "PRIVACY.md",
+            "SECURITY.md",
             "DETECTIONS.md",
             "MCP.md",
             "ARM64_VALIDATION.md",

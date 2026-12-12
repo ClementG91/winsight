@@ -37,7 +37,10 @@ git tag vX.Y.Z && git push origin vX.Y.Z
 
 `release.yml` then builds both architectures - x64 on the pinned `windows-2025` image, Arm64 on the
 **native** `windows-11-vs2026-arm` runner - runs the full installer lifecycle on each, signs,
-checksums, attests and publishes.
+checksums, attests and publishes. The text of the release page comes from this version's section of
+`CHANGELOG.md` (`scripts/New-ReleaseNotes.ps1`), so a version the changelog does not describe is not released.
+The packaged documents are rewritten for the package before the SBOM is made (`scripts/Copy-PackagedDocs.ps1`),
+and a package with a link to a file it does not have stops the build (`scripts/Test-PackagedDocs.ps1`).
 
 Runner images are pinned rather than following `windows-latest`. The label resolves to `windows-2025`
 today, so the pin changes nothing now - that is the point. It moves on GitHub's schedule, and this
@@ -176,6 +179,17 @@ Get-AuthenticodeSignature .\winsight-dashboard.exe | Format-List Status, SignerC
 ./scripts/Test-PeArchitecture.ps1 -Path .\winsight.exe -Architecture x64
 ```
 
+## What each proof says
+
+| Proof | What it says | What it does not say |
+|---|---|---|
+| Signed Git tag | Who named this commit as the version | Anything about a downloaded file |
+| SHA-256 beside the asset | The file arrived whole | Where it comes from: whoever can replace one can replace the other |
+| Build provenance | This repository's release workflow produced this file from this commit | That the sources are safe, or that building them again gives the same bytes: builds are not reproducible here |
+| SBOM attestation | Which components the package holds | That they have no known vulnerability |
+| Authenticode | Which publisher Windows will name. **No release has it so far** | Everything above |
+| Hyper-V campaign record | These exact bytes passed the named gates | Anything about another build, even of the same commit |
+
 ## Substitution resistance
 
 An attacker replacing a release asset must defeat all of:
@@ -212,7 +226,10 @@ validation records remain bound to their original commits.
 
 - [ ] `Directory.Build.props` version bumped and merged
 - [ ] `CHANGELOG.md` describes the release
-- [ ] CI green on `main`
+- [ ] CI green on `main`. The release workflow checks it again on the commit the tag names
+  (`scripts/Test-ReleaseChecks.ps1`): `build-test`, `Analyze (csharp)` and `Analyze (actions)`, reported by
+  GitHub Actions, the app branch protection requires them from. A check with one of these names from another
+  app does not count, and a list that is not whole is not judged
 - [ ] Validation records in `docs/validation/` still bind to reachable commits
 - [ ] `production_ready` statement in `docs/PRODUCTION_READINESS.md` reflects reality
 - [ ] Tag pushed; `release.yml` green on both architectures
