@@ -413,7 +413,7 @@ public partial class MainWindow
         }
 
         TryUserAction(
-            () => File.WriteAllBytes(
+            () => DashboardExport.Write(
                 dialog.FileName,
                 DashboardExport.Render(dialog.FileName, _visibleReports, _visibleReportsTakenAt, Text)),
             Text.Format("Exported", dialog.FileName));

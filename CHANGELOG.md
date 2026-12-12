@@ -1,3 +1,50 @@
+## Unreleased
+
+### Security
+
+- The MCP server gave the names of the accounts in the Remote Desktop Users group without the choice it asks
+  for sensitive data. `winsight_scan`, `winsight_overview` and `winsight_changes` now leave out `users`,
+  `previousUsers`, `broadGroup` and `previousBroadGroup`, and the names in the detail, unless the server was
+  started for sensitive data and the call asks for it. The counts and the finding stay. **An MCP client that
+  read these names has to ask for them with `includeSensitive`.**
+- The MCP server told its clients that only the text between its markers is untrusted. Field values and summaries
+  hold text from the computer too and carry no marker. The notice, the server instructions, both prompts and the
+  security model now say that the whole result is evidence and never an instruction. A user path in a summary is
+  shortened like one in a detail.
+
+### Changed
+
+- `remote` says apart what is on now (`state`), what Windows will do by itself (`configured`), whether everything
+  was read (`coverage`) and that nobody tried to connect (`reachability: notMeasured`). A stopped service set to
+  start with Windows was shown as on; it is now off and said to start with Windows, and keeps its warning when
+  its settings are weak. A service that is starting, stopping or paused is unknown, and a setting Windows refuses
+  to show is no longer read as its default.
+- `changes` and `diff` compare how remote access is set up, not whether a service happens to run. A reference
+  saved by an earlier version gives no false change.
+- A release is accepted only with the required checks reported by GitHub Actions itself, the app branch protection
+  requires. The check refuses a list that is not whole, and tries again when GitHub cannot be read.
+- A release page is written from this changelog, with the files to take and how to verify them.
+
+### Fixed
+
+- The documents in the ZIP and the installer linked to 53 files that are not there. The recovery, administration,
+  privacy and security documents are now in the package, and the other links open the project online at the commit
+  of the version.
+- Exporting from the dashboard over an existing report emptied it before writing: a full disk or a lost share left
+  neither. The new report is now written beside it first.
+
+### Documentation
+
+- DETECTIONS said both that Firefox extensions, Group Policy scripts, Office add-ins, `cmd` AutoRun and the Remote
+  Desktop initial program are read and that they are not. They are. ARCHITECTURE no longer calls the builds
+  reproducible: they are traceable. RELEASE says what each proof shows and does not show.
+
+### Validation
+
+- The two-process journal test measured the computer, with one 30 s deadline over 192 durable writes. It now fails
+  when a writer makes no progress for 30 s. Every check on the result is the same.
+- Not yet run on a virtual machine: the campaign on published files comes after the next release.
+
 ## 0.16.5 - 2026-12-12
 
 ### Fixed

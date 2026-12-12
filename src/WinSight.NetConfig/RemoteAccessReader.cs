@@ -23,13 +23,60 @@ public enum RemoteAccessKind
     SecureShell,
 }
 
+/// <summary>Whether a way in is on now, as far as this computer says. Nobody tried to connect.</summary>
+public enum RemoteAccessState
+{
+    /// <summary>Nothing answers: turned off, or its service is stopped or not installed.</summary>
+    Off,
+
+    /// <summary>Turned on; for a service, seen running (and with a listener, for WinRM).</summary>
+    On,
+
+    /// <summary>
+    /// Not proven either way: something could not be read, or the service is starting, stopping or paused.
+    /// </summary>
+    Unknown,
+}
+
+/// <summary>What the settings of a service-based way in will do by themselves, whatever runs now.</summary>
+public enum RemoteAccessSetup
+{
+    /// <summary>Cannot answer as it is set: not installed, disabled, or WinRM without a listener.</summary>
+    Off,
+
+    /// <summary>Answers once somebody or something starts its service.</summary>
+    OnDemand,
+
+    /// <summary>Starts with Windows.</summary>
+    On,
+
+    /// <summary>A setting that decides it could not be read.</summary>
+    Unknown,
+}
+
 /// <summary>How one way in is set.</summary>
 /// <param name="Kind">Which way in.</param>
-/// <param name="Enabled">Whether it accepts somebody now, as far as its settings say.</param>
+/// <param name="State">Whether it is on now.</param>
 /// <param name="Settings">What decides how safe it is, by stable English names.</param>
 /// <param name="Location">The registry key that decides whether it is on.</param>
 public sealed record RemoteAccess(
-    RemoteAccessKind Kind, bool Enabled, IReadOnlyDictionary<string, string> Settings, string Location);
+    RemoteAccessKind Kind, RemoteAccessState State, IReadOnlyDictionary<string, string> Settings, string Location)
+{
+    /// <summary>
+    /// For WinRM and OpenSSH, what their settings will do. Null for Remote Desktop and Remote Assistance,
+    /// whose <see cref="State"/> is itself a setting.
+    /// </summary>
+    public RemoteAccessSetup? Configured { get; init; }
+
+    /// <summary>Whether everything this row says was read; false when Windows refused a part of it.</summary>
+    public bool FullyRead { get; init; } = true;
+
+    /// <summary>How many accounts the Remote Desktop Users group holds; null when not read or not asked.</summary>
+    public int? UserCount { get; init; }
+
+    /// <summary>How many of them stand for every account, or for anyone.</summary>
+    public int? BroadGroupCount { get; init; }
+}
 
 /// <summary>
 /// Reads how this computer can be reached from elsewhere: Remote Desktop, Remote Assistance, WinRM and
@@ -41,8 +88,10 @@ public sealed record RemoteAccess(
 /// administrators (the members of its group) is read from the local account database, see
 /// <see cref="RemoteDesktopUsers"/>. Whether WinRM and OpenSSH run now is asked of the service manager,
 /// see <see cref="ServiceStatus"/>: a service started by hand answers as well as one started with
-/// Windows, so its startup alone cannot say it is off. A running service still does not prove that
-/// anyone can connect through the firewall.
+/// Windows, so its startup alone says neither that it is on nor that it is off. What runs now and what
+/// the settings will do are therefore two answers (<see cref="RemoteAccess.State"/> and
+/// <see cref="RemoteAccess.Configured"/>). A running service still does not prove that anyone can connect
+/// through the firewall: that is not measured.
 /// </remarks>
 public sealed class RemoteAccessReader
 {
@@ -56,6 +105,11 @@ public sealed class RemoteAccessReader
 
     /// <summary>The port Remote Desktop listens on unless somebody changed it.</summary>
     internal const int DefaultRdpPort = 3389;
+
+    /// <summary>In place of a value Windows refused to show. Not the same as a value that is not set.</summary>
+    private const string NotReadable = "not readable";
+
+    private const string ListenersNotReadable = "not readable without administrator rights";
 
     private readonly RegistryKey _machine;
     private readonly Func<string, ServiceRunState> _serviceState;
@@ -84,21 +138,24 @@ public sealed class RemoteAccessReader
 
     private void ReadRemoteDesktop(GroupMembership users)
     {
+        var refusedBefore = _unreadable;
         var server = Values(TerminalServer, "fDenyTSConnections");
         var listener = Values(RdpListener, "UserAuthentication", "PortNumber", "SecurityLayer");
         var policy = Values(TerminalPolicy, "fDenyTSConnections", "UserAuthentication", "Shadow", "SecurityLayer");
 
         // Windows ships with connections refused: no value at all is off.
-        var enabled = (Number(policy, "fDenyTSConnections") ?? Number(server, "fDenyTSConnections")) == 0;
+        var deny = Effective(policy, server, "fDenyTSConnections");
         // Required unless somebody turned it off: a missing value is what Windows ships with.
-        var nla = Number(policy, "UserAuthentication") ?? Number(listener, "UserAuthentication");
+        var nla = Effective(policy, listener, "UserAuthentication");
         var settings = new Dictionary<string, string>
         {
-            ["setBy"] = Number(policy, "fDenyTSConnections") is null ? "local" : "policy",
-            ["nla"] = nla == 0 ? "not required" : "required",
-            ["port"] = (Number(listener, "PortNumber") ?? DefaultRdpPort).ToString(CultureInfo.InvariantCulture),
+            ["setBy"] = SetBy(policy, "fDenyTSConnections"),
+            ["nla"] = !nla.Known ? NotReadable : nla.Value == 0 ? "not required" : "required",
+            ["port"] = listener.Refused
+                ? NotReadable
+                : (Number(listener, "PortNumber") ?? DefaultRdpPort).ToString(CultureInfo.InvariantCulture),
         };
-        if ((Number(policy, "SecurityLayer") ?? Number(listener, "SecurityLayer")) is { } layer)
+        if (Effective(policy, listener, "SecurityLayer").Value is { } layer)
         {
             settings["securityLayer"] = layer switch
             {
@@ -120,21 +177,31 @@ public sealed class RemoteAccessReader
                 _ => shadow.ToString(CultureInfo.InvariantCulture),
             };
         }
-        AddUsers(settings, users);
-        Add(RemoteAccessKind.RemoteDesktop, enabled, settings, TerminalServer);
+        var broad = AddUsers(settings, users);
+        Add(new RemoteAccess(
+            RemoteAccessKind.RemoteDesktop,
+            !deny.Known ? RemoteAccessState.Unknown : deny.Value == 0 ? RemoteAccessState.On : RemoteAccessState.Off,
+            settings,
+            TerminalServer)
+        {
+            FullyRead = _unreadable == refusedBefore,
+            UserCount = users.Members?.Count,
+            BroadGroupCount = broad,
+        });
     }
 
     /// <summary>
     /// Who may sign in besides the administrators: the members of the Remote Desktop Users group. A
     /// member that stands for every account, or for anyone, is named apart.
     /// </summary>
-    private void AddUsers(Dictionary<string, string> settings, GroupMembership users)
+    /// <returns>How many members stand for every account; null when the group could not be read.</returns>
+    private int? AddUsers(Dictionary<string, string> settings, GroupMembership users)
     {
         if (users.Members is not { } members)
         {
             _unreadable++;
-            settings["users"] = "not readable";
-            return;
+            settings["users"] = NotReadable;
+            return null;
         }
         var names = members.Select(member => member.Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
         settings["users"] = names.Count == 0 ? "none" : string.Join(", ", names);
@@ -146,6 +213,7 @@ public sealed class RemoteAccessReader
         {
             settings["broadGroup"] = string.Join(", ", broad);
         }
+        return broad.Count;
     }
 
     /// <summary>
@@ -167,25 +235,34 @@ public sealed class RemoteAccessReader
 
     private void ReadRemoteAssistance()
     {
+        var refusedBefore = _unreadable;
         var local = Values(Assistance, "fAllowToGetHelp", "fAllowFullControl");
         var policy = Values(TerminalPolicy, "fAllowToGetHelp", "fAllowFullControl", "fAllowUnsolicited");
-        var allowed = Number(policy, "fAllowToGetHelp") ?? Number(local, "fAllowToGetHelp");
-        var control = Number(policy, "fAllowFullControl") ?? Number(local, "fAllowFullControl");
+        var allowed = Effective(policy, local, "fAllowToGetHelp");
+        var control = Effective(policy, local, "fAllowFullControl");
         var settings = new Dictionary<string, string>
         {
-            ["setBy"] = Number(policy, "fAllowToGetHelp") is null ? "local" : "policy",
-            ["control"] = control == 1 ? "allowed" : "view only",
+            ["setBy"] = SetBy(policy, "fAllowToGetHelp"),
+            ["control"] = !control.Known ? NotReadable : control.Value == 1 ? "allowed" : "view only",
         };
         if (Number(policy, "fAllowUnsolicited") == 1)
         {
             // Offered by a helper without an invitation: a company help desk sets it.
             settings["unsolicited"] = "allowed";
         }
-        Add(RemoteAccessKind.RemoteAssistance, allowed == 1, settings, Assistance);
+        Add(new RemoteAccess(
+            RemoteAccessKind.RemoteAssistance,
+            !allowed.Known ? RemoteAccessState.Unknown : allowed.Value == 1 ? RemoteAccessState.On : RemoteAccessState.Off,
+            settings,
+            Assistance)
+        {
+            FullyRead = _unreadable == refusedBefore,
+        });
     }
 
     private void ReadRemoteManagement()
     {
+        var refusedBefore = _unreadable;
         var startup = Startup("WinRM");
         var service = Running("WinRM", startup);
         var listeners = new List<string>();
@@ -200,7 +277,7 @@ public sealed class RemoteAccessReader
         var settings = new Dictionary<string, string>
         {
             ["startup"] = startup,
-            ["listeners"] = !readable ? "not readable without administrator rights"
+            ["listeners"] = !readable ? ListenersNotReadable
                 : listeners.Count == 0 ? "none"
                 : string.Join(", ", listeners),
         };
@@ -213,25 +290,57 @@ public sealed class RemoteAccessReader
         {
             settings["basic"] = "allowed";
         }
-        // A listener answers while the service runs. Set to start with Windows counts as running; a
-        // manual service whose state could not be read is counted as answering rather than called off.
-        var answers = startup == "automatic" || service == ServiceRunState.Running
-            || (startup == "manual" && service == ServiceRunState.Unknown);
-        Add(RemoteAccessKind.RemoteManagement, listeners.Count > 0 && answers, settings, $@"{Services}\WinRM");
+        // Without a listener nothing can answer, whatever the service does. Listeners that could not be
+        // read leave both answers open, unless the service alone settles them.
+        var noListener = readable && listeners.Count == 0;
+        var setup = Setup(startup, service);
+        Add(new RemoteAccess(
+            RemoteAccessKind.RemoteManagement,
+            noListener ? RemoteAccessState.Off
+                : !readable && service == ServiceRunState.Running ? RemoteAccessState.Unknown
+                : StateOf(service),
+            settings,
+            $@"{Services}\WinRM")
+        {
+            Configured = noListener ? RemoteAccessSetup.Off
+                : !readable && setup != RemoteAccessSetup.Off ? RemoteAccessSetup.Unknown
+                : setup,
+            FullyRead = readable && service != ServiceRunState.Unknown && _unreadable == refusedBefore,
+        });
     }
 
     private void ReadSecureShell()
     {
+        var refusedBefore = _unreadable;
         var startup = Startup("sshd");
         var service = Running("sshd", startup);
         var settings = new Dictionary<string, string> { ["startup"] = startup };
         AddService(settings, service);
-        Add(
-            RemoteAccessKind.SecureShell,
-            startup == "automatic" || service == ServiceRunState.Running,
-            settings,
-            $@"{Services}\sshd");
+        Add(new RemoteAccess(RemoteAccessKind.SecureShell, StateOf(service), settings, $@"{Services}\sshd")
+        {
+            Configured = Setup(startup, service),
+            FullyRead = service != ServiceRunState.Unknown && _unreadable == refusedBefore,
+        });
     }
+
+    /// <summary>A service answers only while it runs: on its way there, or paused, it proves nothing.</summary>
+    private static RemoteAccessState StateOf(ServiceRunState service) => service switch
+    {
+        ServiceRunState.Running => RemoteAccessState.On,
+        ServiceRunState.Stopped or ServiceRunState.NotInstalled => RemoteAccessState.Off,
+        _ => RemoteAccessState.Unknown,
+    };
+
+    /// <summary>What a service's startup will do by itself, whatever runs now.</summary>
+    private static RemoteAccessSetup Setup(string startup, ServiceRunState service) => startup switch
+    {
+        "automatic" => RemoteAccessSetup.On,
+        "manual" => RemoteAccessSetup.OnDemand,
+        "disabled" or "not installed" => RemoteAccessSetup.Off,
+        // Its key was refused, and the service manager knows no such service.
+        NotReadable when service == ServiceRunState.NotInstalled => RemoteAccessSetup.Off,
+        _ => RemoteAccessSetup.Unknown,
+    };
 
     /// <summary>Whether an installed service runs now. One that is not installed is not asked about.</summary>
     private ServiceRunState Running(string service, string startup) =>
@@ -243,7 +352,9 @@ public sealed class RemoteAccessReader
         {
             ServiceRunState.Running => "running",
             ServiceRunState.Stopped => "stopped",
-            ServiceRunState.Unknown => "not readable",
+            ServiceRunState.Changing => "changing",
+            ServiceRunState.Paused => "paused",
+            ServiceRunState.Unknown => NotReadable,
             _ => null,
         };
         if (value is not null)
@@ -256,7 +367,11 @@ public sealed class RemoteAccessReader
     private string Startup(string service)
     {
         var values = Values($@"{Services}\{service}", "Start");
-        if (values is null)
+        if (values.Refused)
+        {
+            return NotReadable;
+        }
+        if (values.Found is null)
         {
             return "not installed";
         }
@@ -269,14 +384,16 @@ public sealed class RemoteAccessReader
         };
     }
 
-    private void Add(RemoteAccessKind kind, bool enabled, Dictionary<string, string> settings, string location) =>
-        _access.Add(new RemoteAccess(kind, enabled, settings, $@"HKLM\{location}"));
+    private void Add(RemoteAccess access) =>
+        _access.Add(access with { Location = $@"HKLM\{access.Location}" });
 
-    /// <summary>The values a key holds, or null when the key is not there.</summary>
-    private Dictionary<string, object>? Values(string path, params string[] names)
+    /// <summary>What a key holds: null when it is not there, and <c>Refused</c> when Windows said no.</summary>
+    private sealed record KeyValues(Dictionary<string, object>? Found, bool Refused);
+
+    private KeyValues Values(string path, params string[] names)
     {
         Dictionary<string, object>? values = null;
-        In(path, key =>
+        var read = In(path, key =>
         {
             values = [];
             foreach (var name in names)
@@ -287,19 +404,34 @@ public sealed class RemoteAccessReader
                 }
             }
         });
-        return values;
+        return new KeyValues(values, Refused: !read);
     }
 
-    private static int? Number(Dictionary<string, object>? values, string name) =>
-        values is not null && values.TryGetValue(name, out var value) && value is int number ? number : null;
+    private static int? Number(KeyValues values, string name) =>
+        values.Found is { } found && found.TryGetValue(name, out var value) && value is int number ? number : null;
 
-    /// <summary>A key that is not there says nothing. One that is refused is counted.</summary>
-    private void In(string path, Action<RegistryKey> read)
+    /// <summary>
+    /// The value Windows applies: the policy's, or the local one without a policy. Not known when the key
+    /// that decides was refused, which is not the same as a value nobody set.
+    /// </summary>
+    private static (bool Known, int? Value) Effective(KeyValues policy, KeyValues local, string name) =>
+        policy.Refused ? (false, null)
+        : Number(policy, name) is { } set ? (true, set)
+        : local.Refused ? (false, null)
+        : (true, Number(local, name));
+
+    private static string SetBy(KeyValues policy, string name) =>
+        policy.Refused ? NotReadable : Number(policy, name) is null ? "local" : "policy";
+
+    /// <summary>A key that is not there says nothing. One that is refused is counted, and false.</summary>
+    private bool In(string path, Action<RegistryKey> read)
     {
-        if (!TryIn(path, read))
+        if (TryIn(path, read))
         {
-            _unreadable++;
+            return true;
         }
+        _unreadable++;
+        return false;
     }
 
     /// <summary>Reads a key when it is there; false when Windows refused it.</summary>

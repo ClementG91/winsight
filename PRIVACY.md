@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: 2026-12-03**
+**Last updated: 2026-12-12**
 
 WinSight is a security tool. A security tool that quietly reports on the machine it is supposed to be
 protecting is a contradiction, so this policy is short by design: there is very little to describe.
@@ -46,8 +46,8 @@ Nothing read this way is stored, logged, or transmitted. The score is a number, 
 immediately, and it is discarded. What the protection concludes is kept: an alert names the folder and
 the files that triggered it, and a response you approve is written to the local response journal,
 the rule store or the quarantine folder. If you connect an AI client to WinSight's MCP server, what a
-tool returns (file paths included) goes to that client, which may send it on to its own service. Turning the protection off stops the reading and removes the
-decoys.
+tool returns (file paths included) goes to that client, which may send it on to its own service; see
+"An AI client you connect" below. Turning the protection off stops the reading and removes the decoys.
 
 ### Network usage
 
@@ -56,6 +56,20 @@ addresses or content. WinSight does not read the name of your Wi-Fi network, kee
 history, and only shows it when you run the check, or when an AI client you configured asks for it.
 If you turn on the alert for new applications, it reads that history every minute while the dashboard runs, and
 keeps the list of applications described above.
+
+### Remote access
+
+This check reads the names of the accounts in the Remote Desktop Users group, from the local account
+database. It shows them in the report and the dashboard on this computer, and a reference or a report you
+save keeps them.
+
+### An AI client you connect
+
+Nothing goes to an AI client unless you configure one to start `winsight mcp`. From then on, what a tool
+returns goes to that client, and its own policy governs it. Paths inside your profile are shortened to a
+placeholder. Command lines and the names of the accounts that may sign in remotely are left out, unless you
+start the server with `WINSIGHT_MCP_ALLOW_SENSITIVE=1` and the call asks for them. The number of those
+accounts is always given. Up to 0.16.5, their names were given without that choice.
 
 ### Files you export
 

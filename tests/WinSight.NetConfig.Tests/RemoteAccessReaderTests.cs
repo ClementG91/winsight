@@ -52,7 +52,7 @@ public sealed class RemoteAccessReaderTests : IDisposable
         var read = Read();
 
         Assert.Equal(Enum.GetValues<RemoteAccessKind>(), read.Items.Select(access => access.Kind));
-        Assert.All(read.Items, access => Assert.False(access.Enabled));
+        Assert.All(read.Items, access => Assert.Equal(RemoteAccessState.Off, access.State));
         Assert.Equal(0, read.UnreadableSources);
     }
 
@@ -63,7 +63,7 @@ public sealed class RemoteAccessReaderTests : IDisposable
 
         var rdp = Access(RemoteAccessKind.RemoteDesktop);
 
-        Assert.False(rdp.Enabled);
+        Assert.Equal(RemoteAccessState.Off, rdp.State);
         Assert.Equal("required", rdp.Settings["nla"]);
         Assert.Equal("3389", rdp.Settings["port"]);
         Assert.Equal("local", rdp.Settings["setBy"]);
@@ -80,7 +80,7 @@ public sealed class RemoteAccessReaderTests : IDisposable
 
         var rdp = Access(RemoteAccessKind.RemoteDesktop);
 
-        Assert.True(rdp.Enabled);
+        Assert.Equal(RemoteAccessState.On, rdp.State);
         Assert.Equal("not required", rdp.Settings["nla"]);
         Assert.Equal("13389", rdp.Settings["port"]);
         Assert.Equal("RDP", rdp.Settings["securityLayer"]);
@@ -99,7 +99,7 @@ public sealed class RemoteAccessReaderTests : IDisposable
 
         var rdp = Access(RemoteAccessKind.RemoteDesktop);
 
-        Assert.Equal(enabled, rdp.Enabled);
+        Assert.Equal(enabled ? RemoteAccessState.On : RemoteAccessState.Off, rdp.State);
         Assert.Equal("policy", rdp.Settings["setBy"]);
         Assert.Equal("required", rdp.Settings["nla"]);
     }
@@ -147,7 +147,7 @@ public sealed class RemoteAccessReaderTests : IDisposable
 
         var help = Access(RemoteAccessKind.RemoteAssistance);
 
-        Assert.True(help.Enabled);
+        Assert.Equal(RemoteAccessState.On, help.State);
         Assert.Equal("allowed", help.Settings["control"]);
         Assert.Equal("local", help.Settings["setBy"]);
         Assert.False(help.Settings.ContainsKey("unsolicited"));
@@ -164,7 +164,7 @@ public sealed class RemoteAccessReaderTests : IDisposable
 
         var help = Access(RemoteAccessKind.RemoteAssistance);
 
-        Assert.False(help.Enabled);
+        Assert.Equal(RemoteAccessState.Off, help.State);
         Assert.Equal("policy", help.Settings["setBy"]);
         Assert.Equal("view only", help.Settings["control"]);
         Assert.Equal("allowed", help.Settings["unsolicited"]);
@@ -180,26 +180,35 @@ public sealed class RemoteAccessReaderTests : IDisposable
         _machine.CreateSubKey(WsMan + @"\odd").Dispose();
         Set(WinRmPolicy, "AllowUnencryptedTraffic", 1);
         Set(WinRmPolicy, "AllowBasic", 1);
+        _services["WinRM"] = ServiceRunState.Running;
 
         var winrm = Access(RemoteAccessKind.RemoteManagement);
 
-        Assert.True(winrm.Enabled);
+        Assert.Equal(RemoteAccessState.On, winrm.State);
         Assert.Equal("automatic", winrm.Settings["startup"]);
         Assert.Equal("HTTP, HTTPS, odd", winrm.Settings["listeners"]);
         Assert.Equal("allowed", winrm.Settings["unencrypted"]);
         Assert.Equal("allowed", winrm.Settings["basic"]);
     }
 
-    /// <summary>A listener answers only while WinRM runs: started with Windows, started by hand, or not known.</summary>
+    /// <summary>
+    /// A listener answers only while WinRM is seen running, whatever its startup. What the startup will do
+    /// later is said apart. Until 0.16.5 "automatic" alone was called on, stopped or not.
+    /// </summary>
     [Theory]
-    [InlineData(3, ServiceRunState.Running, true, "manual")]
-    [InlineData(3, ServiceRunState.Stopped, false, "manual")]
-    [InlineData(3, ServiceRunState.Unknown, true, "manual")]
-    [InlineData(2, ServiceRunState.Stopped, true, "automatic")]
-    [InlineData(4, ServiceRunState.Stopped, false, "disabled")]
-    [InlineData(7, ServiceRunState.Stopped, false, "unknown")]
-    public void WinRmWithAListenerIsOnWhileItsServiceCanAnswer(
-        int start, ServiceRunState service, bool enabled, string startup)
+    [InlineData(2, ServiceRunState.Running, RemoteAccessState.On, RemoteAccessSetup.On)]
+    [InlineData(2, ServiceRunState.Stopped, RemoteAccessState.Off, RemoteAccessSetup.On)]
+    [InlineData(2, ServiceRunState.Unknown, RemoteAccessState.Unknown, RemoteAccessSetup.On)]
+    [InlineData(3, ServiceRunState.Running, RemoteAccessState.On, RemoteAccessSetup.OnDemand)]
+    [InlineData(3, ServiceRunState.Stopped, RemoteAccessState.Off, RemoteAccessSetup.OnDemand)]
+    [InlineData(3, ServiceRunState.Unknown, RemoteAccessState.Unknown, RemoteAccessSetup.OnDemand)]
+    [InlineData(3, ServiceRunState.Changing, RemoteAccessState.Unknown, RemoteAccessSetup.OnDemand)]
+    [InlineData(3, ServiceRunState.Paused, RemoteAccessState.Unknown, RemoteAccessSetup.OnDemand)]
+    [InlineData(4, ServiceRunState.Stopped, RemoteAccessState.Off, RemoteAccessSetup.Off)]
+    [InlineData(4, ServiceRunState.Running, RemoteAccessState.On, RemoteAccessSetup.Off)]
+    [InlineData(7, ServiceRunState.Stopped, RemoteAccessState.Off, RemoteAccessSetup.Unknown)]
+    public void WinRmWithAListenerIsOnOnlyWhileItsServiceRuns(
+        int start, ServiceRunState service, RemoteAccessState state, RemoteAccessSetup configured)
     {
         Set(Services + @"\WinRM", "Start", start);
         _machine.CreateSubKey(WsMan + @"\*+HTTP").Dispose();
@@ -207,7 +216,8 @@ public sealed class RemoteAccessReaderTests : IDisposable
 
         var winrm = Access(RemoteAccessKind.RemoteManagement);
 
-        Assert.Equal((enabled, startup), (winrm.Enabled, winrm.Settings["startup"]));
+        Assert.Equal((state, configured), (winrm.State, winrm.Configured));
+        Assert.Equal(service != ServiceRunState.Unknown, winrm.FullyRead);
     }
 
     [Fact]
@@ -215,32 +225,39 @@ public sealed class RemoteAccessReaderTests : IDisposable
     {
         Set(Services + @"\WinRM", "Start", 2);
         Set(WinRmPolicy, "AllowBasic", 0);
+        _services["WinRM"] = ServiceRunState.Running;
 
         var winrm = Access(RemoteAccessKind.RemoteManagement);
 
-        Assert.False(winrm.Enabled);
+        Assert.Equal(RemoteAccessState.Off, winrm.State);
+        Assert.Equal(RemoteAccessSetup.Off, winrm.Configured);
         Assert.Equal("none", winrm.Settings["listeners"]);
         Assert.False(winrm.Settings.ContainsKey("basic"));
         Assert.False(winrm.Settings.ContainsKey("unencrypted"));
     }
 
     /// <summary>
-    /// The OpenSSH server is on when it starts with Windows, or when it runs now whatever its startup:
-    /// a server started by hand answers as well. Started with Windows and stopped now is still set to
-    /// answer after the next start, so it stays on; what runs now is said beside it.
+    /// The OpenSSH server is on while it is seen running, whatever its startup, and off only when proven
+    /// stopped or absent. A pause, a transition or a refusal proves neither.
     /// </summary>
     [Theory]
-    [InlineData(null, ServiceRunState.NotInstalled, false, "not installed", null)]
-    [InlineData(2, ServiceRunState.Running, true, "automatic", "running")]
-    [InlineData(2, ServiceRunState.Stopped, true, "automatic", "stopped")]
-    [InlineData(0, ServiceRunState.Running, true, "automatic", "running")]
-    [InlineData(1, ServiceRunState.Running, true, "automatic", "running")]
-    [InlineData(3, ServiceRunState.Running, true, "manual", "running")]
-    [InlineData(3, ServiceRunState.Stopped, false, "manual", "stopped")]
-    [InlineData(3, ServiceRunState.Unknown, false, "manual", "not readable")]
-    [InlineData(4, ServiceRunState.Stopped, false, "disabled", "stopped")]
-    public void TheSshServerIsOnWhenItStartsWithWindowsOrRunsNow(
-        int? start, ServiceRunState service, bool enabled, string startup, string? running)
+    [InlineData(null, ServiceRunState.NotInstalled, RemoteAccessState.Off, RemoteAccessSetup.Off, "not installed", null)]
+    [InlineData(2, ServiceRunState.Running, RemoteAccessState.On, RemoteAccessSetup.On, "automatic", "running")]
+    [InlineData(2, ServiceRunState.Stopped, RemoteAccessState.Off, RemoteAccessSetup.On, "automatic", "stopped")]
+    [InlineData(2, ServiceRunState.Changing, RemoteAccessState.Unknown, RemoteAccessSetup.On, "automatic", "changing")]
+    [InlineData(2, ServiceRunState.Paused, RemoteAccessState.Unknown, RemoteAccessSetup.On, "automatic", "paused")]
+    [InlineData(2, ServiceRunState.Unknown, RemoteAccessState.Unknown, RemoteAccessSetup.On, "automatic", "not readable")]
+    [InlineData(0, ServiceRunState.Running, RemoteAccessState.On, RemoteAccessSetup.On, "automatic", "running")]
+    [InlineData(1, ServiceRunState.Running, RemoteAccessState.On, RemoteAccessSetup.On, "automatic", "running")]
+    [InlineData(3, ServiceRunState.Running, RemoteAccessState.On, RemoteAccessSetup.OnDemand, "manual", "running")]
+    [InlineData(3, ServiceRunState.Stopped, RemoteAccessState.Off, RemoteAccessSetup.OnDemand, "manual", "stopped")]
+    [InlineData(3, ServiceRunState.Unknown, RemoteAccessState.Unknown, RemoteAccessSetup.OnDemand, "manual", "not readable")]
+    [InlineData(4, ServiceRunState.Stopped, RemoteAccessState.Off, RemoteAccessSetup.Off, "disabled", "stopped")]
+    [InlineData(4, ServiceRunState.Running, RemoteAccessState.On, RemoteAccessSetup.Off, "disabled", "running")]
+    [InlineData(9, ServiceRunState.Stopped, RemoteAccessState.Off, RemoteAccessSetup.Unknown, "unknown", "stopped")]
+    public void WhatTheSshServerDoesNowAndWhatItsStartupWillDoAreTwoAnswers(
+        int? start, ServiceRunState service, RemoteAccessState state, RemoteAccessSetup configured,
+        string startup, string? running)
     {
         if (start is { } value)
         {
@@ -250,9 +267,23 @@ public sealed class RemoteAccessReaderTests : IDisposable
 
         var ssh = Access(RemoteAccessKind.SecureShell);
 
-        Assert.Equal((enabled, startup), (ssh.Enabled, ssh.Settings["startup"]));
+        Assert.Equal((state, configured, startup), (ssh.State, ssh.Configured, ssh.Settings["startup"]));
         Assert.Equal(running, ssh.Settings.GetValueOrDefault("service"));
     }
+
+    /// <summary>The states of SERVICE_STATUS_PROCESS, in the order Windows numbers them.</summary>
+    [Theory]
+    [InlineData(1, ServiceRunState.Stopped)]
+    [InlineData(2, ServiceRunState.Changing)]
+    [InlineData(3, ServiceRunState.Changing)]
+    [InlineData(4, ServiceRunState.Running)]
+    [InlineData(5, ServiceRunState.Changing)]
+    [InlineData(6, ServiceRunState.Changing)]
+    [InlineData(7, ServiceRunState.Paused)]
+    [InlineData(0, ServiceRunState.Unknown)]
+    [InlineData(8, ServiceRunState.Unknown)]
+    public void OnlyRunningIsCalledRunning(uint native, ServiceRunState expected) =>
+        Assert.Equal(expected, ServiceStatus.FromNative(native));
 
     [Fact]
     public void AServiceNotInstalledIsNotAskedAbout()
@@ -283,7 +314,7 @@ public sealed class RemoteAccessReaderTests : IDisposable
 
         var rdp = Access(RemoteAccessKind.RemoteDesktop);
 
-        Assert.False(rdp.Enabled);
+        Assert.Equal(RemoteAccessState.Off, rdp.State);
         Assert.Equal("3389", rdp.Settings["port"]);
     }
 
@@ -291,15 +322,69 @@ public sealed class RemoteAccessReaderTests : IDisposable
     [Fact]
     public void ARefusedKeyIsCounted()
     {
-        using var key = _machine.CreateSubKey(Assistance);
+        var read = ReadRefusing(Assistance);
+
+        Assert.Equal(1, read.UnreadableSources);
+        var help = Assert.Single(read.Items, access => access.Kind == RemoteAccessKind.RemoteAssistance);
+        Assert.Equal(RemoteAccessState.Unknown, help.State);
+        Assert.Equal("not readable", help.Settings["control"]);
+        Assert.False(help.FullyRead);
+    }
+
+    /// <summary>A refused key is not an absent one: "off" and "not installed" would both be made up.</summary>
+    [Fact]
+    public void ARefusedRemoteDesktopKeyIsNotCalledOff()
+    {
+        Set(TerminalServer, "fDenyTSConnections", 0);
+
+        var rdp = Assert.Single(ReadRefusing(TerminalServer).Items, access => access.Kind == RemoteAccessKind.RemoteDesktop);
+
+        Assert.Equal(RemoteAccessState.Unknown, rdp.State);
+        Assert.False(rdp.FullyRead);
+    }
+
+    [Fact]
+    public void ARefusedRemoteDesktopPolicyLeavesWhatItDecidesUnread()
+    {
+        Set(TerminalServer, "fDenyTSConnections", 1);
+
+        var rdp = Assert.Single(ReadRefusing(Policy).Items, access => access.Kind == RemoteAccessKind.RemoteDesktop);
+
+        Assert.Equal(RemoteAccessState.Unknown, rdp.State);
+        Assert.Equal(("not readable", "not readable"), (rdp.Settings["setBy"], rdp.Settings["nla"]));
+    }
+
+    [Theory]
+    [InlineData(ServiceRunState.Stopped, RemoteAccessState.Off, RemoteAccessSetup.Unknown)]
+    [InlineData(ServiceRunState.Running, RemoteAccessState.On, RemoteAccessSetup.Unknown)]
+    [InlineData(ServiceRunState.NotInstalled, RemoteAccessState.Off, RemoteAccessSetup.Off)]
+    public void ARefusedServiceKeyIsNotCalledNotInstalled(
+        ServiceRunState service, RemoteAccessState state, RemoteAccessSetup configured)
+    {
+        _services["sshd"] = service;
+
+        var read = ReadRefusing(Services + @"\sshd");
+        var ssh = Assert.Single(read.Items, access => access.Kind == RemoteAccessKind.SecureShell);
+
+        Assert.Equal("not readable", ssh.Settings["startup"]);
+        Assert.Equal((state, configured), (ssh.State, ssh.Configured));
+        Assert.False(ssh.FullyRead);
+        Assert.Equal(1, read.UnreadableSources);
+    }
+
+    /// <summary>Reads while Windows refuses one key to this account.</summary>
+    private AcquisitionSnapshot<RemoteAccess> ReadRefusing(string path)
+    {
+        using var key = _machine.CreateSubKey(path);
         var me = WindowsIdentity.GetCurrent().User!;
         var security = key.GetAccessControl();
-        var deny = new RegistryAccessRule(me, RegistryRights.ReadKey, AccessControlType.Deny);
+        // This key alone: the keys under it stay readable.
+        var deny = new RegistryAccessRule(me, RegistryRights.QueryValues, AccessControlType.Deny);
         security.AddAccessRule(deny);
         key.SetAccessControl(security);
         try
         {
-            Assert.Equal(1, Read().UnreadableSources);
+            return Read();
         }
         finally
         {
@@ -312,31 +397,25 @@ public sealed class RemoteAccessReaderTests : IDisposable
     /// Windows lets only administrators read the WinRM listeners. That is said in the row, not counted
     /// as an incomplete read: every ordinary run would otherwise end with a flag.
     /// </summary>
-    [Fact]
-    public void RefusedWinRmListenersAreSaidInTheRowNotCounted()
+    [Theory]
+    [InlineData(2, ServiceRunState.Stopped, RemoteAccessState.Off, RemoteAccessSetup.Unknown)]
+    [InlineData(2, ServiceRunState.Running, RemoteAccessState.Unknown, RemoteAccessSetup.Unknown)]
+    [InlineData(3, ServiceRunState.Stopped, RemoteAccessState.Off, RemoteAccessSetup.Unknown)]
+    [InlineData(4, ServiceRunState.Stopped, RemoteAccessState.Off, RemoteAccessSetup.Off)]
+    public void RefusedWinRmListenersAreSaidInTheRowNotCounted(
+        int start, ServiceRunState service, RemoteAccessState state, RemoteAccessSetup configured)
     {
-        Set(Services + @"\WinRM", "Start", 2);
-        using var key = _machine.CreateSubKey(WsMan);
-        key.CreateSubKey("*+HTTP").Dispose();
-        var me = WindowsIdentity.GetCurrent().User!;
-        var security = key.GetAccessControl();
-        var deny = new RegistryAccessRule(me, RegistryRights.ReadKey, AccessControlType.Deny);
-        security.AddAccessRule(deny);
-        key.SetAccessControl(security);
-        try
-        {
-            var read = Read();
-            var winrm = Assert.Single(read.Items, access => access.Kind == RemoteAccessKind.RemoteManagement);
+        Set(Services + @"\WinRM", "Start", start);
+        _machine.CreateSubKey(WsMan + @"\*+HTTP").Dispose();
+        _services["WinRM"] = service;
 
-            Assert.Equal(0, read.UnreadableSources);
-            Assert.False(winrm.Enabled);
-            Assert.Equal("not readable without administrator rights", winrm.Settings["listeners"]);
-        }
-        finally
-        {
-            security.RemoveAccessRule(deny);
-            key.SetAccessControl(security);
-        }
+        var read = ReadRefusing(WsMan);
+        var winrm = Assert.Single(read.Items, access => access.Kind == RemoteAccessKind.RemoteManagement);
+
+        Assert.Equal(0, read.UnreadableSources);
+        Assert.Equal((state, configured), (winrm.State, winrm.Configured));
+        Assert.Equal("not readable without administrator rights", winrm.Settings["listeners"]);
+        Assert.False(winrm.FullyRead);
     }
 
     [Fact]
@@ -364,6 +443,7 @@ public sealed class RemoteAccessReaderTests : IDisposable
         var rdp = Access(RemoteAccessKind.RemoteDesktop);
 
         Assert.Equal(@"CONTOSO\Help Desk, PC\zoe", rdp.Settings["users"]);
+        Assert.Equal((2, 0), (rdp.UserCount, rdp.BroadGroupCount));
         Assert.False(rdp.Settings.ContainsKey("broadGroup"));
         Assert.Equal(0, Read().UnreadableSources);
     }
@@ -387,6 +467,7 @@ public sealed class RemoteAccessReaderTests : IDisposable
         var rdp = Access(RemoteAccessKind.RemoteDesktop);
 
         Assert.Equal("Broad", rdp.Settings["broadGroup"]);
+        Assert.Equal((2, 1), (rdp.UserCount, rdp.BroadGroupCount));
         Assert.Equal(@"Broad, PC\zoe", rdp.Settings["users"]);
     }
 
@@ -410,6 +491,7 @@ public sealed class RemoteAccessReaderTests : IDisposable
         var rdp = Assert.Single(read.Items, access => access.Kind == RemoteAccessKind.RemoteDesktop);
 
         Assert.Equal("not readable", rdp.Settings["users"]);
+        Assert.Null(rdp.UserCount);
         Assert.False(rdp.Settings.ContainsKey("broadGroup"));
         Assert.Equal(1, read.UnreadableSources);
     }

@@ -83,9 +83,11 @@ Paths, process names, domains and other forensic values are never rewritten.
   a connection shorter than its polling; the history does not.
 - **Network settings**, registry reads only, machine and current user. When a proxy points at this
   computer, the connection table says which program listens there and its signature is checked.
-- **Remote access**, registry reads and one account read: `RemoteAccessReader` reads Remote Desktop, Remote
-  Assistance, WinRM and the start type of the OpenSSH service from their keys, without asking the service
-  manager. `RemoteDesktopUsers` lists the members of the Remote Desktop Users group with
+- **Remote access**, registry reads, one account read and two service queries: `RemoteAccessReader` reads Remote
+  Desktop, Remote Assistance, WinRM and the start type of the OpenSSH service from their keys, and keeps what
+  is set up apart from what runs now. `ServiceStatus` asks the service manager for that, for WinRM and OpenSSH
+  only, with the rights to connect and to query a status and no other. Nothing is connected to, so whether a
+  way in can be reached is not known. `RemoteDesktopUsers` lists the members of the Remote Desktop Users group with
   `NetLocalGroupGetMembers`, a read any signed-in account may make.
 - **Changes**, no new reading of Windows: `SystemReference` keeps the JSON report of twelve checks in
   `%LocalAppData%\WinSight\reference.json`, and `ReportComparison` compares it with the same checks run
@@ -144,8 +146,9 @@ agent.**
 - Community quotas are enforced by a fail-closed per-user counter shared across
   WinSight processes (rolling minute plus UTC day/month); HTTP quota responses are
   not retried.
-- **Reproducible releases** with signed Git commits/tags, SHA-256, build provenance
-  and SPDX SBOM attestations. Authenticode signing is mandatory once a public
+- **Traceable releases**: signed Git tags, SHA-256, build provenance and SPDX SBOM attestations. These say
+  which workflow built a file from which commit. They do not make the build reproducible: nothing here claims
+  that building the same commit twice gives the same bytes. Authenticode signing is mandatory once a public
   code-signing certificate is available; the unsigned-publisher limitation is
   disclosed until then.
 - **Least privilege**: run tools with the minimum rights; elevate only the specific

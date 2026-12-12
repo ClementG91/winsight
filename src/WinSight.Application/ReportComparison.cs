@@ -29,13 +29,16 @@ public static class ReportComparison
     /// <summary>On the line that says a check was not read completely.</summary>
     public const string Coverage = "comparisonCoverage";
 
-    private const string SeverityField = "severity";
+    internal const string SeverityField = "severity";
     private const string SignatureField = "signature";
     private const string CommandField = "command";
+    private const string UsersField = "users";
     private const string CoverageKind = "acquisitionCoverage";
 
     // Windows gives these ports out by itself, so they differ after each restart.
     private const int FirstDynamicPort = 49152;
+
+    private static readonly string[] UserCountFields = ["userCount", "broadGroupCount"];
 
     private static readonly string[] SignatureFields =
         [SignatureField, "signer", "status", "userInstalledTrust", "microsoftSigned"];
@@ -66,7 +69,11 @@ public static class ReportComparison
         ["hosts"] = new("hosts", Key: ["hostname", "ip"], Compared: []),
         ["netconfig"] = new(
             "netconfig", Key: ["scope", "kind", "subject"], Compared: ["value", "image", .. Signed]),
-        ["remote"] = new("remote", Key: ["kind"], Compared: ["state", "settings", "concern", "users"]),
+        ["remote"] = new(
+            "remote",
+            Key: ["kind"],
+            Compared: ["state", "configured", "settings", "concern", UsersField],
+            IsComparable: RemoteAccessComparison.IsComparable),
         ["input"] = new("input", Key: ["stack", "position", "name"], Compared: ["image", .. Signed, "concern"]),
         ["integrity"] = new(
             "integrity", Key: ["protection"], Compared: ["state", "concern", "registeredAntivirus"]),
@@ -219,9 +226,11 @@ public static class ReportComparison
         var changed = rule.Compared
             .Where(name => signatureKnown || !SignatureFields.Contains(name))
             .Where(name => before.Fields.ContainsKey(name) && after.Fields.ContainsKey(name))
-            .Where(name => !string.Equals(Field(before, name), Field(after, name), FieldComparison(name)));
+            .Where(name => !string.Equals(Field(before, name), Field(after, name), FieldComparison(name)))
+            .Where(name => rule.IsComparable?.Invoke(name, before, after) ?? true);
         var flagChanged = rule.ComparesSeverity
             && signatureKnown
+            && (rule.IsComparable?.Invoke(SeverityField, before, after) ?? true)
             && (before.Severity == Severity.Notable) != (after.Severity == Severity.Notable);
         return (flagChanged ? changed.Append(SeverityField) : changed).Order(StringComparer.Ordinal).ToList();
     }
@@ -236,15 +245,22 @@ public static class ReportComparison
     private static ReportItem Modified(
         string tool, ReportItem before, ReportItem after, IReadOnlyList<string> changed)
     {
-        var detail = string.Join("; ", changed.Select(name => name == CommandField
+        string Say(string name) => name == CommandField
             // Never quoted: the MCP server withholds command lines by field, and cannot find one in prose.
             ? "command changed"
-            : $"{name}: {Value(before, name) ?? "none"} -> {Value(after, name) ?? "none"}"));
+            : $"{name}: {Value(before, name) ?? "none"} -> {Value(after, name) ?? "none"}";
+        var detail = string.Join("; ", changed.Select(Say));
+        // The accounts are in their fields; whoever is not cleared for names still gets how many.
+        var withoutNames = string.Join("; ", changed.Select(name => name == UsersField ? "users changed" : Say(name)));
         var fields = changed
+            .Concat(changed.Contains(UsersField) ? UserCountFields.Where(before.Fields.ContainsKey) : [])
             .Select(name => KeyValuePair.Create(
                 PreviousPrefix + char.ToUpperInvariant(name[0]) + name[1..], Value(before, name)))
             .Prepend(KeyValuePair.Create<string, string?>("changedFields", string.Join(", ", changed)));
-        return Change("modified", tool, after.Severity, after, detail, fields);
+        return Change("modified", tool, after.Severity, after, detail, fields) with
+        {
+            DetailWithoutNames = withoutNames,
+        };
     }
 
     private static string? Value(ReportItem item, string name) =>
@@ -268,7 +284,10 @@ public static class ReportComparison
         {
             fields[name] = value;
         }
-        return new ReportItem(severity, $"{change}: {tool}, {item.Title}", detail, fields);
+        return new ReportItem(severity, $"{change}: {tool}, {item.Title}", detail, fields)
+        {
+            DetailWithoutNames = item.DetailWithoutNames,
+        };
     }
 
     private static ReportItem Note(string kind, string tool, string detail) =>
@@ -306,10 +325,12 @@ public static class ReportComparison
     /// <param name="Compared">The fields whose change is a change of the item.</param>
     /// <param name="ComparesSeverity">Whether becoming flagged, or no longer being, counts by itself.</param>
     /// <param name="Identify">What else identifies an item, when it is not a field as it is.</param>
+    /// <param name="IsComparable">Whether a field that differs says something here, when that depends.</param>
     private sealed record Rule(
         string Command,
         IReadOnlyList<string> Key,
         IReadOnlyList<string> Compared,
         bool ComparesSeverity = true,
-        Func<ReportItem, IEnumerable<string?>>? Identify = null);
+        Func<ReportItem, IEnumerable<string?>>? Identify = null,
+        Func<string, ReportItem, ReportItem, bool>? IsComparable = null);
 }

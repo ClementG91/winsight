@@ -9,8 +9,16 @@ namespace WinSight.Application.Tests;
 /// <summary>Which ways in need attention, and which are only listed.</summary>
 public sealed class RemoteAccessReportTests
 {
-    private static RemoteAccess Access(RemoteAccessKind kind, bool enabled, params (string Name, string Value)[] settings) =>
-        new(kind, enabled, settings.ToDictionary(s => s.Name, s => s.Value), @"HKLM\x");
+    private static RemoteAccess Access(RemoteAccessKind kind, bool on, params (string Name, string Value)[] settings) =>
+        new(kind, on ? RemoteAccessState.On : RemoteAccessState.Off,
+            settings.ToDictionary(s => s.Name, s => s.Value), @"HKLM\x");
+
+    private static RemoteAccess Service(
+        RemoteAccessKind kind,
+        RemoteAccessState state,
+        RemoteAccessSetup configured,
+        params (string Name, string Value)[] settings) =>
+        Access(kind, on: false, settings) with { State = state, Configured = configured };
 
     private static ToolReport Report(bool flaggedOnly, params RemoteAccess[] access) =>
         Adapters.RemoteAccess(new AcquisitionSnapshot<RemoteAccess>(access), flaggedOnly);
@@ -90,75 +98,130 @@ public sealed class RemoteAccessReportTests
         Assert.Equal(flagged ? Severity.Notable : Severity.Info, item.Severity);
     }
 
+    /// <summary>
+    /// The policy stays risky while the service is stopped: what can start it will answer with it. Only a
+    /// WinRM that cannot answer as it is set is left alone.
+    /// </summary>
     [Theory]
-    [InlineData("unencrypted")]
-    [InlineData("basic")]
-    public void WinRmListeningWithAWeakSettingIsFlagged(string setting)
+    [InlineData(RemoteAccessState.On, RemoteAccessSetup.OnDemand, true)]
+    [InlineData(RemoteAccessState.On, RemoteAccessSetup.Off, true)]
+    [InlineData(RemoteAccessState.Off, RemoteAccessSetup.On, true)]
+    [InlineData(RemoteAccessState.Off, RemoteAccessSetup.OnDemand, true)]
+    [InlineData(RemoteAccessState.Off, RemoteAccessSetup.Unknown, true)]
+    [InlineData(RemoteAccessState.Unknown, RemoteAccessSetup.On, true)]
+    [InlineData(RemoteAccessState.Off, RemoteAccessSetup.Off, false)]
+    public void AWeakWinRmIsFlaggedByItsSettingsNotByWhatRuns(
+        RemoteAccessState state, RemoteAccessSetup configured, bool flagged)
     {
-        var item = One(Access(RemoteAccessKind.RemoteManagement, true, ("listeners", "HTTP"), (setting, "allowed")));
+        foreach (var setting in new[] { "unencrypted", "basic" })
+        {
+            var item = One(Service(RemoteAccessKind.RemoteManagement, state, configured,
+                ("listeners", "HTTP"), (setting, "allowed")));
 
-        Assert.Equal("UnprotectedRemoteManagement", Concern(item));
-        Assert.Equal("Windows Remote Management (WinRM): on", item.Title);
+            Assert.Equal(flagged ? "UnprotectedRemoteManagement" : null, Concern(item));
+            Assert.Equal(flagged, item.Severity == Severity.Notable);
+        }
+    }
+
+    /// <summary>
+    /// "off" is proven by a stopped service. What its settings will do stays open when the listeners need
+    /// administrator rights: worth a mention when WinRM starts with Windows, and not on the manual start
+    /// Windows ships with, which every ordinary run would report.
+    /// </summary>
+    [Theory]
+    [InlineData("automatic", RemoteAccessState.Off, Severity.Unverified)]
+    [InlineData("manual", RemoteAccessState.Off, Severity.Info)]
+    [InlineData("automatic", RemoteAccessState.Unknown, Severity.Unverified)]
+    [InlineData("manual", RemoteAccessState.Unknown, Severity.Unverified)]
+    public void WinRmWhoseListenersCannotBeRead(string startup, RemoteAccessState state, Severity severity)
+    {
+        var item = One(Service(RemoteAccessKind.RemoteManagement, state, RemoteAccessSetup.Unknown,
+            ("startup", startup), ("listeners", "not readable without administrator rights"))
+            with
+        { FullyRead = false });
+
+        Assert.Equal(severity, item.Severity);
+        Assert.Equal(("unknown", "partial"), (item.Fields["configured"], item.Fields["coverage"]));
+        Assert.Equal($"Windows Remote Management (WinRM): {item.Fields["state"]}", item.Title);
+    }
+
+    /// <summary>Stopped now and back after a restart: "off" alone would reassure.</summary>
+    [Theory]
+    [InlineData(RemoteAccessState.Off, RemoteAccessSetup.On, "off, starts with Windows", "on", Severity.Info)]
+    [InlineData(RemoteAccessState.Off, RemoteAccessSetup.OnDemand, "off", "onDemand", Severity.Info)]
+    [InlineData(RemoteAccessState.On, RemoteAccessSetup.On, "on", "on", Severity.Info)]
+    [InlineData(RemoteAccessState.Unknown, RemoteAccessSetup.On, "unknown", "on", Severity.Unverified)]
+    [InlineData(RemoteAccessState.Off, RemoteAccessSetup.Off, "off", "off", Severity.Info)]
+    public void WhatRunsAndWhatIsSetAreSaidApart(
+        RemoteAccessState state, RemoteAccessSetup configured, string said, string field, Severity severity)
+    {
+        var item = One(Service(RemoteAccessKind.SecureShell, state, configured, ("startup", "x")));
+
+        Assert.Equal($"OpenSSH server: {said}", item.Title);
+        Assert.Equal(field, item.Fields["configured"]);
+        Assert.Equal(severity, item.Severity);
     }
 
     [Fact]
-    public void WinRmNotListeningIsNotFlaggedWhateverItsPolicies() =>
-        Assert.Null(Concern(One(Access(RemoteAccessKind.RemoteManagement, false, ("unencrypted", "allowed")))));
+    public void NobodyPretendsToHaveReachedThisComputer() =>
+        Assert.All(
+            Report(false, Access(RemoteAccessKind.RemoteDesktop, true), Service(RemoteAccessKind.SecureShell, RemoteAccessState.On, RemoteAccessSetup.On)).Items,
+            item => Assert.Equal("notMeasured", item.Fields["reachability"]));
 
-    /// <summary>
-    /// Without its listeners, WinRM is "off" only when it is proven stopped and not set to start with
-    /// Windows. Running, started with Windows, or not known: whether it listens is unknown.
-    /// </summary>
-    [Theory]
-    [InlineData("automatic", "stopped", Severity.Unverified, "unknown")]
-    [InlineData("automatic", "running", Severity.Unverified, "unknown")]
-    [InlineData("manual", "stopped", Severity.Info, "off")]
-    [InlineData("manual", "running", Severity.Unverified, "unknown")]
-    [InlineData("manual", "not readable", Severity.Unverified, "unknown")]
-    [InlineData("disabled", "stopped", Severity.Info, "off")]
-    public void WinRmWhoseListenersCannotBeReadIsOffOnlyWhenProvenStopped(
-        string startup, string service, Severity severity, string state)
+    [Fact]
+    public void TheMembersAreCountedApartFromTheirNames()
     {
-        var item = One(Access(
-            RemoteAccessKind.RemoteManagement, false,
-            ("startup", startup), ("listeners", "not readable without administrator rights"), ("service", service)));
+        var item = One(Access(RemoteAccessKind.RemoteDesktop, true,
+            ("nla", "required"), ("users", @"CONTOSO\Domain Users, PC\zoe"), ("broadGroup", @"CONTOSO\Domain Users"))
+            with
+        { UserCount = 2, BroadGroupCount = 1 });
 
-        Assert.Equal((severity, state), (item.Severity, item.Fields["state"]));
-        Assert.Equal($"Windows Remote Management (WinRM): {state}", item.Title);
+        Assert.Equal(("2", "1"), (item.Fields["userCount"], item.Fields["broadGroupCount"]));
+        Assert.Contains(@"PC\zoe", item.Detail, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "nla: required; users: 2 member(s); broadGroup: 1 of them  [", item.DetailWithoutNames, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("HTTP")]
-    [InlineData("not readable without administrator rights")]
-    public void AnAutomaticWinRmThatIsFlaggedStaysFlagged(string listeners)
+    [Fact]
+    public void AnUnreadGroupIsNotCountedAsEmpty()
     {
-        var item = One(Access(
-            RemoteAccessKind.RemoteManagement, true, ("startup", "automatic"), ("listeners", listeners), ("basic", "allowed")));
+        var item = One(Access(RemoteAccessKind.RemoteDesktop, true, ("users", "not readable")));
 
-        Assert.Equal((Severity.Notable, "on"), (item.Severity, item.Fields["state"]));
-    }
-
-    [Theory]
-    [InlineData("stopped", Severity.Info, "off")]
-    [InlineData("not readable", Severity.Unverified, "unknown")]
-    public void AManualSshServerIsOffOnlyWhenProvenStopped(string service, Severity severity, string state)
-    {
-        var item = One(Access(RemoteAccessKind.SecureShell, false, ("startup", "manual"), ("service", service)));
-
-        Assert.Equal((severity, state), (item.Severity, item.Fields["state"]));
-        Assert.Equal($"OpenSSH server: {state}", item.Title);
+        Assert.Equal("not readable", item.Fields["userCount"]);
+        Assert.Equal("users: not readable", item.DetailWithoutNames);
     }
 
     /// <summary>Whether a service runs moves by itself: it is shown, and kept out of the compared settings.</summary>
     [Fact]
     public void WhetherTheServiceRunsIsShownButNotCompared()
     {
-        var item = One(Access(RemoteAccessKind.SecureShell, true, ("startup", "manual"), ("service", "running")));
+        var item = One(Service(RemoteAccessKind.SecureShell, RemoteAccessState.On, RemoteAccessSetup.OnDemand,
+            ("startup", "manual"), ("service", "running")));
 
         Assert.Equal("startup: manual", item.Fields["settings"]);
         Assert.Equal("running", item.Fields["service"]);
         Assert.Equal("startup: manual; service: running", item.Detail);
         Assert.Equal("on", item.Fields["state"]);
+    }
+
+    [Fact]
+    public void TheSummaryCountsWhatWillStartWithWindows() =>
+        Assert.Equal("2 way(s) in, 0 on, 1 off but set to start with Windows, 0 flagged", Report(
+            false,
+            Service(RemoteAccessKind.SecureShell, RemoteAccessState.Off, RemoteAccessSetup.On),
+            Service(RemoteAccessKind.RemoteManagement, RemoteAccessState.Off, RemoteAccessSetup.OnDemand)).Summary);
+
+    /// <summary>Flagged only keeps what is flagged and what could not be verified.</summary>
+    [Fact]
+    public void FlaggedOnlyKeepsARiskThatIsStoppedAndAStateThatIsNotKnown()
+    {
+        var report = Report(
+            true,
+            Service(RemoteAccessKind.RemoteManagement, RemoteAccessState.Off, RemoteAccessSetup.On, ("basic", "allowed")),
+            Service(RemoteAccessKind.SecureShell, RemoteAccessState.Unknown, RemoteAccessSetup.OnDemand),
+            Access(RemoteAccessKind.RemoteAssistance, false));
+
+        Assert.Equal(["RemoteManagement", "SecureShell"], report.Items.Select(item => item.Fields["kind"]));
     }
 
     [Fact]

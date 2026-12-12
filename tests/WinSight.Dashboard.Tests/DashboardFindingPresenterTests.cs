@@ -1227,6 +1227,64 @@ public sealed class DashboardFindingPresenterTests
             Assert.Equal((title, detail), (shown.Title, shown.Detail));
         });
 
+    /// <summary>Stopped now and set to start with Windows: "off" alone would reassure.</summary>
+    [Theory]
+    [InlineData("en", "OpenSSH server: off now, starts with Windows", "startup: automatic; service: stopped")]
+    [InlineData("fr", "Serveur OpenSSH : arrêté, démarre avec Windows", "démarrage : automatique; service : arrêté")]
+    [InlineData("es", "Servidor OpenSSH: detenido, se inicia con Windows", "inicio: automático; servicio: detenido")]
+    public void AStoppedServiceThatStartsWithWindowsSaysSo(string culture, string title, string detail) =>
+        WithCulture(culture, text =>
+        {
+            var shown = DashboardFindingPresenter.Present("remote", Item(Severity.Info, new()
+            {
+                ["kind"] = "SecureShell",
+                ["state"] = "off",
+                ["configured"] = "on",
+                ["settings"] = "startup: automatic",
+                ["service"] = "stopped",
+            }), text);
+            Assert.Equal((title, detail), (shown.Title, shown.Detail));
+        });
+
+    [Theory]
+    [InlineData("en", "paused", "service: paused")]
+    [InlineData("fr", "paused", "service : en pause")]
+    [InlineData("es", "paused", "servicio: en pausa")]
+    [InlineData("en", "changing", "service: starting or stopping")]
+    [InlineData("fr", "changing", "service : en cours de démarrage ou d'arrêt")]
+    [InlineData("es", "changing", "servicio: iniciándose o deteniéndose")]
+    public void AServiceBetweenTwoStatesIsSaidInEveryLanguage(string culture, string service, string detail) =>
+        WithCulture(culture, text => Assert.Equal(detail, DashboardFindingPresenter.Present("remote", Item(Severity.Unverified, new()
+        {
+            ["kind"] = "SecureShell",
+            ["state"] = "unknown",
+            ["settings"] = string.Empty,
+            ["service"] = service,
+        }), text).Detail));
+
+    [Theory]
+    [InlineData("en", "Set to answer", "when its service is started", "starts with Windows")]
+    [InlineData("fr", "Réglé pour répondre", "quand son service est démarré", "démarre avec Windows")]
+    [InlineData("es", "Configurado para responder", "cuando se inicia su servicio", "se inicia con Windows")]
+    public void AChangedSetupIsSaidInEveryLanguage(string culture, string field, string before, string after) =>
+        WithCulture(culture, text =>
+        {
+            var shown = DashboardFindingPresenter.Present("changes", Item(Severity.Info, new()
+            {
+                ["change"] = "modified",
+                ["tool"] = "remote",
+                ["item"] = "OpenSSH server: off",
+                ["kind"] = "SecureShell",
+                ["state"] = "off",
+                ["changedFields"] = "configured",
+                ["previousConfigured"] = "onDemand",
+                ["configured"] = "on",
+            }), text);
+            Assert.Contains(field, shown.Detail, StringComparison.Ordinal);
+            Assert.Contains(before, shown.Detail, StringComparison.Ordinal);
+            Assert.Contains(after, shown.Detail, StringComparison.Ordinal);
+        });
+
     [Fact]
     public void AnUnknownRemoteSettingKeepsItsText() =>
         WithCulture("fr", text =>

@@ -77,7 +77,7 @@ firewall service. More, in English, French and Spanish: <a href="https://winsigh
 | **Connections & DNS** | Netiquette, DNSMonitor | TCP/UDP connection-table snapshots plus live DNS queries, attributed to processes where Windows exposes an owner |
 | **Network usage** | - | What each application received and sent, per day or per hour, as a list and a chart, from the history Windows already keeps. Nothing is captured, and there is no address or content in it. Optional alert when an application uses the network for the first time |
 | **Network settings** | - | DNS servers, DNS rules, proxies and proxy scripts, with the program behind a proxy that runs on this computer |
-| **Remote access** | - | Whether Remote Desktop, Remote Assistance, WinRM and the OpenSSH server accept connections, and how each is protected |
+| **Remote access** | - | Whether Remote Desktop, Remote Assistance, WinRM and the OpenSSH server are on now or set to start with Windows, and how each is protected. Whether a connection gets through the firewall is not tested |
 | **Changes** | - | What was added, removed or modified since you saved a reference of this computer: startup items, extensions, certificates, drivers, firewall rules, protections and the like |
 | **Signature verification** | What's Your Sign? | Authenticode, catalog and verified MSIX package verdicts, used by every tool - and for any file from File Explorer's "Check signature with WinSight" (an out-of-process window: verdict, signer, trust caveats, MD5/SHA-1/SHA-256) or `winsight sign` |
 | **Hijack scan** | DHS | Unquoted service paths, writable service directories and PATH entries, and phantom DLL imports - each graded by whether it is exploitable on *this* machine |
@@ -143,7 +143,9 @@ Full detection inventory: [`docs/DETECTIONS.md`](docs/DETECTIONS.md). Tool-by-to
   with `--flagged`.
 
   `--html <file>` and `--csv <file>` write the report as a file to share: a page without any script or
-  request, or a table whose cells a spreadsheet cannot run as a formula. They never replace a file.
+  request, or a table whose cells a spreadsheet cannot run as a formula. They never replace a file. The
+  dashboard's Export button does, once you confirm it in the save window, and keeps the previous report
+  if the new one cannot be written whole.
 - **MCP server** - `winsight mcp`, local stdio only, read-only, for MCP-compatible AI clients. Eight
   tools, three resources and two guided prompts; no network listener. See
   [`docs/MCP.md`](docs/MCP.md).

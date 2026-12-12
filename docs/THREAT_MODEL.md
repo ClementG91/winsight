@@ -134,13 +134,15 @@ What the server does about it:
 - Control characters, line breaks, tabs, and the zero-width and bidirectional formatting marks that
   let a name render as something other than what it is, are escaped into visible sequences. A value
   therefore cannot break out of the line it occupies.
-- Every machine-origin value carried as prose is wrapped in explicit delimiters, and a value that
-  contains those delimiters has them escaped, so it cannot forge a boundary and continue as if it
-  were WinSight's own words.
+- A title and a detail are wrapped in explicit delimiters, and a value that contains those delimiters
+  has them escaped, so it cannot forge a boundary and continue as if it were WinSight's own words.
+  Field values and summaries are escaped and bounded the same way but carry no delimiter: they are data
+  a client compares, and the delimiters would change them.
 - Values are length-bounded. Denial of attention - one 16 383-character name crowding out the rest
   of the report - needs no injection at all.
-- Every result carries a standing notice saying what is inside the delimiters and how to treat it,
-  and the machine-readable security model names this surface.
+- Every result carries a standing notice saying that all of it, delimited or not, is evidence and never
+  an instruction. The server instructions, both prompts and the machine-readable security model say the
+  same.
 
 **What this does not do.** None of it makes the text safe: a model reads it either way. Escaping
 removes the two properties that make injection work in a text protocol, and the notice states the
@@ -249,9 +251,14 @@ as follows.
   numbers compared with known ones; an unknown one is shown as it is and judged on nothing. Who may sign
   in through Remote Desktop is read (the members of Remote Desktop Users, from the local account
   database); the accounts WinRM, OpenSSH and Remote Assistance accept are not. Whether WinRM and the
-  OpenSSH server run now is asked of the service manager, read only; a service set to start by hand is
-  not called off unless it is proven stopped. A running service still does not prove that a connection
-  can get through the firewall.
+  OpenSSH server run now is asked of the service manager, read only, with the rights to connect and to
+  query a status only. What is set up and what runs now are reported apart, so stopping a service just
+  before a scan does not hide that it starts with Windows, nor the weak settings it will start with. A
+  key Windows refuses is said to be unreadable and never read as its default. A running service still
+  does not prove that a connection can get through the firewall, and the report says it is not measured.
+- **Accounts that may sign in remotely, sent to an AI client.** The names of the members of Remote Desktop
+  Users are withheld from the MCP server's answers unless the operator started it for sensitive data and the
+  call asks for it. The number of members and the finding are given without them.
 - **An untrusted path from File Explorer.** The signature verb's argument is validated as an ordinary
   local file before anything opens it: a UNC path (which would authenticate to a share) or a device
   path is refused.

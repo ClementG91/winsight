@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace WinSight.Reporting;
 
 /// <summary>How much attention an item deserves. Kept deliberately small; a tool's
@@ -41,7 +43,19 @@ public sealed record ReportItem(
     Severity Severity,
     string Title,
     string Detail,
-    IReadOnlyDictionary<string, string?> Fields);
+    IReadOnlyDictionary<string, string?> Fields)
+{
+    /// <summary>
+    /// The detail without the accounts it names, when it names any; null otherwise. The full detail is
+    /// for the person at this computer; this one is for whoever was not cleared for names (MCP).
+    /// </summary>
+    /// <remarks>
+    /// Not part of the JSON contract: a saved report read back has none, and whoever withholds names then
+    /// has to withhold the whole detail.
+    /// </remarks>
+    [JsonIgnore]
+    public string? DetailWithoutNames { get; init; }
+}
 
 /// <summary>
 /// A single tool's output in a shared shape so one renderer serves every tool (text
@@ -66,7 +80,12 @@ public sealed record ToolReport(string Tool, string Summary, IReadOnlyList<Repor
 
         public Builder Add(Severity severity, string title, string detail, IReadOnlyDictionary<string, string?> fields)
         {
-            _items.Add(new ReportItem(severity, title, detail, fields));
+            return Add(new ReportItem(severity, title, detail, fields));
+        }
+
+        public Builder Add(ReportItem item)
+        {
+            _items.Add(item);
             return this;
         }
 

@@ -15,7 +15,7 @@ VirusTotal lookup, analysis stays on the device.
 | Network usage | What each application received and sent over 1 to 60 days, with its signature, and the total per day or hour (`winsight usage`, dashboard chart, MCP). Every item is informational: a volume is not a detection. | Check an application you do not recognize, or one that sends far more than it receives. |
 | New on the network | An application the history had not shown before, announced once by the dashboard when the switch is on (off by default). Unsigned is notable, a file that is gone or could not be checked is unverified, signed and Store applications are informational. | Check an application you do not recognize; block it with the outbound firewall if needed. |
 | Network settings | DNS servers (by hand, by policy or from the network), DNS rules for some names, proxies of the user, the computer, Windows services and environment variables, and proxy scripts (`winsight netconfig`). Notable: a script fetched over plain HTTP, and a proxy on this computer whose program is unsigned, untrusted, or trusted only through a user-installed root. | Compare with what you, your employer or your VPN set. |
-| Remote access | Remote Desktop (on or off, Network Level Authentication, port, security layer, session shadowing by policy, members of the Remote Desktop Users group), Remote Assistance (control, offers without invitation), WinRM (startup, listeners, unencrypted traffic and Basic passwords allowed by policy) and the OpenSSH server (`winsight remote`). Notable: Remote Desktop on without Network Level Authentication, Remote Desktop on with a group of every account (Everyone, Users, Domain Users...) in its group, shadowing without the user's consent, and WinRM listening with unencrypted traffic or Basic allowed. | Turn off what nobody uses, from Windows' Remote Desktop settings or the policy that set it. |
+| Remote access | Remote Desktop (on or off, Network Level Authentication, port, security layer, session shadowing by policy, members of the Remote Desktop Users group), Remote Assistance (control, offers without invitation), WinRM (startup, listeners, unencrypted traffic and Basic passwords allowed by policy) and the OpenSSH server (`winsight remote`). What is on now and what is set to come back are said apart, and whether a connection gets through is not measured. Notable: Remote Desktop on without Network Level Authentication, Remote Desktop on with a group of every account (Everyone, Users, Domain Users...) in its group, shadowing without the user's consent, and WinRM set up with unencrypted traffic or Basic allowed, also while its service is stopped. | Turn off what nobody uses, from Windows' Remote Desktop settings or the policy that set it. |
 | Changes | Items added, removed or modified since a saved reference, in twelve checks: persistence, camera/microphone, network settings, remote access, extensions, certificates, hosts, input drivers, protections, kernel drivers, hijack exposure and firewall rules (`winsight changes`, dashboard, MCP), or between two saved JSON reports (`winsight diff`). A change keeps the severity of the item; a removed item is informational. | Compare with what you installed or updated since. |
 | DNS | Resolver-cache records and administrator-only live ETW queries. | Correlate domains with activity and open Windows network settings. |
 | Browser extensions | Firefox-family extensions (Firefox, LibreWolf, Waterfox, Floorp, Zen), flagged when loaded for one session from `about:debugging`, placed outside the profile by another program, or unsigned. Chromium-family extension identity and high-reach permissions such as all-sites (including content scripts that match every site), cookies, debugger or native messaging, across Chrome, Edge and Brave with their pre-release channels, Chromium, Vivaldi, Opera and Opera GX. Extensions loaded from a folder (developer-mode "Load unpacked", `--load-extension`, or a sideloader's forged preferences entry) are read from the profile's preferences and always flagged; one on a network share is named without being opened. High reach is flagged on an extension that does not come from a browser's store (its manifest's update channel is not the Chrome Web Store, Edge Add-ons or Opera add-ons; for Firefox, Mozilla did not sign it); on a store extension it is listed as "broad reach" without being flagged, since every password manager and AI sidebar has it. | Review the extension and open Windows installed apps when relevant. |
@@ -141,7 +141,8 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
   query to a process. Live DNS ETW needs elevation. Its caller-delivery queue is bounded; native
   ETW loss, queue overflow and cancellation backlog are reported as incomplete coverage rather than
   silently omitted.
-- Browser coverage is currently Chromium-family; Firefox is not yet covered.
+- Browser extensions are read in the Chromium and Firefox families listed above. Another browser, and a
+  portable copy whose profile is somewhere else, are not found.
 - **Certificate revocation is checked against the local cache only.** WinSight promises that the
   optional VirusTotal lookup is its only outbound connection, so `WinVerifyTrust` runs with
   `WTD_CACHE_ONLY_URL_RETRIEVAL`: a certificate Windows has already learned is revoked is reported
@@ -149,10 +150,8 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
   revocation state undetermined rather than being downgraded.
 - **Autostart surfaces not yet enumerated**, named rather than left implicit: Winsock LSP catalog
   entries (the DLL path sits inside a packed binary blob), shell extension handlers,
-  `Winlogon\Notify` (which modern Windows no longer executes), Group Policy scripts, Office
-  add-ins, BITS jobs, shim databases, `Command Processor\AutoRun` (run by every `cmd.exe`),
-  `Session Manager\SetupExecute` (the sibling of the `BootExecute` value that is read), Terminal
-  Services `InitialProgram` and `App Paths`.
+  `Winlogon\Notify` (which modern Windows no longer executes), BITS jobs, shim databases,
+  `Session Manager\SetupExecute` (the sibling of the `BootExecute` value that is read) and `App Paths`.
 - **Other users' environment is not used to resolve their entries.** An entry read from another
   logged-on account's hive or Startup folder is resolved with the scanning account's environment, so
   `%LOCALAPPDATA%` and friends expand to the wrong profile and such an entry can read as
@@ -193,11 +192,22 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
 - **Network settings are what the registry says.** DNS set inside a browser, a VPN or a filter driver is not
   there. A DNS server or a remote proxy is listed but never judged: no list says which ones are good. Only the
   current user's proxy is read. The program behind a local proxy is the one listening at that moment.
-- **Remote access is what the registry says,** with the members of the Remote Desktop Users group. Rights
-  granted to other accounts by the "Allow log on through Remote Desktop Services" policy are not read, nor are
-  the members of a domain group in that group. Without administrator rights Windows hides the WinRM listeners, so WinRM set to start
-  with Windows is then shown as not checked. A firewall rule can still block a way in that is on, and a
-  program of its own (a remote-control tool) is not one of these four.
+- **Remote access is what is set up and what runs, not what can be reached.** Settings come from the registry,
+  the members of the Remote Desktop Users group from the local accounts, and whether WinRM and the OpenSSH
+  server run now from the service manager, read only. No connection is tried: every row says
+  `reachability: notMeasured`, and a firewall rule can block a way in that is on.
+  - `state` is now: `on`, `off` or `unknown`. A service is on only when the service manager says it runs; one
+    that is starting, stopping or paused is unknown.
+  - `configured` is what Windows will do by itself: `on`, `onDemand` (started by hand), `off` (disabled, or not
+    installed) or `unknown`. A row that is off and configured on says it starts with Windows.
+  - `coverage: partial` says that something was refused. Without administrator rights Windows hides the WinRM
+    listeners, so WinRM set to start with Windows is then shown as not checked. A key Windows refused is
+    `not readable`, never its default value.
+  - Rights granted to other accounts by the "Allow log on through Remote Desktop Services" policy are not read,
+    nor are the members of a domain group in that group. A program of its own (a remote-control tool) is not one
+    of these four.
+  - `changes` and `diff` compare what is set up. A service that started or stopped is not a change: it would be
+    one at every restart of Windows.
 - **A comparison is only as good as its reference.** The reference is a file of the user, so a program
   running as that user can rewrite it and make its own traces look old. Keep a `--json` report elsewhere
   and use `winsight diff` when that matters. An elevated and an unelevated scan do not read the same

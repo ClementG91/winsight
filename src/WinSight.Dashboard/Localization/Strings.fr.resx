@@ -645,7 +645,7 @@
   <data name="HtmlFields" xml:space="preserve"><value>Tous les champs</value></data>
   <data name="ToolRemoteLabel" xml:space="preserve"><value>Accès à distance</value></data>
   <data name="ToolRemoteShort" xml:space="preserve"><value>Comment on peut atteindre cet ordinateur depuis ailleurs</value></data>
-  <data name="ToolRemoteDescription" xml:space="preserve"><value>Bureau à distance, Assistance à distance, Gestion à distance de Windows (WinRM) et serveur OpenSSH : activés ou non, et comment chacun est protégé. Lu dans le registre Windows ; rien n'est contacté.</value></data>
+  <data name="ToolRemoteDescription" xml:space="preserve"><value>Bureau à distance, Assistance à distance, Gestion à distance de Windows (WinRM) et serveur OpenSSH : activés ou non, et comment chacun est protégé. Lu dans Windows ; rien n'est contacté : activé ne veut pas dire joignable à travers le pare-feu.</value></data>
   <data name="ToolRemoteGuidance" xml:space="preserve"><value>Désactivez ce que personne n'utilise ici. Le Bureau à distance devrait demander qui se connecte avant d'afficher l'écran de connexion (authentification au niveau du réseau).</value></data>
   <data name="OpenRemoteDesktopSettings" xml:space="preserve"><value>Ouvrir les paramètres du Bureau à distance</value></data>
   <data name="RemoteAccessTitle" xml:space="preserve"><value>{0} : {1}</value></data>
@@ -699,4 +699,13 @@
   <data name="RemoteValue_notreadable" xml:space="preserve"><value>illisibles</value></data>
   <data name="RemoteValue_running" xml:space="preserve"><value>en cours d’exécution</value></data>
   <data name="RemoteValue_stopped" xml:space="preserve"><value>arrêté</value></data>
+  <data name="ChangeFieldConfigured" xml:space="preserve"><value>Réglé pour répondre</value></data>
+  <data name="RemoteAccessOffStartsWithWindows" xml:space="preserve"><value>arrêté, démarre avec Windows</value></data>
+  <data name="RemoteValue_changing" xml:space="preserve"><value>en cours de démarrage ou d'arrêt</value></data>
+  <data name="RemoteValue_paused" xml:space="preserve"><value>en pause</value></data>
+  <data name="RemoteConfigured_on" xml:space="preserve"><value>démarre avec Windows</value></data>
+  <data name="RemoteConfigured_onDemand" xml:space="preserve"><value>quand son service est démarré</value></data>
+  <data name="RemoteConfigured_off" xml:space="preserve"><value>non</value></data>
+  <data name="RemoteState_on" xml:space="preserve"><value>activé</value></data>
+  <data name="RemoteState_off" xml:space="preserve"><value>désactivé</value></data>
 </root>
