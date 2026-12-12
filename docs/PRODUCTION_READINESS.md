@@ -19,6 +19,7 @@ release.
 
 | Target | Verdict |
 |---|---|
+| **x64, v0.17.0** | **Not yet qualified on its own bytes.** It is v0.16.5 with the fixes of the December 12 audit: remote account names withheld from MCP, remote access setup told apart from what runs, dashboard export, packaged documents and release checks. CI covers build, tests, packaging and installer on x64 and Arm64; the Hyper-V campaign has to run on the published artifacts. |
 | **x64, v0.16.5** | **Not yet qualified on its own bytes.** It is v0.16.4 with the dashboard's exit fixed (camera monitor stopped in the right COM apartment, every exit step run) and `sc.exe` in WinSight's own messages. The Hyper-V campaign has not run on its published artifacts. Gates 01, 19, 21 and 99 passed on 2026-12-12 on a local unsigned x64 build of `38148cc` (pull request 214): other bytes, so this says the fix works and not that the published files do. |
 | **x64, v0.16.4 (published)** | **Failed qualification on the published release assets on 2026-12-11: 30 of 32 single-VM gates.** Gate 21 (the dashboard's tray Exit left its ETW attribution session running) and gate 19 (Guardian on a full disk raised no window for a live arrival) failed; the network gate passed (7/7 control, 5/5 observer) and provenance passed 12/12 for each run. Use v0.16.5. See `validation/2026-12-12-v0.16.4-x64-published-qualification.md`. |
 | **x64, v0.16.3** | **Tagged, never published.** Its release stopped at the attestation step; its contents ship in v0.16.4. |

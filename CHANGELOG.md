@@ -1,4 +1,4 @@
-## Unreleased
+## 0.17.0 - 2026-12-12
 
 ### Security
 
@@ -43,7 +43,7 @@
 
 - The two-process journal test measured the computer, with one 30 s deadline over 192 durable writes. It now fails
   when a writer makes no progress for 30 s. Every check on the result is the same.
-- Not yet run on a virtual machine: the campaign on published files comes after the next release.
+- Not yet run on a virtual machine: the campaign runs on the published files of this version.
 
 ## 0.16.5 - 2026-12-12
 
