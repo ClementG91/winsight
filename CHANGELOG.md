@@ -43,7 +43,7 @@
 
 - The two-process journal test measured the computer, with one 30 s deadline over 192 durable writes. It now fails
   when a writer makes no progress for 30 s. Every check on the result is the same.
-- Not yet run on a virtual machine: the campaign runs on the published files of this version.
+- Post-release check on 2026-12-13. The [published x64 files](docs/validation/2026-12-13-v0.17.0-x64-published-qualification.md) failed qualification. 29/32 single-VM checks passed. MCP cleanup, upgrade from v0.16.5 and the Guardian window on a full disk failed. The separate network test passed.
 
 ## 0.16.5 - 2026-12-12
 
