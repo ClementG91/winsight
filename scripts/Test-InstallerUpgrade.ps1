@@ -12,7 +12,11 @@ param(
 
     [Parameter(Mandatory)]
     [ValidatePattern('^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$')]
-    [string]$Version
+    [string]$Version,
+
+    # Optional private directory in the disposable guest. Raw logs can contain user paths.
+    [ValidateScript({ Test-Path -LiteralPath $_ -PathType Container })]
+    [string]$PrivateLogDirectory
 )
 
 # Upgrade in place from a published release, per user, the way most people get a new version: the
@@ -37,12 +41,90 @@ $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $upgraded = Join-Path $tempRoot "winsight-upgrade-test-$([Guid]::NewGuid().ToString('N'))"
 $fresh = Join-Path $tempRoot "winsight-upgrade-fresh-$([Guid]::NewGuid().ToString('N'))"
 
-function Install-WinSight([string]$Installer, [string]$Directory)
+$script:setupLogs = if ($PrivateLogDirectory) { (Resolve-Path -LiteralPath $PrivateLogDirectory).Path } else { $tempRoot }
+
+function Get-SetupDiagnostic([string]$Log)
 {
-    $install = Start-Process -FilePath $Installer -ArgumentList @(
-        "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$Directory`""
-    ) -Wait -PassThru
-    if ($install.ExitCode -ne 0) { throw "$Installer failed with exit code $($install.ExitCode)." }
+    # Inno logs are free-form and localized. Extract only bounded categories and numeric
+    # codes. An unrecognized log must never turn a failed setup into a passing test.
+    if (-not [IO.File]::Exists($Log)) { return 'log missing' }
+    $stage = 'unknown'
+    $lineNumber = 0
+    $reader = [IO.File]::OpenText($Log)
+    try
+    {
+        while ($null -ne ($line = $reader.ReadLine()))
+        {
+            $lineNumber++
+            if ($line -match 'Destination filename:') { $stage = 'copy' }
+            elseif ($line -match 'Creating (shortcut|icon)') { $stage = 'shortcut' }
+            elseif ($line -match 'Registry (entry|key)') { $stage = 'registry' }
+            elseif ($line -match 'Restart Manager') { $stage = 'restart-manager' }
+            if ($line -match '(?:\b(?:error|erreur|code)\b[.: ]*|\$)([0-9]{1,10})\b')
+            {
+                return "stage=$stage line=$lineNumber first-reported-code=$($Matches[1])"
+            }
+        }
+    }
+    finally { $reader.Dispose() }
+    return "last-stage=$stage lines=$lineNumber no numeric diagnostic"
+}
+
+function Install-WinSight([string]$Installer, [string]$Directory, [ValidateSet('fresh','previous','upgrade')][string]$Phase)
+{
+    $log = Join-Path $script:setupLogs "winsight-$Phase-$([guid]::NewGuid().ToString('N')).log"
+    Write-Output "Setup phase=$Phase started"
+    try
+    {
+        $install = Start-Process -FilePath $Installer -ArgumentList @(
+            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$Directory`"", "/LOG=`"$log`""
+        ) -Wait -PassThru
+        $code = $install.ExitCode
+        Write-Output "Setup phase=$Phase exit=$code"
+        if ($code -ne 0)
+        {
+            try { $diagnostic = Get-SetupDiagnostic $log }
+            catch { $diagnostic = 'log unreadable' }
+            Write-Output "Setup phase=$Phase $diagnostic"
+            throw "Setup $Phase failed with exit code $code ($diagnostic)."
+        }
+    }
+    finally
+    {
+        if (-not $PrivateLogDirectory) { Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+function Get-UpgradeState
+{
+    # Only compare state. Do not copy preferences, paths or service details into evidence.
+    $language = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'WinSight\ui-language.txt'
+    $preference = if (Test-Path -LiteralPath $language -PathType Leaf) {
+        (Get-FileHash -LiteralPath $language -Algorithm SHA256).Hash
+    } else { 'absent' }
+    $registered = Test-Path -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\WinSightFirewall'
+    return "$preference/$registered"
+}
+
+function Invoke-WinSightUpgrade([string]$Installer, [string]$Directory)
+{
+    $before = Get-UpgradeState
+    $previous = Get-InstalledContent $Directory
+    try { Install-WinSight $Installer $Directory 'upgrade' }
+    catch
+    {
+        $original = $_
+        # Inspect the directory before cleanup, without executing a possibly partial install.
+        try {
+            Assert-InstalledContent $Directory $previous
+            Write-Output 'After abort: previous payload intact'
+        }
+        catch { Write-Output 'After abort: previous payload changed or unreadable' }
+        try { Write-Output "After abort: preference and service registration unchanged=$((Get-UpgradeState) -eq $before)" }
+        catch { Write-Output 'After abort: preference or service state unreadable' }
+        throw $original
+    }
+    if ((Get-UpgradeState) -ne $before) { throw 'Upgrade changed the language preference or service registration.' }
 }
 
 function Uninstall-WinSight([string]$Directory)
@@ -109,20 +191,21 @@ function Remove-TestDirectory([string]$Directory)
 
 try
 {
+    $upgradeComplete = $false
     # The file set a fresh install of the new version has, to tell a leftover from a new file.
-    Install-WinSight $InstallerPath $fresh
+    Install-WinSight $InstallerPath $fresh 'fresh'
     Assert-Version $fresh $Version
     $expectedFiles = Get-RelativeFiles $fresh
     $expectedContent = Get-InstalledContent $fresh
     Uninstall-WinSight $fresh
     Remove-TestDirectory $fresh
 
-    Install-WinSight $PreviousInstallerPath $upgraded
+    Install-WinSight $PreviousInstallerPath $upgraded 'previous'
     Assert-Version $upgraded $PreviousVersion
     $previousFiles = Get-RelativeFiles $upgraded
     "installed $PreviousVersion ($($previousFiles.Count) files)"
 
-    Install-WinSight $InstallerPath $upgraded
+    Invoke-WinSightUpgrade $InstallerPath $upgraded
     Assert-Version $upgraded $Version
     $entries = @(Get-ChildItem "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall" |
         Where-Object { $_.PSChildName -like '{8D72DC5E-7BBE-4CF4-9D8B-A76F06C2A614}*' })
@@ -140,12 +223,17 @@ try
     $left = @(if (Test-Path -LiteralPath $upgraded) { Get-ChildItem -LiteralPath $upgraded -Recurse -File })
     if ($left.Count -gt 0) { throw "The uninstall after the upgrade left files: $($left.FullName -join ', ')" }
     "uninstalled: registration and files removed"
+    $upgradeComplete = $true
 }
 finally
 {
     foreach ($directory in $upgraded, $fresh)
     {
-        if (Test-Path -LiteralPath (Join-Path $directory "unins000.exe")) { try { Uninstall-WinSight $directory } catch { Write-Warning $_ } }
-        Remove-TestDirectory $directory
+        if (Test-Path -LiteralPath (Join-Path $directory "unins000.exe")) { try { Uninstall-WinSight $directory } catch { Write-Warning 'Secondary uninstall failure.' -WarningAction Continue } }
+        try { Remove-TestDirectory $directory }
+        catch {
+            if ($upgradeComplete) { throw }
+            Write-Warning "Secondary cleanup failure: $($_.Exception.GetType().Name)" -WarningAction Continue
+        }
     }
 }

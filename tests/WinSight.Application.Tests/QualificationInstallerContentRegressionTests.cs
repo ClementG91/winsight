@@ -92,6 +92,7 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
         $fresh=[IO.Path]::Combine($work,'fresh');$upgraded=[IO.Path]::Combine($work,'upgraded')
         $InstallerPath='current-fixture';$PreviousInstallerPath='previous-fixture';$Version='0.14.2';$PreviousVersion='0.14.2'
         $script:installs=0;$script:versions=0
+        function Get-UpgradeState { return 'fixture/no-service' }
         function Start-Process {throw 'ASSERT: test must never launch an installer'}
         function Install-WinSight($Installer,$Directory) {
             $script:installs++;[IO.Directory]::CreateDirectory($Directory)|Out-Null

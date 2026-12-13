@@ -41,6 +41,18 @@ public sealed partial class DocumentationCommandTests
         Assert.True(offending.Count == 0, "Use sc.exe, not the sc alias:\n" + string.Join("\n", offending));
     }
 
+    [Fact]
+    public void InstallerExamplesUseTheProjectVersion()
+    {
+        var props = System.Xml.Linq.XDocument.Load(Path.Combine(RepositoryRoot, "Directory.Build.props"));
+        var version = props.Descendants("Version").Single().Value;
+        foreach (var guide in new[] { "CONTRIBUTING.md", "docs/INSTALLATION.md" })
+        {
+            var text = File.ReadAllText(Path.Combine(RepositoryRoot, guide));
+            Assert.Contains($"winsight-v{version}-win-x64-setup.exe", text, StringComparison.Ordinal);
+        }
+    }
+
     private static IEnumerable<string> CurrentGuides()
     {
         var docs = Path.Combine(RepositoryRoot, "docs");

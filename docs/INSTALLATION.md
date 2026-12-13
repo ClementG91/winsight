@@ -33,6 +33,11 @@ Windows Server and x64 emulation on Arm64 remain outside the desktop runtime qua
 
 ## Installer
 
+**Upgrading from v0.16.5 on x64?** We recommend waiting. The published v0.17.0
+installer succeeded on a fresh VM but stopped during the in-place upgrade.
+See the [qualification record](validation/2026-12-13-v0.17.0-x64-published-qualification.md).
+The v0.17.0 commands below illustrate verification and fresh installation.
+
 1. Download the installer matching the processor architecture.
 2. Verify its checksum using the adjacent `.sha256` file (see below).
 3. Run the installer and select English, French or Spanish.
@@ -185,7 +190,7 @@ unit tests do not qualify this feature for production.
 Verify a download in PowerShell:
 
 ```powershell
-$artifact = "winsight-v0.16.5-win-x64-setup.exe"
+$artifact = "winsight-v0.17.0-win-x64-setup.exe"
 $line = [IO.File]::ReadAllText("$artifact.sha256").TrimEnd("`r", "`n")
 $match = [regex]::Match($line, '^(?<hash>[0-9a-f]{64})  (?<name>[^\\/]+)$')
 if (-not $match.Success -or $match.Groups['name'].Value -cne $artifact) {
@@ -205,10 +210,10 @@ protect integrity and provenance, but they are not a substitute for Authenticode
 
 ```powershell
 # Per-user, silent, no automatic launch
-./winsight-v0.16.5-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+./winsight-v0.17.0-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 
 # Explicit language: english, french, or spanish
-./winsight-v0.16.5-win-x64-setup.exe /LANG=french
+./winsight-v0.17.0-win-x64-setup.exe /LANG=french
 ```
 
 Use the architecture-specific artifact in deployment tooling. Do not redistribute

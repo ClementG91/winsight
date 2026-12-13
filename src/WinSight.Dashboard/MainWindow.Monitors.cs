@@ -249,6 +249,8 @@ public partial class MainWindow
             return;
         }
 
+        // Retry transient presentation failures even after the journal recovered.
+        DrainGuardianDecisions();
         var guardianCoverage = _guardian.WatchCoverage;
         var guardianDiagnostics = _guardian.Diagnostics;
         // A journal that cannot be written leaves the fault for the next refresh; the tooltip below
@@ -302,6 +304,14 @@ public partial class MainWindow
         {
             tooltip.Add($"Alert journal: {AlertJournal.WriteFailures} write failure(s); last: "
                 + (AlertJournal.LastWriteFailure?.GetType().Name ?? "unknown"));
+        }
+        if (_guardianDecisions.Count > 0 || _guardianWindowFailures > 0 || _guardianDecisions.OverflowCount > 0
+            || AlertJournal.WriteFailures > 0)
+        {
+            tooltip.Add($"Guardian: callbacks={Interlocked.Read(ref _guardianCallbacks)}, UI={_guardianUiCallbacks}, "
+                + $"batched={_pendingDetections.Count}, waiting={_guardianDecisions.Count}, "
+                + $"shown={_guardianWindowsShown}, window failures={_guardianWindowFailures}, "
+                + $"queue overflow={_guardianDecisions.OverflowCount}");
         }
         var details = string.Join(Environment.NewLine, tooltip);
         ProtectionHealthBadge.ToolTip = details;
@@ -385,8 +395,28 @@ public partial class MainWindow
         });
     }
 
+    private void DrainGuardianDecisions()
+    {
+        if (_disposed || _drainingGuardianDecisions || _guardianDecisions.Count == 0)
+        {
+            return;
+        }
+
+        // Showing a WPF window can dispatch nested callbacks.
+        _drainingGuardianDecisions = true;
+        try
+        {
+            _guardianDecisions.Drain(MaxOpenAlertWindows - _openAlertWindows.Count, TryShowAlertWindow);
+        }
+        finally
+        {
+            _drainingGuardianDecisions = false;
+        }
+    }
+
     private void OnGuardianDetected(object? sender, PersistenceDetectedEventArgs e)
     {
+        Interlocked.Increment(ref _guardianCallbacks);
         var detection = e.Detected;
         var detail = PersistenceMonitorPresenter.AlertDetail(
             detection,
@@ -412,7 +442,16 @@ public partial class MainWindow
                 {
                     return;
                 }
-                // A retried arrival (after a journal failure) must not appear twice in one balloon batch.
+                _guardianUiCallbacks++;
+                // A count in a balloon cannot lead to a journal entry that was never written.
+                // Present this arrival independently of the debounce timer, even during a burst.
+                if (_guardianDecisions.Route(detection, journaled))
+                {
+                    _pendingDetections.RemoveAll(pending => pending.Identity == detection.Identity);
+                    DrainGuardianDecisions();
+                    return;
+                }
+                // A retried arrival must not appear twice in one balloon batch.
                 _pendingDetections.RemoveAll(pending => pending.Identity == detection.Identity);
                 _pendingDetections.Add(detection);
                 _pendingAlert = alert;
@@ -462,8 +501,8 @@ public partial class MainWindow
     /// the mechanism by which somebody learns to dismiss this product's alerts without reading them,
     /// and the alert that matters then arrives in the same shape as the five that did not.
     ///
-    /// Nothing is dropped: every detection was already journalled before this ran, and every one
-    /// still appears in the alerts view. Only the number of balloons changes.
+    /// Unjournalled arrivals bypass this timer unless the separate decision queue is full.
+    /// Overflows remain visible in health diagnostics and do not acknowledge journal delivery.
     /// </remarks>
     private void FlushGuardianBalloon(object? sender, EventArgs e)
     {
@@ -519,15 +558,24 @@ public partial class MainWindow
         try
         {
             var window = new AlertWindow(detection.Entry, _alertPresenter);
-            window.Closed += (_, _) => _openAlertWindows.Remove(detection.Identity);
+            window.Closed += (_, _) =>
+            {
+                _openAlertWindows.Remove(detection.Identity);
+                if (!_disposed && _guardianDecisions.Count > 0)
+                {
+                    Dispatcher.BeginInvoke(DrainGuardianDecisions);
+                }
+            };
             _openAlertWindows[detection.Identity] = window;
             window.Show();
+            _guardianWindowsShown++;
             return true;
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException
-                                     or System.Windows.Markup.XamlParseException)
+                                     or UnauthorizedAccessException or System.Windows.Markup.XamlParseException)
         {
-            // The window could not be created; the balloon still carries the alert.
+            // The decision queue keeps unjournalled entries. Other arrivals use a balloon.
+            _guardianWindowFailures++;
             _openAlertWindows.Remove(detection.Identity);
             return false;
         }

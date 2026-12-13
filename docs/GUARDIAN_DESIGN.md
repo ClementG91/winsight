@@ -337,8 +337,15 @@ boundary with the same honesty:
 - **The balloon is not the only record.** Windows can suppress tray balloons outright (Focus
   Assist, including its automatic full-screen rule) and throttles an app that
   posts several toasts quickly - both indistinguishable from "nothing was detected". Every
-  detection is therefore also appended to a local, bounded alert journal
-  (`%LocalAppData%\WinSight\alerts.log`, see `AlertJournal`) *before* the balloon is raised, so a
-  missed or suppressed alert still leaves a trace to come back to. Fields, entries and file size
+  detection therefore attempts a write to the bounded local alert journal
+  (`%LocalAppData%\WinSight\alerts.log`, see `AlertJournal`) before display. Fields, entries and file size
   are bounded; malformed/unreadable input is reported, and an oversized journal is preserved aside
   before a fresh one is created.
+- **When the journal cannot accept an arrival**, the dashboard sends unsuppressed arrivals
+  directly to the decision queue. Up to three windows can be open at once. The next decision
+  gets a slot when a window closes. A failed presentation stays queued for a later health
+  refresh. Delivery retries for the same event do not reopen a dismissed window. Normal
+  batching continues for journalled arrivals. Beyond 256 waiting identities the dashboard
+  falls back to the balloon and counts overflow attempts in the protection tooltip.
+  No UI action acknowledges a failed journal write. The monitor retains its retry and
+  baseline rules. This change still requires a full-disk VM test.

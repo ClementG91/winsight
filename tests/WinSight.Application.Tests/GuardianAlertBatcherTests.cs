@@ -137,4 +137,77 @@ public sealed class GuardianAlertBatcherTests
         Assert.True(GuardianAlertBatcher.DefaultWindow > TimeSpan.FromSeconds(1));
         Assert.True(GuardianAlertBatcher.DefaultWindow <= TimeSpan.FromSeconds(10));
     }
+
+    [Fact]
+    public void FailedJournalBypassesBatchAndDrainsInOrderAsSlotsOpen()
+    {
+        var decisions = new GuardianDecisionQueue();
+        var items = Enumerable.Range(1, 5).Select(i => Detection($"item{i}", true)).ToArray();
+        foreach (var item in items)
+        {
+            Assert.True(decisions.Route(item, journaled: false));
+            Assert.True(decisions.Route(item, journaled: false));
+        }
+        var shown = new List<PersistenceEvent>();
+        decisions.Drain(3, item => { shown.Add(item); return true; });
+        Assert.Equal(items.Take(3), shown);
+        Assert.Equal(2, decisions.Count);
+        decisions.Drain(0, _ => throw new InvalidOperationException("No slot"));
+        decisions.Drain(1, item => { shown.Add(item); return true; });
+        decisions.Drain(3, item => { shown.Add(item); return true; });
+        Assert.Equal(items, shown);
+        Assert.Equal(0, decisions.Count);
+
+        // A successful delivery retry must not interrupt the operator again.
+        Assert.True(decisions.Route(items[0], journaled: true));
+        Assert.Equal(0, decisions.Count);
+        Assert.False(decisions.Route(Detection("new", false), journaled: true));
+        Assert.True(decisions.Route(items[0] with { Observations = 2 }, journaled: false));
+        Assert.Equal(1, decisions.Count);
+    }
+
+    [Fact]
+    public void FailedWindowDoesNotBlockAnotherDecisionOrLoseItsOwnPlace()
+    {
+        var decisions = new GuardianDecisionQueue();
+        var first = Detection("first", false);
+        var second = Detection("second", true);
+        decisions.Route(first, journaled: false);
+        decisions.Route(second, journaled: false);
+        var attempts = new List<PersistenceEvent>();
+        decisions.Drain(1, item => { attempts.Add(item); return item != first; });
+        Assert.Equal(new[] { first, second }, attempts);
+        Assert.Equal(1, decisions.Count);
+        decisions.Drain(1, item => { Assert.Same(first, item); return true; });
+        Assert.Equal(0, decisions.Count);
+    }
+
+    [Fact]
+    public void AThrowingPresenterLeavesTheArrivalAvailableForRetry()
+    {
+        var decisions = new GuardianDecisionQueue();
+        var arrival = Detection("retry", true);
+        decisions.Route(arrival, journaled: false);
+        Assert.Throws<IOException>(() => decisions.Drain(1, _ => throw new IOException("test")));
+        Assert.Equal(1, decisions.Count);
+        decisions.Drain(1, item => { Assert.Same(arrival, item); return true; });
+        Assert.Equal(0, decisions.Count);
+    }
+
+    [Fact]
+    public void FullDecisionQueueReportsOverflowAndAllowsALaterRetry()
+    {
+        var decisions = new GuardianDecisionQueue();
+        for (var i = 0; i < PersistenceChangeLog.MaxChanges; i++)
+        {
+            Assert.True(decisions.Route(Detection($"item{i}", true), journaled: false));
+        }
+        var extra = Detection("extra", false);
+        Assert.False(decisions.Route(extra, journaled: false));
+        Assert.Equal(1, decisions.OverflowCount);
+        Assert.Equal(PersistenceChangeLog.MaxChanges, decisions.Count);
+        decisions.Drain(1, _ => true);
+        Assert.True(decisions.Route(extra, journaled: false));
+        Assert.Equal(PersistenceChangeLog.MaxChanges, decisions.Count);
+    }
 }

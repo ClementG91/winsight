@@ -581,7 +581,7 @@ failure of that removal (RA-05) by denying `DELETE` on the service object to Adm
 SYSTEM, and requires the uninstall to stop with nothing removed - registration, program and service
 intact, a fatal stop in the log - and to complete once the descriptor is restored. With
 `-ForeignServicePath`, it also requires a service registered from another protected location to
-survive the application's uninstall. Every case must print `PASS`, and `sc query WinSightFirewall`
+survive the application's uninstall. Every case must print `PASS`, and `sc.exe query WinSightFirewall`
 must end with **1060**:
 
 ```powershell
@@ -607,6 +607,44 @@ Assert-CandidateFiles
     -PreviousInstallerPath $ProtectedPreviousInstaller -PreviousVersion $PreviousProductVersion `
     -InstallerPath $ProtectedInstaller -Version $ProductVersion
 if ($LASTEXITCODE -ne 0) { throw 'Upgrade from the previous release failed.' }
+```
+
+For a diagnostic repeat of gate 16, use a fresh disposable guest and an existing private
+directory on the evidence volume. Pass that directory to the script as
+`-PrivateLogDirectory` to keep the separate fresh, previous and upgrade Inno logs.
+They can contain user paths. Keep the originals private and share only the phase,
+exit code and reviewed diagnostic. Without this option, only the sanitized summary
+is retained. Compare the language preference and firewall service registration
+before and after the upgrade. On abort, the script also compares payload hashes
+against the previous installation before cleanup. A matching inventory does not
+prove that every setting was restored.
+
+For the v0.17.0 regression, keep the published v0.16.5 x64 installer as the baseline
+even when testing a later candidate. Verify its release attestation and SHA-256
+`ee59ef688bfb8cbee637aeb7f67843b4b4ee89a93032b349c7d6de3d27302578`.
+Record the published-to-published reproduction separately from any local build.
+
+During a gate 19 diagnostic run, capture the `Guardian:` counters from the protection
+badge's UI Automation help text on the evidence volume before the live arrival, after
+it, and on timeout. Compare monitor callbacks, dispatched arrivals, batch and queue
+sizes, windows shown and presentation failures. Preserve the window requirement and
+the baseline, restart and recovery checks. Counters alone cannot establish that the
+decision window for a particular arrival appeared.
+
+In a **separate diagnostic guest run**, use the guest driver's existing
+`Get-Rb02Health` function and its evidence volume. Only numeric counters travel
+to this file. Keep the protected installation unchanged.
+
+```powershell
+function Save-GuardianCounters([string]$Details, [string]$Directory, [ValidateSet('before','after','timeout')][string]$Phase) {
+    $pattern = '(?m)^Guardian: callbacks=\d+, UI=\d+, batched=\d+, waiting=\d+, shown=\d+, window failures=\d+, queue overflow=\d+\r?$'
+    $sample = [regex]::Match($Details, $pattern)
+    $summary = if ($sample.Success) { $sample.Value.Trim() } else { 'counters unavailable' }
+    $line = '{0:o} {1} {2}' -f [DateTime]::UtcNow, $Phase, $summary
+    Add-Content -LiteralPath (Join-Path $Directory 'guardian-counters.txt') -Value $line -Encoding UTF8
+}
+# Sample before the live arrival, then repeat with 'after' or 'timeout' as applicable.
+Save-GuardianCounters (Get-Rb02Health $dashboard.Id).Details $Evidence 'before'
 ```
 
 Finally, measure the automatic file access against Cloud Files placeholders, the shape of every
