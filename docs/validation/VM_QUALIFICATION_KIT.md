@@ -624,28 +624,23 @@ even when testing a later candidate. Verify its release attestation and SHA-256
 `ee59ef688bfb8cbee637aeb7f67843b4b4ee89a93032b349c7d6de3d27302578`.
 Record the published-to-published reproduction separately from any local build.
 
-During a gate 19 diagnostic run, capture the `Guardian:` counters from the protection
-badge's UI Automation help text on the evidence volume before the live arrival, after
-it, and on timeout. Compare monitor callbacks, dispatched arrivals, batch and queue
-sizes, windows shown and presentation failures. Preserve the window requirement and
-the baseline, restart and recovery checks. Counters alone cannot establish that the
-decision window for a particular arrival appeared.
+Gate 19 records the visible alert count, deferrals and available numeric Guardian
+counters in `guardian-counters.txt` before the live arrival, while waiting, on
+success and on timeout. Missing counters are reported as unavailable. Compare
+callbacks, UI arrivals, queue size, windows shown and presentation failures.
+The file excludes raw window titles, item names and protection help text.
 
-In a **separate diagnostic guest run**, use the guest driver's existing
-`Get-Rb02Health` function and its evidence volume. Only numeric counters travel
-to this file. Keep the protected installation unchanged.
+The guest checks the exact RunKey item and HKCU Run location in the tested
+dashboard. At the three-window limit, it can choose **Decide later** on one
+identified unrelated alert per poll. This is confined to the disposable test
+guest. The first wait still requires the live decision window within 420 seconds.
+Queue counts cannot pass that check. After a restart on the full volume, the
+existing pending-delivery check still applies. Verify recovery, baseline and
+absence of duplicate notifications before interpreting the gate as successful.
 
-```powershell
-function Save-GuardianCounters([string]$Details, [string]$Directory, [ValidateSet('before','after','timeout')][string]$Phase) {
-    $pattern = '(?m)^Guardian: callbacks=\d+, UI=\d+, batched=\d+, waiting=\d+, shown=\d+, window failures=\d+, queue overflow=\d+\r?$'
-    $sample = [regex]::Match($Details, $pattern)
-    $summary = if ($sample.Success) { $sample.Value.Trim() } else { 'counters unavailable' }
-    $line = '{0:o} {1} {2}' -f [DateTime]::UtcNow, $Phase, $summary
-    Add-Content -LiteralPath (Join-Path $Directory 'guardian-counters.txt') -Value $line -Encoding UTF8
-}
-# Sample before the live arrival, then repeat with 'after' or 'timeout' as applicable.
-Save-GuardianCounters (Get-Rb02Health $dashboard.Id).Details $Evidence 'before'
-```
+These changes require an independently reviewed harness revision. A candidate
+alone cannot update the guest script or host volume handling. Keep prior sealed
+results associated with their original harness.
 
 Finally, measure the automatic file access against Cloud Files placeholders, the shape of every
 file in a folder OneDrive backs up (WS-40). The script registers a disposable sync root through the

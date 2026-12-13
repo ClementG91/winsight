@@ -37,6 +37,31 @@ public sealed class AlertWindowTests
         Assert.Equal(key, AlertWindow.MessageKeyFor(outcome));
 
     [Fact]
+    public void PendingCountDoesNotChangeTheDecisionOrStayVisibleAfterDrain() => RunSta(state =>
+    {
+        var window = new AlertWindow(RunEntry(), state.Presenter(new FakeMutator()));
+        try
+        {
+            var item = window.ItemText.Text;
+            Assert.Equal(Visibility.Collapsed, window.PendingText.Visibility);
+            window.SetPendingDecisions(12);
+            Assert.Equal(Visibility.Visible, window.PendingText.Visibility);
+            Assert.Equal(LocalizationManager.Instance.Format("AlertPendingDecisions", 12), window.PendingText.Text);
+            Assert.Contains("12", window.PendingText.Text, StringComparison.Ordinal);
+            Assert.Equal(item, window.ItemText.Text);
+            Assert.True(window.LaterButton.IsDefault);
+            Assert.Empty(state.Journal.Read());
+            window.SetPendingDecisions(0);
+            Assert.Equal(Visibility.Collapsed, window.PendingText.Visibility);
+            Assert.Empty(window.PendingText.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
     public void BlockIsNeverTheDefaultAndItsConfirmationNamesARestoreThatWorks() => RunSta(state =>
     {
         var mutator = new FakeMutator();

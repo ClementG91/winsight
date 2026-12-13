@@ -552,7 +552,30 @@ function Mount-WinSightData([Parameter(Mandatory)][string]$Path) {
 }
 
 function Dismount-WinSightData([Parameter(Mandatory)][string]$Path) {
-    Dismount-VHD -Path $Path
+    # Formatting replaces the volume during staging. Resolve it again from this exact
+    # host-mounted image, never from a cached letter or a machine-wide label search.
+    $failure = $null
+    try {
+        $images = @(Get-DiskImage -ImagePath $Path -ErrorAction Stop)
+        if ($images.Count -ne 1 -or -not $images[0].Attached -or $images[0].ImagePath -ne $Path) {
+            throw 'Cannot identify the mounted WINSIGHTQ image.'
+        }
+        $volumes = @(Get-Volume -DiskImage $images[0] -ErrorAction Stop)
+        if ($volumes.Count -ne 1 -or $volumes[0].FileSystemLabel -cne 'WINSIGHTQ' -or $volumes[0].FileSystem -ne 'NTFS') {
+            throw 'Expected one WINSIGHTQ NTFS volume on the mounted image.'
+        }
+        Write-VolumeCache -InputObject $volumes[0] -ErrorAction Stop
+    }
+    catch { $failure = $_ }
+
+    # Release the acquired image even on a write failure. Never hand off failed writes
+    # as a successful stage or collection, even if cleanup has its own error.
+    try { Dismount-VHD -Path $Path -ErrorAction Stop }
+    catch {
+        if (-not $failure) { throw }
+        Write-WinSightDiagnostic ('Data disk detach also failed: ' + $_.Exception.Message)
+    }
+    if ($failure) { throw $failure }
 }
 
 # Empties a mounted WINSIGHTQ volume by formatting it. What is on it was written by the guest, which

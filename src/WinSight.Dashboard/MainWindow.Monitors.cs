@@ -407,6 +407,11 @@ public partial class MainWindow
         try
         {
             _guardianDecisions.Drain(MaxOpenAlertWindows - _openAlertWindows.Count, TryShowAlertWindow);
+            // Report the remaining backlog after successful presentations, not the item just shown.
+            foreach (var window in _openAlertWindows.Values)
+            {
+                window.SetPendingDecisions(_guardianDecisions.Count);
+            }
         }
         finally
         {
@@ -558,6 +563,10 @@ public partial class MainWindow
         try
         {
             var window = new AlertWindow(detection.Entry, _alertPresenter);
+            if (!_drainingGuardianDecisions)
+            {
+                window.SetPendingDecisions(_guardianDecisions.Count);
+            }
             window.Closed += (_, _) =>
             {
                 _openAlertWindows.Remove(detection.Identity);

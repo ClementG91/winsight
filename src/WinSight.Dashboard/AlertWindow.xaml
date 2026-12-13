@@ -14,6 +14,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <TextBlock Text="{Binding [AlertHeading], Source={x:Static local:LocalizationManager.Instance}}"
@@ -77,5 +78,8 @@
                     Content="{Binding [AlertBlock], Source={x:Static local:LocalizationManager.Instance}}"
                     Click="BlockButton_Click" />
         </Grid>
+        <!-- Keep the decision buttons stationary when another arrival is queued. -->
+        <TextBlock x:Name="PendingText" Grid.Row="5" AutomationProperties.LiveSetting="Polite"
+                   Margin="0,12,0,0" TextWrapping="Wrap" Foreground="#92400E" Visibility="Collapsed" />
     </Grid>
 </Window>

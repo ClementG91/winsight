@@ -343,7 +343,10 @@ boundary with the same honesty:
   before a fresh one is created.
 - **When the journal cannot accept an arrival**, the dashboard sends unsuppressed arrivals
   directly to the decision queue. Up to three windows can be open at once. The next decision
-  gets a slot when a window closes. A failed presentation stays queued for a later health
+  gets a slot when a window closes. While decisions wait, each open alert displays the
+  remaining count below its buttons. The count excludes visible decisions and disappears
+  when the queue drains. No decision is selected automatically to make room.
+  A failed presentation stays queued for a later health
   refresh. Delivery retries for the same event do not reopen a dismissed window. Normal
   batching continues for journalled arrivals. Beyond 256 waiting identities the dashboard
   falls back to the balloon and counts overflow attempts in the protection tooltip.
