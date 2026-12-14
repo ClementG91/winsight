@@ -11,6 +11,11 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
     [InlineData("detached")]
     [InlineData("wrong-filesystem")]
     [InlineData("ambiguous")]
+    [InlineData("missing-number")]
+    [InlineData("wrong-disk")]
+    [InlineData("two-basic")]
+    [InlineData("reserved-only")]
+    [InlineData("no-volume")]
     [InlineData("flush")]
     [InlineData("detach")]
     [InlineData("both")]
@@ -20,7 +25,10 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
             $fault='{{fault}}'
             $path='X:\synthetic\data.vhdx'
             $script:events=@()
-            $image=[pscustomobject]@{ImagePath=$path;Attached=$true}
+            $image=[pscustomobject]@{ImagePath=$path;Attached=$true;Number=7}
+            $basic=[pscustomobject]@{Type='Basic';DiskNumber=7;PartitionNumber=2}
+            if ($fault -eq 'missing-number') {$image.Number=$null}
+            if ($fault -eq 'wrong-disk') {$basic.DiskNumber=9}
             $volume=[pscustomobject]@{FileSystemLabel='WINSIGHTQ';FileSystem='NTFS'}
             if ($fault -eq 'wrong-label') {$volume.FileSystemLabel='system'}
             if ($fault -eq 'wrong-filesystem') {$volume.FileSystem='FAT32'}
@@ -30,8 +38,17 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
                 if ($ImagePath -ne $path) {throw 'ASSERT: unexpected image'}
                 $image
             }
-            function Get-Volume($DiskImage) {
-                if (![object]::ReferenceEquals($DiskImage,$image)) {throw 'ASSERT: image binding lost'}
+            function Get-Partition($DiskNumber) {
+                if ($DiskNumber -ne 7) {throw 'ASSERT: partition query lost image binding'}
+                [pscustomobject]@{Type='Reserved';DiskNumber=7;PartitionNumber=1}
+                if ($fault -ne 'reserved-only') {$basic}
+                if ($fault -eq 'two-basic') { [pscustomobject]@{Type='Basic';DiskNumber=7;PartitionNumber=3} }
+            }
+            function Get-Volume($DiskImage,$Partition) {
+                # The direct image association can return no volume on a mounted VHDX.
+                if ($DiskImage) {return}
+                if (![object]::ReferenceEquals($Partition,$basic)) {throw 'ASSERT: wrong partition queried'}
+                if ($fault -eq 'no-volume') {return}
                 $volume
                 if ($fault -eq 'ambiguous') {$volume}
             }
@@ -47,7 +64,7 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
             }
             $caught=$null
             try {Dismount-WinSightData $path} catch {$caught=$_.Exception.Message}
-            if ($fault -in 'wrong-label','ambiguous','wrong-image','detached','wrong-filesystem') {
+            if ($fault -in 'wrong-label','ambiguous','wrong-image','detached','wrong-filesystem','missing-number','wrong-disk','two-basic','reserved-only','no-volume') {
                 if ($caught -notmatch 'WINSIGHTQ' -or ($script:events -join ',') -ne 'detach') {throw 'ASSERT: unverified volume was accepted or not released'}
             } else {
                 if (($script:events -join ',') -ne 'flush,detach') {throw 'ASSERT: missing flush before detach'}

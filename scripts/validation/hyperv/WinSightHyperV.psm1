@@ -560,9 +560,25 @@ function Dismount-WinSightData([Parameter(Mandatory)][string]$Path) {
         if ($images.Count -ne 1 -or -not $images[0].Attached -or $images[0].ImagePath -ne $Path) {
             throw 'Cannot identify the mounted WINSIGHTQ image.'
         }
-        $volumes = @(Get-Volume -DiskImage $images[0] -ErrorAction Stop)
-        if ($volumes.Count -ne 1 -or $volumes[0].FileSystemLabel -cne 'WINSIGHTQ' -or $volumes[0].FileSystem -ne 'NTFS') {
-            throw 'Expected one WINSIGHTQ NTFS volume on the mounted image.'
+        # A VHDX can expose a usable data partition without a direct image-to-volume
+        # association. Follow the same partition route as Mount-WinSightData.
+        $number = $images[0].Number
+        if ($null -eq $number -or $number -eq [uint32]::MaxValue) {
+            throw 'Mounted WINSIGHTQ image has no disk number.'
+        }
+        $partitions = @(Get-Partition -DiskNumber $number -ErrorAction Stop | Where-Object Type -eq 'Basic')
+        if ($partitions.Count -ne 1 -or $null -eq $partitions[0].DiskNumber -or $partitions[0].DiskNumber -ne $number) {
+            throw "WINSIGHTQ disk $number requires one matching basic partition (found $($partitions.Count))."
+        }
+        $volumes = @(Get-Volume -Partition $partitions[0] -ErrorAction Stop)
+        if ($volumes.Count -ne 1) {
+            throw "WINSIGHTQ disk $number requires one data volume (found $($volumes.Count))."
+        }
+        if ($volumes[0].FileSystemLabel -cne 'WINSIGHTQ') {
+            throw "Unexpected WINSIGHTQ volume label on disk $number."
+        }
+        if ($volumes[0].FileSystem -ne 'NTFS') {
+            throw "WINSIGHTQ disk $number does not report NTFS."
         }
         Write-VolumeCache -InputObject $volumes[0] -ErrorAction Stop
     }

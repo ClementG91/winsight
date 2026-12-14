@@ -11,8 +11,10 @@ The network gate authenticates from the control guest to the target guest's priv
 endpoint using a disposable non-administrator account. Privileged host staging, collection and
 checkpoint recovery require the independently authenticated owner-installed harness.
 
-On release of a mounted transport image, the host resolves its current volume again
-after any formatting, checks for exactly one WINSIGHTQ NTFS volume, and requests
+On release of a mounted transport image, the host uses the attached image's disk
+number to locate its single basic data partition, ignoring the GPT reserved partition.
+It resolves the volume again after any formatting, checks for exactly one WINSIGHTQ
+NTFS volume, and requests
 a cache flush on that volume before detaching the image. Validation or flush failure
 fails the handoff even if cleanup succeeds. Inspect any storage warnings before a new
 run. A successful flush alone cannot rule out detach-time errors. These helpers and
