@@ -551,10 +551,66 @@ function Mount-WinSightData([Parameter(Mandatory)][string]$Path) {
     }
 }
 
+# NTFS treats a locked volume as dismounted. Hold the lock through image removal
+# so another reader cannot reopen the file system between the two operations.
+function Lock-WinSightTransportVolume([Parameter(Mandatory)]$Volume) {
+    $device = [string]$Volume.Path
+    if ($device -notmatch '^\\\\\?\\Volume\{[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\}\\\z') {
+        throw 'Missing or invalid WINSIGHTQ volume GUID path.'
+    }
+    if (-not ('WinSightHarness.TransportLock' -as [type])) {
+        Add-Type -Namespace WinSightHarness -Name TransportLock -UsingNamespace Microsoft.Win32.SafeHandles -MemberDefinition @'
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+private static extern SafeFileHandle CreateFile(string path, uint access, uint share,
+    IntPtr security, uint creation, uint flags, IntPtr template);
+[DllImport("kernel32.dll", SetLastError = true)]
+private static extern bool DeviceIoControl(SafeFileHandle h, uint code, IntPtr input,
+    uint inputSize, IntPtr output, uint outputSize, out uint bytes, IntPtr overlapped);
+public static SafeFileHandle Acquire(string path) {
+    const uint FSCTL_LOCK_VOLUME = 0x00090018;
+    for (int attempt = 0; ; attempt++) {
+        SafeFileHandle handle = CreateFile(path, 0xc0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+        uint bytes;
+        if (!handle.IsInvalid && DeviceIoControl(handle, FSCTL_LOCK_VOLUME,
+            IntPtr.Zero, 0, IntPtr.Zero, 0, out bytes, IntPtr.Zero)) return handle;
+        int error = Marshal.GetLastWin32Error();
+        handle.Dispose();
+        if (attempt >= 40 || (error != 5 && error != 32 && error != 33))
+            throw new System.ComponentModel.Win32Exception(error, "Cannot lock WINSIGHTQ (Win32 " + error + ").");
+        System.Threading.Thread.Sleep(250);
+    }
+}
+'@ -ErrorAction Stop
+    }
+    return [WinSightHarness.TransportLock]::Acquire($device.TrimEnd('\'))
+}
+
+function Assert-WinSightTransportDetached([string]$Path, [datetime]$Since) {
+    # Allow storage providers to publish removal events before guest handoff.
+    Start-Sleep -Seconds 2
+    $image = @(Get-DiskImage -ImagePath $Path -ErrorAction Stop)
+    if ($image.Count -ne 1 -or $image[0].ImagePath -ne $Path -or $image[0].Attached -ne $false) {
+        throw 'WINSIGHTQ image detachment could not be confirmed.'
+    }
+    try {
+        $warnings = @(Get-WinEvent -FilterHashtable @{LogName='System';StartTime=$Since;Level=1,2,3} -ErrorAction Stop |
+            Where-Object ProviderName -Match '^(disk|Ntfs|iaStorAC|storahci|stornvme|storport|Microsoft-Windows-Ntfs|Microsoft-Windows-StorPort)$')
+    }
+    catch {
+        if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound,*') { throw }
+        return
+    }
+    if ($warnings.Count) {
+        throw "Storage warning during WINSIGHTQ detach. Inspect System record $($warnings[0].RecordId) before continuing."
+    }
+}
+
 function Dismount-WinSightData([Parameter(Mandatory)][string]$Path) {
     # Formatting replaces the volume during staging. Resolve it again from this exact
     # host-mounted image, never from a cached letter or a machine-wide label search.
     $failure = $null
+    $since = Get-Date
+    $lease = $null
     try {
         $images = @(Get-DiskImage -ImagePath $Path -ErrorAction Stop)
         if ($images.Count -ne 1 -or -not $images[0].Attached -or $images[0].ImagePath -ne $Path) {
@@ -586,12 +642,19 @@ function Dismount-WinSightData([Parameter(Mandatory)][string]$Path) {
 
     # Release the acquired image even on a write failure. Never hand off failed writes
     # as a successful stage or collection, even if cleanup has its own error.
+    if (-not $failure) {
+        # If the volume is still in use, leave the image attached for owner recovery.
+        $lease = Lock-WinSightTransportVolume -Volume $volumes[0]
+        if (-not $lease) { throw 'No WINSIGHTQ volume lock acquired.' }
+    }
     try { Dismount-VHD -Path $Path -ErrorAction Stop }
     catch {
         if (-not $failure) { throw }
         Write-WinSightDiagnostic ('Data disk detach also failed: ' + $_.Exception.Message)
     }
+    finally { if ($lease) { $lease.Dispose() } }
     if ($failure) { throw $failure }
+    Assert-WinSightTransportDetached -Path $Path -Since $since
 }
 
 # Empties a mounted WINSIGHTQ volume by formatting it. What is on it was written by the guest, which

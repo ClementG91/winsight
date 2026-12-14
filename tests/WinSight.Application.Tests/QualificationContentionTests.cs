@@ -19,6 +19,9 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
     [InlineData("flush")]
     [InlineData("detach")]
     [InlineData("both")]
+    [InlineData("busy")]
+    [InlineData("warning")]
+    [InlineData("still-attached")]
     public async Task DataVolumeIsFlushedBeforeDetachAndFailuresRemainVisible(string fault)
     {
         await Run($$"""
@@ -57,21 +60,91 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
                 $script:events+='flush'
                 if ($fault -in 'flush','both') {throw 'flush failed'}
             }
+            function Lock-WinSightTransportVolume($Volume) {
+                if (![object]::ReferenceEquals($Volume,$expectedVolume)) {throw 'ASSERT: wrong lock target'}
+                $script:events+='lock'
+                if ($fault -eq 'busy') {throw 'volume busy'}
+                $script:lease = [IO.MemoryStream]::new()
+                return $script:lease
+            }
+            $expectedVolume=$volume
+            $script:lease=$null
+            function Assert-WinSightTransportDetached($Path,$Since) {
+                if ($Path -ne 'X:\synthetic\data.vhdx' -or $Since -isnot [datetime]) {throw 'ASSERT: verification lost binding'}
+                if ($script:lease.CanRead) {throw 'ASSERT: lock leaked'}
+                $script:events+='verify'
+                if ($fault -in 'warning','still-attached') {throw $fault}
+            }
             function Dismount-VHD($Path) {
                 if ($Path -ne 'X:\synthetic\data.vhdx') {throw 'ASSERT: wrong detach target'}
                 $script:events+='detach'
+                if ($script:lease -and !$script:lease.CanRead) {throw 'ASSERT: early unlock'}
                 if ($fault -in 'detach','both') {throw 'detach failed'}
             }
             $caught=$null
             try {Dismount-WinSightData $path} catch {$caught=$_.Exception.Message}
             if ($fault -in 'wrong-label','ambiguous','wrong-image','detached','wrong-filesystem','missing-number','wrong-disk','two-basic','reserved-only','no-volume') {
                 if ($caught -notmatch 'WINSIGHTQ' -or ($script:events -join ',') -ne 'detach') {throw 'ASSERT: unverified volume was accepted or not released'}
+            } elseif ($fault -in 'flush','both') {
+                if (($script:events -join ',') -ne 'flush,detach' -or $caught -ne 'flush failed') {throw 'ASSERT: lost flush failure or cleanup'}
+            } elseif ($fault -eq 'busy') {
+                if (($script:events -join ',') -ne 'flush,lock' -or $caught -ne 'volume busy') {throw 'ASSERT: detached a busy volume'}
             } else {
-                if (($script:events -join ',') -ne 'flush,detach') {throw 'ASSERT: missing flush before detach'}
-                if ($fault -in 'flush','both' -and $caught -ne 'flush failed') {throw 'ASSERT: lost flush failure'}
+                $expected=if ($fault -eq 'detach') {'flush,lock,detach'} else {'flush,lock,detach,verify'}
+                if (($script:events -join ',') -ne $expected -or !$script:lease -or $script:lease.CanRead) {throw 'ASSERT: missing exclusive lock through detach or verification'}
+                if ($fault -in 'warning','still-attached' -and $caught -ne $fault) {throw 'ASSERT: handoff despite storage failure'}
                 if ($fault -eq 'detach' -and $caught -ne 'detach failed') {throw 'ASSERT: lost detach failure'}
                 if ($fault -eq 'ok' -and $caught) {throw $caught}
             }
+            """);
+    }
+
+    [Fact]
+    public async Task TransportLockRejectsDriveLettersAndCompilesOnWindowsPowerShell()
+    {
+        await Run("""
+            $caught=$null
+            try {Lock-WinSightTransportVolume ([pscustomobject]@{Path='X:\'})} catch {$caught=$_.Exception.Message}
+            if ($caught -notmatch 'GUID path') {throw 'ASSERT: accepted a drive letter'}
+            $caught=$null
+            $absent='\\?\Volume{00000000-0000-0000-0000-000000000000}\'
+            try {Lock-WinSightTransportVolume ([pscustomobject]@{Path=$absent})} catch {$caught=$_.Exception.GetBaseException()}
+            if ($caught -isnot [ComponentModel.Win32Exception] -or $caught.Message -notmatch 'Cannot lock WINSIGHTQ') {
+                throw "ASSERT: missing native lock error ($caught)"
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("clean")]
+    [InlineData("read-error")]
+    [InlineData("storage-warning")]
+    [InlineData("attached")]
+    [InlineData("other-image")]
+    public async Task DetachChecksTheExactImageAndNewSystemEvents(string fault)
+    {
+        await Run($$"""
+            $fault='{{fault}}'
+            $path='X:\synthetic\data.vhdx'
+            $start=Get-Date
+            function Start-Sleep($Seconds) {}
+            function Get-DiskImage($ImagePath) {
+                if ($fault -eq 'other-image') {$ImagePath='X:\different.vhdx'}
+                [pscustomobject]@{ImagePath=$ImagePath;Attached=($fault -eq 'attached')}
+            }
+            function Get-WinEvent($FilterHashtable) {
+                if ($FilterHashtable.StartTime -ne $start -or $FilterHashtable.LogName -ne 'System' -or
+                    3 -notin $FilterHashtable.Level) {throw 'ASSERT: wrong log filter'}
+                if ($fault -eq 'read-error') {throw 'log unavailable'}
+                [pscustomobject]@{ProviderName='unrelated';RecordId=1}
+                if ($fault -eq 'storage-warning') { [pscustomobject]@{ProviderName='disk';RecordId=42} }
+            }
+            $caught=$null
+            try {Assert-WinSightTransportDetached -Path $path -Since $start} catch {$caught=$_.Exception.Message}
+            if ($fault -eq 'clean' -and $caught) {throw $caught}
+            if ($fault -eq 'read-error' -and $caught -ne 'log unavailable') {throw 'ASSERT: log read failed open'}
+            if ($fault -eq 'storage-warning' -and $caught -notmatch 'record 42') {throw 'ASSERT: ignored storage warning'}
+            if ($fault -in 'attached','other-image' -and $caught -notmatch 'detachment') {throw 'ASSERT: detach not confirmed'}
             """);
     }
 

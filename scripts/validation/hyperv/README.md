@@ -14,10 +14,15 @@ checkpoint recovery require the independently authenticated owner-installed harn
 On release of a mounted transport image, the host uses the attached image's disk
 number to locate its single basic data partition, ignoring the GPT reserved partition.
 It resolves the volume again after any formatting, checks for exactly one WINSIGHTQ
-NTFS volume, and requests
-a cache flush on that volume before detaching the image. Validation or flush failure
-fails the handoff even if cleanup succeeds. Inspect any storage warnings before a new
-run. A successful flush alone cannot rule out detach-time errors. These helpers and
+NTFS volume, and flushes its cache. On the normal path the host then acquires
+an exclusive NTFS volume lock by volume GUID and keeps it through image removal.
+If the lock cannot be acquired after bounded retries, the image stays mounted
+for owner recovery. Do not start a VM or force removal while it is in use.
+Validation or flush failure fails the handoff even if cleanup succeeds.
+After removal the host checks the image attachment state and the System log
+for new storage warnings during detach. A warning or an unreadable log fails
+the handoff. Inspect the host log before starting each campaign as this short
+check does not cover the full run or delayed events. These helpers and
 the guest driver come from the protected harness. Staging a newer product alone
 does not update them.
 
