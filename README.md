@@ -254,7 +254,7 @@ from the files available to download.
 
 | Target | Status |
 |---|---|
-| **Windows 11 x64** | **Published v0.17.0 failed qualification on 2026-12-13.** 29/32 single-VM checks passed. MCP cleanup, upgrade from v0.16.5 and the Guardian alert on a full disk failed. The separate network check passed. See the [v0.17.0 record](docs/validation/2026-12-13-v0.17.0-x64-published-qualification.md) and [version history](docs/PRODUCTION_READINESS.md). The last published x64 files to pass the full campaign were [v0.16.2](docs/validation/2026-12-11-v0.16.2-x64-published-qualification.md). This historical result does not recommend downgrading. Distribution remains unsigned. |
+| **Windows 11 x64** | **The published v0.17.1 files passed the full campaign on 2026-12-15.** 32/32 single-VM checks and the separate network check passed, including the upgrade from v0.17.0 and the Guardian alert on a full disk. The upgrade from v0.16.5 was not repeated on these files. See the [v0.17.1 record](docs/validation/2026-12-15-v0.17.1-x64-published-qualification.md) and [version history](docs/PRODUCTION_READINESS.md). Distribution remains unsigned. |
 | **Arm64 (native)** | Build, tests, packaging and installer are delegated to native Arm64 CI; privileged runtime remains a VM gate; **product readiness not established** |
 
 > **CodeQL runs through GitHub's default setup, not a workflow in this repository.** The run IDs
@@ -266,6 +266,7 @@ v0.14.0 rehearsals are bound to their commits and local artifact hashes, not CI-
 
 | Gate | Result | Record |
 |---|---|---|
+| Published v0.17.1 x64, pinned launcher and protected verifier | 32/32 single-VM gates PASS including gates 05, 16 and 19; network 7/7 control, 5/5 observer; provenance 12/12 for each run | [record](docs/validation/2026-12-15-v0.17.1-x64-published-qualification.md) |
 | Published v0.17.0 x64, authenticated launcher and protected verifier | **FAIL**: 29/32 single-VM gates, gates 05, 16 and 19 failed; network 7/7 control, 5/5 observer; provenance 12/12 for each run | [record](docs/validation/2026-12-13-v0.17.0-x64-published-qualification.md) |
 | Published v0.16.2 x64, authenticated launcher and protected verifier | 32/32 single-VM gates PASS including gate 19 (Guardian on a full disk); network 7/7 control, 5/5 observer; provenance 12/12 for each run | [record](docs/validation/2026-12-11-v0.16.2-x64-published-qualification.md) |
 | v0.16.2 code without E3, x64 campaign on the CI artifact of `80fefce` | 31/31 single-VM gates PASS, then gate 19 (Guardian on a full disk) PASS after a harness fix; network gate not run; provenance 12/12 for each run | [record](docs/validation/2026-12-10-v0.16.2-x64-qualification-80fefce.md) |

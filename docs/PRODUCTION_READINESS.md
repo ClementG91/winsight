@@ -4,8 +4,11 @@
 (`AUDIT.md`), the roadmap, the design notes and the dated records under `validation/` keep their
 historical scope; where they disagree with the table below, the table is current.
 
-**0.17.1 x64.** Qualification of the distributed files is pending. Native Arm64 packaging
-and installer tests alone do not establish privileged runtime coverage.
+**Published result, 2026-12-15.** The [published v0.17.1 x64 files](validation/2026-12-15-v0.17.1-x64-published-qualification.md) passed
+the full campaign: 32/32 single-VM checks, 7/7 control and 5/5 observer network checks, and
+12/12 provenance checks for each run. The in-place upgrade was tested from v0.17.0. The upgrade
+from v0.16.5 was not repeated on these files. Native Arm64 packaging and installer tests alone
+do not establish privileged runtime coverage.
 
 **Local x64 rehearsal, 2026-12-15.** A diagnostic build of `0ffbd09` with the test
 harness from `7c53038` passed 32/32 single-VM checks, including MCP shutdown, upgrade
@@ -14,7 +17,7 @@ and the dashboard restarted, journalling resumed. The paired network check passe
 7/7 control and 5/5 observer checks. Both evidence sets passed 12/12 provenance checks.
 This build still carried version 0.17.0. The results apply only to those local files.
 
-**Published result, 2026-12-13.** The [published v0.17.0 x64 files](validation/2026-12-13-v0.17.0-x64-published-qualification.md) failed three checks. Fresh installation passed. The in-place upgrade from v0.16.5 did not complete. Avoid relying on this upgrade path until it has passed a repeat on the distributed files.
+**Published result, 2026-12-13.** The [published v0.17.0 x64 files](validation/2026-12-13-v0.17.0-x64-published-qualification.md) failed three checks. Fresh installation passed. The in-place upgrade from v0.16.5 did not complete, for a reason that was not identified. Avoid relying on an upgrade from v0.16.5 until it has passed on distributed files.
 
 Earlier corrections, recovery decisions and qualification limits are tracked in the
 [October 5 regression record](validation/2026-10-05-readiness-regressions.md), with the original
@@ -31,6 +34,7 @@ release.
 
 | Target | Verdict |
 |---|---|
+| **x64, v0.17.1 (published)** | **Qualified byte for byte on the published release assets on 2026-12-15: all 32 single-VM gates passed.** They include gates 05, 16 and 19, which failed on v0.17.0: the MCP server exits when its input closes, published v0.17.0 upgrades in place (573 files, content identical to a fresh install), and Guardian shows a live arrival on a full disk. The network gate passed 7/7 control and 5/5 observer checks. Build provenance and the SBOM attestation were verified before staging, and both runs passed 12/12 provenance checks, unelevated. Not covered: upgrade from v0.16.5 on these files, privileged Arm64 operation, physical camera and microphone detection. Distribution remains unsigned. See the [record](validation/2026-12-15-v0.17.1-x64-published-qualification.md). |
 | **x64, v0.17.0 (published)** | **Failed qualification on 2026-12-13.** 29/32 single-VM gates passed. Gate 05 hit an incompatible PowerShell cleanup call after an MCP shutdown timeout. Gate 16 stopped with installer exit code 5 during upgrade from v0.16.5. Gate 19 found no decision window on a full disk. Gate 21 now passes. Network checks passed (7/7 control, 5/5 observer), as did provenance (12/12 per run). See the [record](validation/2026-12-13-v0.17.0-x64-published-qualification.md). |
 | **x64, v0.16.5** | **Not yet qualified on its own bytes.** It is v0.16.4 with the dashboard's exit fixed (camera monitor stopped in the right COM apartment, every exit step run) and `sc.exe` in WinSight's own messages. The Hyper-V campaign has not run on its published artifacts. Gates 01, 19, 21 and 99 passed on 2026-12-12 on a local unsigned x64 build of `38148cc` (pull request 214): other bytes, and gate 19 failed again on published v0.17.0, so only the exit fix (gate 21) is confirmed. |
 | **x64, v0.16.4 (published)** | **Failed qualification on the published release assets on 2026-12-11: 30 of 32 single-VM gates.** Gate 21 (the dashboard's tray Exit left its ETW attribution session running) and gate 19 (Guardian on a full disk raised no window for a live arrival) failed; the network gate passed (7/7 control, 5/5 observer) and provenance passed 12/12 for each run. See `validation/2026-12-12-v0.16.4-x64-published-qualification.md`. |
