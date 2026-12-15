@@ -248,6 +248,10 @@ yourself: [`docs/CODE_SIGNING.md`](docs/CODE_SIGNING.md).
 
 ## Production readiness
 
+In 0.17.1, Guardian queues decisions individually when it cannot save an alert.
+The [qualification history](docs/PRODUCTION_READINESS.md) distinguishes test builds
+from the files available to download.
+
 | Target | Status |
 |---|---|
 | **Windows 11 x64** | **Published v0.17.0 failed qualification on 2026-12-13.** 29/32 single-VM checks passed. MCP cleanup, upgrade from v0.16.5 and the Guardian alert on a full disk failed. The separate network check passed. See the [v0.17.0 record](docs/validation/2026-12-13-v0.17.0-x64-published-qualification.md) and [version history](docs/PRODUCTION_READINESS.md). The last published x64 files to pass the full campaign were [v0.16.2](docs/validation/2026-12-11-v0.16.2-x64-published-qualification.md). This historical result does not recommend downgrading. Distribution remains unsigned. |

@@ -203,8 +203,8 @@ source and a fake/real scanner:
 
 A new arrival opens a decision window in the dashboard (`AlertWindow`) offering Allow, Block or Decide
 later; "Decide later" is the default and the cancel action, so no keystroke removes an item. A burst of
-arrivals keeps the coalesced balloon, and at most three decision windows are open at once, beyond which
-the balloon is the fallback. The decisions are made by `GuardianAlertPresenter` (`WinSight.Application`)
+successfully journalled arrivals keeps the coalesced balloon. When journalling fails, a separate
+queue presents up to three decisions at once. The decisions are made by `GuardianAlertPresenter` (`WinSight.Application`)
 over `PersistenceResponder` and the `WinSight.Response` engine, never automatically, and all of them are
 journalled:
 
@@ -351,4 +351,5 @@ boundary with the same honesty:
   batching continues for journalled arrivals. Beyond 256 waiting identities the dashboard
   falls back to the balloon and counts overflow attempts in the protection tooltip.
   No UI action acknowledges a failed journal write. The monitor retains its retry and
-  baseline rules. This change still requires a full-disk VM test.
+  baseline rules. The [local x64 rehearsal](PRODUCTION_READINESS.md) exercised the live
+  arrival and recovery after restart. Queue saturation is covered separately by tests.
