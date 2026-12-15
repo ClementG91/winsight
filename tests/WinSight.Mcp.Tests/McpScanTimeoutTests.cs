@@ -99,10 +99,14 @@ public sealed class McpScanTimeoutTests
         Assert.Same(report, Assert.Single(reports));
     }
 
+    /// <remarks>
+    /// The recovery scan runs under the same timeout, so it needs room too: at 100 ms a loaded CI runner
+    /// started it too late and the test failed with a timeout the product never had.
+    /// </remarks>
     [Fact]
     public async Task AProviderThatIgnoresCancellationIsReportedAsStalledWithoutAnotherQueueWait()
     {
-        using var service = new McpScanService(TimeSpan.FromMilliseconds(100));
+        using var service = new McpScanService(TimeSpan.FromSeconds(3));
         using var release = new ManualResetEventSlim();
         var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var exited = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -147,7 +151,7 @@ public sealed class McpScanTimeoutTests
             release.Set();
             var report = new ToolReport.Builder("recovered").Build("recovered");
             var recovered = await RecoverOnceAsync(service, report, Stopwatch.StartNew(),
-                TimeSpan.FromMilliseconds(100 * 10), () => Volatile.Read(ref active));
+                TimeSpan.FromSeconds(10), () => Volatile.Read(ref active));
             Assert.Same(report, Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<ToolReport>>(recovered)));
         }
         catch (Exception ex)
