@@ -4,7 +4,17 @@
 (`AUDIT.md`), the roadmap, the design notes and the dated records under `validation/` keep their
 historical scope; where they disagree with the table below, the table is current.
 
-**Latest result, 2026-12-13.** The [published v0.17.0 x64 files](validation/2026-12-13-v0.17.0-x64-published-qualification.md) failed three checks. Fresh installation passed. The in-place upgrade from v0.16.5 did not complete. Avoid relying on this upgrade path until it has passed a repeat on the distributed files.
+**0.17.1 x64.** Qualification of the distributed files is pending. Native Arm64 packaging
+and installer tests alone do not establish privileged runtime coverage.
+
+**Local x64 rehearsal, 2026-12-15.** A diagnostic build of `0ffbd09` with the test
+harness from `7c53038` passed 32/32 single-VM checks, including MCP shutdown, upgrade
+from published v0.16.5 and a live Guardian alert on a full disk. After space was freed
+and the dashboard restarted, journalling resumed. The paired network check passed
+7/7 control and 5/5 observer checks. Both evidence sets passed 12/12 provenance checks.
+This build still carried version 0.17.0. The results apply only to those local files.
+
+**Published result, 2026-12-13.** The [published v0.17.0 x64 files](validation/2026-12-13-v0.17.0-x64-published-qualification.md) failed three checks. Fresh installation passed. The in-place upgrade from v0.16.5 did not complete. Avoid relying on this upgrade path until it has passed a repeat on the distributed files.
 
 Earlier corrections, recovery decisions and qualification limits are tracked in the
 [October 5 regression record](validation/2026-10-05-readiness-regressions.md), with the original

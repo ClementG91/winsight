@@ -203,8 +203,8 @@ source and a fake/real scanner:
 
 A new arrival opens a decision window in the dashboard (`AlertWindow`) offering Allow, Block or Decide
 later; "Decide later" is the default and the cancel action, so no keystroke removes an item. A burst of
-arrivals keeps the coalesced balloon, and at most three decision windows are open at once, beyond which
-the balloon is the fallback. The decisions are made by `GuardianAlertPresenter` (`WinSight.Application`)
+successfully journalled arrivals keeps the coalesced balloon. When journalling fails, a separate
+queue presents up to three decisions at once. The decisions are made by `GuardianAlertPresenter` (`WinSight.Application`)
 over `PersistenceResponder` and the `WinSight.Response` engine, never automatically, and all of them are
 journalled:
 
@@ -337,8 +337,19 @@ boundary with the same honesty:
 - **The balloon is not the only record.** Windows can suppress tray balloons outright (Focus
   Assist, including its automatic full-screen rule) and throttles an app that
   posts several toasts quickly - both indistinguishable from "nothing was detected". Every
-  detection is therefore also appended to a local, bounded alert journal
-  (`%LocalAppData%\WinSight\alerts.log`, see `AlertJournal`) *before* the balloon is raised, so a
-  missed or suppressed alert still leaves a trace to come back to. Fields, entries and file size
+  detection therefore attempts a write to the bounded local alert journal
+  (`%LocalAppData%\WinSight\alerts.log`, see `AlertJournal`) before display. Fields, entries and file size
   are bounded; malformed/unreadable input is reported, and an oversized journal is preserved aside
   before a fresh one is created.
+- **When the journal cannot accept an arrival**, the dashboard sends unsuppressed arrivals
+  directly to the decision queue. Up to three windows can be open at once. The next decision
+  gets a slot when a window closes. While decisions wait, each open alert displays the
+  remaining count below its buttons. The count excludes visible decisions and disappears
+  when the queue drains. No decision is selected automatically to make room.
+  A failed presentation stays queued for a later health
+  refresh. Delivery retries for the same event do not reopen a dismissed window. Normal
+  batching continues for journalled arrivals. Beyond 256 waiting identities the dashboard
+  falls back to the balloon and counts overflow attempts in the protection tooltip.
+  No UI action acknowledges a failed journal write. The monitor retains its retry and
+  baseline rules. The [local x64 rehearsal](PRODUCTION_READINESS.md) exercised the live
+  arrival and recovery after restart. Queue saturation is covered separately by tests.

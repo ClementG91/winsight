@@ -40,13 +40,14 @@ dotnet build winsight.sln -c Release --no-restore
 dotnet test winsight.sln -c Release --no-build
 ```
 
-The full release candidate can be reproduced with:
+Build the x64 candidate from the repository root. Run the installer test only in a clean,
+disposable Windows VM. It installs and uninstalls software for the current user.
 
 ```powershell
-./scripts/Build-Release.ps1 -Version 0.16.5 -Architectures x64 -DisableSignature
+./scripts/Build-Release.ps1 -Version 0.17.1 -Architectures x64 -DisableSignature
 ./scripts/Test-Installer.ps1 `
-  -InstallerPath out/release/winsight-v0.16.5-win-x64-setup.exe `
-  -Version 0.16.5 -Architecture x64
+  -InstallerPath out/release/winsight-v0.17.1-win-x64-setup.exe `
+  -Version 0.17.1 -Architecture x64
 ```
 
 Developer workstations build and exercise x64 only. Native Arm64 build, full tests, packaging and

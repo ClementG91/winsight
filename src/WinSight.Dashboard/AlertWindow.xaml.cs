@@ -43,6 +43,12 @@ public partial class AlertWindow : Window
 
     private static LocalizationManager Text => LocalizationManager.Instance;
 
+    internal void SetPendingDecisions(int count)
+    {
+        PendingText.Text = count > 0 ? Text.Format("AlertPendingDecisions", count) : string.Empty;
+        PendingText.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     // Each confirmation carries the exact id to undo it with, so "reversible" is something the operator
     // can act on rather than a claim: `winsight restore <id>` for a block, `winsight revoke <id>` for an
     // allow. A rule that could not be stored is a failure, never reported as allowed.

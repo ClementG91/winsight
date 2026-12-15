@@ -62,6 +62,12 @@ public partial class MainWindow : Window, IDisposable
     // Guardian detections waiting to be announced together, and the timer that decides when
     // "together" has ended. Both are touched only on the UI thread.
     private readonly List<PersistenceEvent> _pendingDetections = [];
+    private readonly GuardianDecisionQueue _guardianDecisions = new();
+    private bool _drainingGuardianDecisions;
+    private long _guardianCallbacks;
+    private long _guardianUiCallbacks;
+    private long _guardianWindowFailures;
+    private long _guardianWindowsShown;
     private readonly System.Windows.Threading.DispatcherTimer _guardianBalloonTimer = new()
     {
         Interval = GuardianAlertBatcher.DefaultWindow,
@@ -75,7 +81,7 @@ public partial class MainWindow : Window, IDisposable
     // Decides what a Guardian alert offers and carries out Allow/Block; UI-free and unit tested. The
     // open decision windows are tracked per item so they close with the dashboard, so the same item
     // never gets two windows, and so a burst cannot stack an unbounded number of topmost windows -
-    // past the cap the coalesced balloon remains the fallback, so no alert is ever lost.
+    // journalled events can fall back to a balloon. Unjournalled arrivals wait for a free slot.
     private readonly GuardianAlertPresenter _alertPresenter = new();
     private readonly Dictionary<PersistenceIdentity, AlertWindow> _openAlertWindows = [];
     private const int MaxOpenAlertWindows = 3;

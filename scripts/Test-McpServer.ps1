@@ -36,17 +36,53 @@ function Start-McpServer
     $started.StartInfo = $start
     $script:startClock = [Diagnostics.Stopwatch]::StartNew()
     $null = $started.Start()
+    # Drain stderr concurrently so a full diagnostic pipe cannot stall the server.
+    $script:stderrTask = $started.StandardError.ReadToEndAsync()
+    $script:legComplete = $false
     return $started
 }
 
 function Stop-McpServer
 {
-    $script:process.StandardInput.Close()
-    if (-not $script:process.WaitForExit(5000))
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $failure = $null
+    try
     {
-        $script:process.Kill($true)
+        try { $script:process.StandardInput.Close() }
+        catch [IO.IOException] { $failure = "failed to close stdin" }
+        if (-not $script:process.WaitForExit(5000))
+        {
+            $failure = "timed out after 5000 ms waiting for EOF shutdown"
+            # Only the process we started. Windows PowerShell 5.1 has no Kill(bool).
+            if (-not $script:process.HasExited) { $script:process.Kill() }
+            if (-not $script:process.WaitForExit(5000)) { $failure += " (cleanup incomplete)" }
+        }
+        elseif ($script:process.ExitCode -ne 0)
+        {
+            $failure = "returned exit code $($script:process.ExitCode)"
+        }
+        # Never copy untrusted machine data or command lines into qualification logs.
+        $diagnostic = "pending"
+        if ($script:stderrTask.Wait(1000))
+        {
+            $stderr = $script:stderrTask.Result
+            $diagnostic = "$($stderr.Length) chars"
+            if ($stderr -match '\b(IOException|TimeoutException|OperationCanceledException|InvalidOperationException)\b') { $diagnostic += " ($($Matches[1]))" }
+        }
+        Write-Output "MCP shutdown: $($clock.ElapsedMilliseconds) ms, stderr: $diagnostic."
     }
-    $script:process.Dispose()
+    catch
+    {
+        $failure = "$failure cleanup error: $($_.Exception.GetType().Name)"
+    }
+    finally { $script:process.Dispose() }
+
+    if ($failure)
+    {
+        # A protocol assertion already in flight must survive this finally block.
+        if ($script:legComplete) { throw "MCP server $failure." }
+        Write-Warning "Secondary MCP failure: $failure." -WarningAction Continue
+    }
 }
 
 function Send-McpMessage([hashtable]$Message)
@@ -88,7 +124,7 @@ function Receive-McpResponse([int]$ExpectedId, [int]$TimeoutMs = 10000)
         }
         if ($null -eq $read.Result)
         {
-            throw "MCP server closed stdout: $($script:process.StandardError.ReadToEnd())"
+            throw "MCP server closed stdout before response $ExpectedId."
         }
         $message = $read.Result | ConvertFrom-Json
         $id = $message.PSObject.Properties['id']
@@ -99,20 +135,21 @@ function Receive-McpResponse([int]$ExpectedId, [int]$TimeoutMs = 10000)
             {
                 continue
             }
-            throw "Unexpected MCP message without an id: $($message | ConvertTo-Json -Depth 12 -Compress)"
+            throw "Unexpected MCP message without an id before response $ExpectedId."
         }
         if ([int]$message.id -ne $ExpectedId)
         {
-            throw "Expected MCP response $ExpectedId, got $($message.id)."
+            throw "Unexpected id while waiting for MCP response $ExpectedId."
         }
         if ($null -ne $message.PSObject.Properties['error'])
         {
-            throw "MCP response $ExpectedId returned an error: $($message.error | ConvertTo-Json -Depth 12 -Compress)"
+            throw "MCP response $ExpectedId returned a protocol error."
         }
         if ($null -eq $message.PSObject.Properties['result'])
         {
             throw "MCP response $ExpectedId has no result."
         }
+        Write-Host "MCP response $ExpectedId received in $($deadline.ElapsedMilliseconds) ms."
         return $message
     }
 }
@@ -171,6 +208,7 @@ try
             throw "Stateless tools/list is missing $expected."
         }
     }
+    $script:legComplete = $true
 }
 finally
 {
@@ -371,6 +409,7 @@ try
     {
         throw "MCP outbound firewall tool did not report a bounded read-only posture."
     }
+    $script:legComplete = $true
 }
 finally
 {

@@ -11,6 +11,21 @@ The network gate authenticates from the control guest to the target guest's priv
 endpoint using a disposable non-administrator account. Privileged host staging, collection and
 checkpoint recovery require the independently authenticated owner-installed harness.
 
+On release of a mounted transport image, the host uses the attached image's disk
+number to locate its single basic data partition, ignoring the GPT reserved partition.
+It resolves the volume again after any formatting, checks for exactly one WINSIGHTQ
+NTFS volume, and flushes its cache. On the normal path the host then acquires
+an exclusive NTFS volume lock by volume GUID and keeps it through image removal.
+If the lock cannot be acquired after bounded retries, the image stays mounted
+for owner recovery. Do not start a VM or force removal while it is in use.
+Validation or flush failure fails the handoff even if cleanup succeeds.
+After removal the host checks the image attachment state and the System log
+for new storage warnings during detach. A warning or an unreadable log fails
+the handoff. Inspect the host log before starting each campaign as this short
+check does not cover the full run or delayed events. These helpers and
+the guest driver come from the protected harness. Staging a newer product alone
+does not update them.
+
 ## Trust boundary (RA-01)
 
 The first version kept its scripts, the staged candidate, the VM disks and the evidence at the root of

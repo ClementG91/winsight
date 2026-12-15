@@ -817,6 +817,75 @@ function Get-Rb02Health([int]$ProcessId) {
     return $null
 }
 
+# RB-02 runs in a disposable guest. Only inspect the dashboard process and its alert controls.
+function Get-Rb02DecisionWindows([int]$ProcessId) {
+    foreach ($window in $UIA::RootElement.FindAll($Scope::Children, (New-Condition $UIA::ProcessIdProperty $ProcessId))) {
+        try {
+            if (-not $window.FindFirst($Scope::Descendants, (New-Condition $UIA::AutomationIdProperty 'BlockButton'))) { continue }
+            $item = $window.FindFirst($Scope::Descendants, (New-Condition $UIA::AutomationIdProperty 'ItemText'))
+            $location = $window.FindFirst($Scope::Descendants, (New-Condition $UIA::AutomationIdProperty 'LocationText'))
+            [pscustomobject]@{
+                Window = $window
+                Item = if ($item) { $item.Current.Name } else { '' }
+                Location = if ($location) { $location.Current.Name } else { '' }
+            }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { continue }
+    }
+}
+
+function Write-Rb02Counters([int]$ProcessId, [string]$Phase, [int]$Open, [int]$Deferred) {
+    # Never copy raw HelpText, item names or registry paths into this diagnostic.
+    $summary = 'counters unavailable'
+    try {
+        $health = Get-Rb02Health $ProcessId
+        $pattern = '(?m)^Guardian: callbacks=[0-9]+, UI=[0-9]+, batched=[0-9]+, waiting=[0-9]+, shown=[0-9]+, window failures=[0-9]+, queue overflow=[0-9]+\r?$'
+        if ($health.Details -cmatch $pattern) { $summary = $Matches[0].Trim() }
+    }
+    catch [System.Windows.Automation.ElementNotAvailableException] { }
+    $line = '{0:o} {1} open={2} deferred={3} {4}' -f [DateTime]::UtcNow, $Phase, $Open, $Deferred, $summary
+    Add-Content -LiteralPath (Join-Path $Evidence 'guardian-counters.txt') -Value $line -Encoding UTF8
+}
+
+function Find-Rb02LiveWindow([int]$ProcessId, [int]$TimeoutSeconds) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $nextSample = Get-Date
+    $deferred = 0
+    $name = "RunKey/$($Rb02.Live)"
+    do {
+        $alerts = @(Get-Rb02DecisionWindows $ProcessId)
+        $other = $null
+        foreach ($alert in $alerts) {
+            if ($alert.Item -eq $name) {
+                if ($alert.Location -eq 'HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run [Registry64]') {
+                    Write-Rb02Counters $ProcessId 'found' $alerts.Count $deferred
+                    return $alert.Window
+                }
+                continue
+            }
+            if (-not $other -and $alert.Item -match '^[A-Za-z]+/.+' -and $alert.Item -notlike "*/$($Rb02.Live)") {
+                $other = $alert.Window
+            }
+        }
+        # Arrivals can race the initial scan. Defer at most one unrelated decision per
+        # snapshot, only at capacity. Never allow, block, or count it as the probe.
+        if ((Get-Date) -ge $nextSample) {
+            Write-Rb02Counters $ProcessId 'waiting' $alerts.Count $deferred
+            $nextSample = (Get-Date).AddSeconds(30)
+        }
+        if ($alerts.Count -ge 3 -and $other) {
+            try {
+                Invoke-UiButton $other 'LaterButton'
+                $deferred++
+            }
+            catch [System.Windows.Automation.ElementNotAvailableException] { }
+        }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $deadline)
+    Write-Rb02Counters $ProcessId 'timeout' $alerts.Count $deferred
+    return $null
+}
+
 function Wait-Rb02Health([int]$ProcessId, [scriptblock]$Condition, [int]$TimeoutSeconds, [string]$What) {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     do {
@@ -935,9 +1004,9 @@ Invoke-Gate '19-guardian-disk-full' {
         $health = Wait-Rb02Health $dashboard.Id $gainPending 900 'The undelivered coverage gain'
         if ($health.Status -eq 'Active') { throw "The status reads Active while Guardian is degraded: $($health.Details)" }
         $steps.Add("full: status $($health.Status), '$($health.Details -replace '\s+', ' ')'")
-        Close-OtherAlertWindows $dashboard.Id $Rb02.Live
-        New-ItemProperty -Path $RunKey -Name $Rb02.Live -Value $planted -PropertyType String -Force | Out-Null
-        $window = Find-AlertWindowFor $dashboard.Id 'BlockButton' $Rb02.Live 420
+        Write-Rb02Counters $dashboard.Id 'before' @(Get-Rb02DecisionWindows $dashboard.Id).Count 0
+        New-ItemProperty -Path $RunKey -Name $Rb02.Live -Value $planted -PropertyType String -Force -ErrorAction Stop | Out-Null
+        $window = Find-Rb02LiveWindow $dashboard.Id 420
         if (-not $window) { throw 'A live arrival on the full volume raised no alert window.' }
         Invoke-UiButton $window 'LaterButton'
         $liveJournalled = (Get-Rb02JournalLines $journal ([regex]::Escape($Rb02.Live))).Count -gt 0
@@ -956,7 +1025,7 @@ Invoke-Gate '19-guardian-disk-full' {
         if ((Get-Sha256 $baseline) -ne $baselineFull) { throw 'Shutting down on the full volume acknowledged an undelivered notice.' }
         $dashboard = Start-Rb02Dashboard
         [void](Wait-Rb02Health $dashboard.Id $gainPending 900 'The coverage gain after a restart on the full volume')
-        $window = Find-AlertWindowFor $dashboard.Id 'BlockButton' $Rb02.Live 420
+        $window = Find-Rb02LiveWindow $dashboard.Id 420
         if ($window) { Invoke-UiButton $window 'LaterButton' }
         elseif ((Get-Rb02Health $dashboard.Id).Details -notmatch 'undelivered alert') { throw 'The live arrival was lost across a restart on the full volume.' }
         $steps.Add("restart while full ($route): notice pending again, arrival window=$([bool]$window)")

@@ -1,3 +1,22 @@
+## 0.17.1 - 2026-12-15
+
+### Fixed
+
+- When Guardian cannot write an alert to its journal, a group notification can leave you with
+  no way to act on an individual arrival. Guardian now queues these decisions separately.
+  Up to three windows open at once. Each shows how many decisions are waiting. Closing a
+  window makes room for the next arrival. The queue holds up to 256 waiting identities.
+  The protection tooltip reports overflow. Guardian keeps retrying failed journal writes.
+
+### Validation
+
+- The MCP test now preserves the original error if shutdown also fails. The upgrade test
+  identifies the failing installer phase and keeps diagnostic logs private.
+- The Hyper-V tests distinguish the live Guardian arrival from earlier windows. The host
+  locks the transport volume while detaching it and checks for storage warnings before
+  continuing. See [production readiness](docs/PRODUCTION_READINESS.md) for the scope of
+  the VM results and the remaining Arm64 limitations.
+
 ## 0.17.0 - 2026-12-12
 
 ### Security
