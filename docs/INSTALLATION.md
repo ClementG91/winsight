@@ -33,9 +33,9 @@ Windows Server and x64 emulation on Arm64 remain outside the desktop runtime qua
 
 ## Installer
 
-**Upgrading on x64?** The upgrade from v0.17.0 to v0.17.1 [passed on the published files](validation/2026-12-15-v0.17.1-x64-published-qualification.md).
-The upgrade from v0.16.5 [failed with v0.17.0](validation/2026-12-13-v0.17.0-x64-published-qualification.md)
-and has not been repeated with the published v0.17.1 installer. Check
+**Upgrading on x64?** The upgrades from v0.17.0 and v0.16.5 to v0.17.1 [passed on the published files](validation/2026-12-15-v0.17.1-x64-published-qualification.md).
+From v0.16.5, go directly to v0.17.1: that upgrade
+[failed with the v0.17.0 installer](validation/2026-12-13-v0.17.0-x64-published-qualification.md). Check
 [production readiness](PRODUCTION_READINESS.md) before relying on an in-place upgrade from another
 version. The examples below use v0.17.1.
 
