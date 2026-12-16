@@ -267,7 +267,8 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
   isolated-VM protocol passes.
 - Real-time persistence blocking and ransomware interception require a separately
   signed and safety-reviewed driver and are not shipped. WinSight's own ransomware
-  feature therefore detects and alerts but does not block. It does, however, **report**
+  feature therefore detects, alerts and offers to suspend or end a program, but does not block. It
+  does, however, **report**
   whether Windows' separate ransomware control - Microsoft Defender **Controlled Folder
   Access** - configured and operational posture can be read. Controlled Folder Access is
   independent from Core isolation, Memory integrity and Secure Boot: one being enabled says

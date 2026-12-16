@@ -122,7 +122,8 @@ WinSight ships `winsight-firewall-service.exe`, an opt-in LocalSystem service th
 It starts in audit-only mode. An elevated operator may then enable per-application WFP
 filtering through the dashboard's authenticated IPC flow; the dashboard reports desired
 mode separately from effective runtime state and claims filtering only after the running
-service proves every stored block was applied.
+service proves every stored block was applied. An elevated operator can also have applications
+without a rule blocked until you answer; see [ADMINISTRATION.md](ADMINISTRATION.md#asking-about-unknown-applications).
 
 > **The default per-user install directory cannot host this service.** A LocalSystem
 > service whose binary sits where an unprivileged account can rewrite it is a privilege

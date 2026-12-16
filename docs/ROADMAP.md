@@ -23,7 +23,8 @@ verifier, and an explicit refusal to phone home.
 - **No automatic remediation; operator-confirmed, reversible response.** Scanners report and never act
   on their own. Every action is started by the user, checked again against the live target, recorded in
   an append-only journal, and reversible where the platform allows (quarantine and restore rather than
-  delete). The firewall blocks only what the user chose. Ransomware protection plants visible decoys
+  delete). The firewall blocks only what the user chose, or
+  every application without a rule if an administrator turned asking on. Ransomware protection plants visible decoys
   and never modifies an existing file.
 - **One report shape.** Every scanner emits the same `ToolReport`, so the CLI, dashboard and MCP server
   show the same meaning without duplicating detection logic.
@@ -35,21 +36,18 @@ verifier, and an explicit refusal to phone home.
 - Read-only scanners, shared by the dashboard, the CLI and the MCP server: see
   [DETECTIONS.md](DETECTIONS.md).
 - A per-application outbound firewall on the Windows Filtering Platform, off until an administrator
-  arms it: see [WFP_DESIGN.md](WFP_DESIGN.md).
+  arms it, with an option to block applications without a rule and ask: see [WFP_DESIGN.md](WFP_DESIGN.md).
 - Guardian, which watches startup items live and asks for a decision: see
   [GUARDIAN_DESIGN.md](GUARDIAN_DESIGN.md).
-- Optional ransomware protection with decoys and burst detection: see
+- Optional ransomware protection with decoys and burst detection, and a decision from its alert: see
   [RANSOMWARE_DESIGN.md](RANSOMWARE_DESIGN.md).
-- Camera and microphone alerts that name the process.
+- Camera and microphone alerts that name the process and can silence or close the application.
+- Starting with Windows, as a setting that is off by default.
 
 ## Planned
 
 In no promised order and without dates:
 
-- starting with Windows, as a setting that is off by default;
-- a decision from the ransomware alert: suspend, resume or end the process;
-- a decision from the camera and microphone alert;
-- an optional firewall mode that asks before an unknown application connects;
 - blocking machine-wide startup items from Guardian, which today blocks only per-user ones;
 - naming the process behind more detections without elevation, where Windows allows it: see
   [ATTRIBUTION_DESIGN.md](ATTRIBUTION_DESIGN.md).

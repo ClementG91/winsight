@@ -1,5 +1,21 @@
 ## Unreleased
 
+### Added
+
+- **Ask when an unknown application connects.** The firewall can now block every application without a rule and
+  show a window: allow or block until restart, or always. It is off until an administrator turns it on, from a
+  window that lists the applications already seen so you can allow them first. The first attempt always fails;
+  if you allow the application, try again in it. If nobody can answer, applications without a rule are allowed
+  again: 30 seconds after the dashboard closes, or at once if the service stops. An answer that lasts needs an
+  administrator, so Windows asks for approval. See [Asking](docs/WFP_DESIGN.md#asking-about-unknown-applications)
+  for what it does not cover.
+- **A decision when ransomware protection detects something.** A window lists the programs that may be
+  responsible; you can suspend, resume or end one. Nothing is done until you choose.
+- **A decision when an application uses the camera or microphone.** You can stop the alerts for that
+  application, or close it. `winsight rules` lists the choice and `winsight revoke` undoes it.
+- **Start with Windows**, off by default, in the dashboard settings. WinSight then starts in the notification
+  area, without a window.
+
 ### Fixed
 
 - **A camera that was removed could stay "in use".** When a camera disappeared while an app streamed from it,

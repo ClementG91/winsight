@@ -304,11 +304,50 @@ evidence.
   service endpoint; the ACL plus impersonated-identity check authenticate and authorise
   its caller. The policy file must still live in a service-owned ACL-protected directory.
 
+## Asking about unknown applications
+
+Off by default. A user-mode filter cannot hold a connection while somebody decides, so this blocks first and
+asks afterwards: the first attempt fails, and the answer applies to the next one.
+
+When it is on, the filters are, from the strongest: applications the user blocked; local traffic; the Windows
+service host and the kernel; applications the user allowed, always or until restart; then a block for
+everything else, which spares connections that were already open. The service reads blocked connections
+from Windows, keeps one question per executable path, and gives each a ticket. An answer names the ticket,
+never a path, so a caller can only decide about an application the service saw.
+
+| | Who can do it |
+|---|---|
+| Turn asking on or off, an answer that lasts | an elevated administrator |
+| Read the questions, an answer until restart | an interactive user of the computer |
+
+**It fails open.** Applications without a rule are allowed again when no dashboard has read the questions for
+30 seconds, when Windows stops reporting blocked connections, or when the filters in Windows are not the ones
+WinSight installed. In the last case it stays paused until asking is stopped and started again. Applications the user blocked
+stay blocked. If the filters cannot be brought back to a known state, all of them are removed and the state is
+`Degraded`. The filters end with the service.
+
+What it does not do:
+
+- It never asks about the Windows service host (`svchost.exe`) or the kernel: name resolution, address renewal,
+  time and updates run there. **A malicious service hosted in `svchost.exe` is therefore not seen.**
+- It does not protect against a program already running as the same user. That program can close the
+  dashboard, answer its own question until restart, or make Windows ask for an administrator.
+- Nothing is filtered between the start of Windows and the start of the service.
+- A program on a volume without a drive letter or on a network share is blocked without a question. The
+  number of such connections is shown.
+- A question is about a path. An application whose folder changes at each update is asked about again, and
+  everything in [THREAT_MODEL.md](THREAT_MODEL.md) about path-based blocks applies.
+- Incoming connections are not filtered.
+
+Questions and answers use protocol version 4. An older dashboard still reads the status; an older service
+must not be given a policy file with asking turned on.
+
 ## Safety requirements before enforcement
 
 - Start in audit-only mode. No filter is installed until the user explicitly
   enables enforcement.
-- Default to `ask`, then fail open while the prompt UI or service is unavailable.
+- Ask about unknown applications only once an administrator turned it on, and fail open while the prompt UI
+  or service is unavailable.
 - Never block loopback, DHCP, DNS to the configured resolver, or WinSight service
   IPC through a catch-all rule.
 - Verify the executable identity again in the privileged service; dashboard input

@@ -86,6 +86,23 @@ be a command line an attacker could use.
 
 Arming order: Outbound firewall → Start analysis → Block an app → Enable enforcement → confirm.
 
+### Asking about unknown applications
+
+Outbound firewall → Start analysis → **Ask for unknown apps…**. Windows asks for an administrator, then a
+window lists the applications already seen using the network. Tick the ones to allow always, then **Start
+asking**. From then on, an application without a rule is blocked and a window asks you about it.
+
+- The first attempt always fails: after allowing an application, try again in it.
+- *Until restart* answers end when the firewall service or Windows restarts, and need no administrator.
+  *Always* answers are stored as rules, and Windows asks for an administrator.
+- **Keep the dashboard running.** Without one for 30 seconds, applications without a rule are allowed
+  again. The ones you blocked stay blocked. Asking resumes when a dashboard is back.
+- **Stop asking** allows applications without a rule and keeps your rules. **Emergency disable** lifts
+  everything.
+- An application whose folder changes at each update is asked about again after the update.
+- **Before installing a version older than 0.18.0, stop asking.** An older service does not know this
+  setting.
+
 ### Emergency disable
 
 The kill switch is in the dashboard: **Emergency disable**. It returns the machine to audit-only and
@@ -134,6 +151,9 @@ recovers to audit-only with a diagnostic rather than being partially honoured.
 
 ## Operating notes
 
+- **Start with Windows** is a per-user choice in the dashboard settings, off by default. It writes one
+  value, `WinSight`, in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` and starts the dashboard in the
+  notification area, without elevation.
 - **Enforcement survives reboots**, because the desired mode is persisted and the service is
   boot-registered. Verify with `wfp-status` after a reboot rather than assuming.
 - **No telemetry.** The only outbound connection is the optional VirusTotal hash lookup. It is off
