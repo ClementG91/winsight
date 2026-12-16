@@ -35,6 +35,20 @@ public sealed class DashboardSingleInstanceTests
     }
 
     [Fact]
+    public void ABackgroundLaunchEndsWithoutRaisingTheFirst()
+    {
+        var scope = Scope();
+        using var first = DashboardSingleInstance.Acquire(scope);
+        using var raised = new ManualResetEventSlim();
+        first.OnActivationRequested(raised.Set);
+
+        using var second = DashboardSingleInstance.Acquire(scope, raiseExisting: false);
+
+        Assert.False(second.IsPrimary);
+        Assert.False(raised.Wait(TimeSpan.FromMilliseconds(500)), "signing in must not bring the window forward");
+    }
+
+    [Fact]
     public void TheInstanceIsFreeAgainOnceTheFirstDashboardExits()
     {
         var scope = Scope();

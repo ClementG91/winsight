@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Security;
 using System.Security.Cryptography;
 using System.Windows;
+using WinSight.Application;
 using WinSight.Core;
 
 namespace WinSight.Dashboard;
@@ -12,17 +13,38 @@ namespace WinSight.Dashboard;
 public partial class VirusTotalSettingsWindow : Window
 {
     private readonly VirusTotalSettingsStore _store;
+    private readonly SignInStartup? _startup;
 
     public VirusTotalSettingsWindow()
         : this(VirusTotalSettingsStore.Default)
     {
     }
 
-    internal VirusTotalSettingsWindow(VirusTotalSettingsStore store)
+    internal VirusTotalSettingsWindow(VirusTotalSettingsStore store, SignInStartup? startup = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
+        _startup = startup;
         InitializeComponent();
         RefreshStatus();
+        RefreshStartup(changed: true);
+    }
+
+    /// <summary>Applied at once, unlike the key below: there is nothing to type or validate.</summary>
+    private void StartWithWindows_Click(object sender, RoutedEventArgs e)
+    {
+        if (_startup is not null)
+        {
+            RefreshStartup(StartWithWindows.IsChecked == true ? _startup.TryEnable() : _startup.TryDisable());
+        }
+    }
+
+    /// <summary>Shows what Windows will really do, read back rather than assumed from the click.</summary>
+    private void RefreshStartup(bool changed)
+    {
+        var state = _startup?.Read() ?? SignInStartupState.Unknown;
+        StartWithWindows.IsEnabled = _startup is not null;
+        StartWithWindows.IsChecked = state is SignInStartupState.On or SignInStartupState.DisabledByWindows;
+        StartupStatus.Text = changed ? Text[$"StartupState{state}"] : Text["StartupChangeFailed"];
     }
 
     private static LocalizationManager Text => LocalizationManager.Instance;

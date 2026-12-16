@@ -714,4 +714,11 @@
   <data name="RemoteConfigured_off" xml:space="preserve"><value>no</value></data>
   <data name="RemoteState_on" xml:space="preserve"><value>on</value></data>
   <data name="RemoteState_off" xml:space="preserve"><value>off</value></data>
+  <data name="StartupOption" xml:space="preserve"><value>Start with Windows, in the notification area</value></data>
+  <data name="StartupStateOff" xml:space="preserve"><value>WinSight starts only when you open it.</value></data>
+  <data name="StartupStateOn" xml:space="preserve"><value>WinSight will start when you sign in, without opening its window.</value></data>
+  <data name="StartupStateDisabledByWindows" xml:space="preserve"><value>Windows has this turned off. Turn it back on in Task Manager, Startup apps.</value></data>
+  <data name="StartupStateOtherCommand" xml:space="preserve"><value>Another program or another WinSight folder uses this startup entry. Tick the box to replace it with this one.</value></data>
+  <data name="StartupStateUnknown" xml:space="preserve"><value>The Windows startup list could not be read.</value></data>
+  <data name="StartupChangeFailed" xml:space="preserve"><value>Windows refused the change. Nothing was modified.</value></data>
 </root>

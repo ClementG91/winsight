@@ -435,15 +435,19 @@ public partial class MainWindow
         // way, naming the rule, so a rule planted by software running as this user cannot make a
         // persistence item vanish. The rule store fails open, so an unreadable store announces.
         var allowedBy = _alertPresenter.SuppressingRule(detection.Entry);
+        var ownEntry = _signInStartup?.IsOwnEntry(detection.Entry) == true;
         var alert = new SecurityAlert(
             DateTimeOffset.Now,
             "Guardian",
             detection.Entry.Vector.ToString(),
-            allowedBy is null ? detail : PersistenceMonitorPresenter.SuppressedDetail(detail, allowedBy.Id));
+            ownEntry ? PersistenceMonitorPresenter.OwnEntryDetail(detail)
+                : allowedBy is null ? detail
+                : PersistenceMonitorPresenter.SuppressedDetail(detail, allowedBy.Id));
         var journaled = AlertJournal.TryAppend(alert);
 
-        // The operator already decided on an allowed item: it is recorded above and not announced.
-        if (allowedBy is null)
+        // The operator already decided on an allowed item, and on WinSight's own start at sign-in: they
+        // are recorded above and not announced.
+        if (allowedBy is null && !ownEntry)
         {
             Dispatcher.BeginInvoke(() =>
             {

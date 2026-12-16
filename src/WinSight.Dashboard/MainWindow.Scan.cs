@@ -310,7 +310,7 @@ public partial class MainWindow
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new VirusTotalSettingsWindow { Owner = this };
+        var dialog = new VirusTotalSettingsWindow(VirusTotalSettingsStore.Default, _signInStartup) { Owner = this };
         if (dialog.ShowDialog() == true && dialog.SavedMessage is { Length: > 0 } message)
         {
             SummaryText.Text = message;

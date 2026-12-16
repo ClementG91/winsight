@@ -80,10 +80,14 @@ spanish.SignatureVerbMenu=Comprobar la firma con WinSight
 english.FirewallServiceNotRemoved=The WinSight firewall service of this installation could not be removed, so the uninstall stopped before removing anything: deleting its program would leave a service pointing at a file that no longer exists. From an elevated console, run:%n%n"%1" uninstall%n%nor, if that fails: sc.exe stop WinSightFirewall, then sc.exe delete WinSightFirewall (its filters are dynamic and end with the service). Then run the uninstall again.
 french.FirewallServiceNotRemoved=Le service pare-feu WinSight de cette installation n'a pas pu être retiré ; la désinstallation s'est donc arrêtée avant de supprimer quoi que ce soit : supprimer son programme laisserait un service pointant vers un fichier inexistant. Depuis une console élevée, exécutez :%n%n"%1" uninstall%n%nou, en cas d'échec : sc.exe stop WinSightFirewall, puis sc.exe delete WinSightFirewall (ses filtres sont dynamiques et disparaissent avec le service). Relancez ensuite la désinstallation.
 spanish.FirewallServiceNotRemoved=No se pudo quitar el servicio de firewall de WinSight de esta instalación, así que la desinstalación se detuvo antes de quitar nada: borrar su programa dejaría un servicio que apunta a un archivo inexistente. Desde una consola con privilegios elevados, ejecute:%n%n"%1" uninstall%n%no, si falla: sc.exe stop WinSightFirewall y luego sc.exe delete WinSightFirewall (sus filtros son dinámicos y terminan con el servicio). Después vuelva a ejecutar la desinstalación.
+english.StartWithWindows=Start WinSight with Windows, in the notification area
+french.StartWithWindows=Démarrer WinSight avec Windows, dans la zone de notification
+spanish.StartWithWindows=Iniciar WinSight con Windows, en el área de notificación
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "signatureverb"; Description: "{cm:SignatureVerb}"
+Name: "startwithwindows"; Description: "{cm:StartWithWindows}"; Flags: unchecked; Check: OffersSignInStartup
 
 [Files]
 Source: "{#MySourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -101,6 +105,8 @@ Name: "{autodesktop}\WinSight"; Filename: "{app}\winsight-dashboard.exe"; Workin
 Root: HKA; Subkey: "Software\Classes\*\shell\WinSight.Signature"; ValueType: string; ValueName: ""; ValueData: "{cm:SignatureVerbMenu}"; Flags: uninsdeletekey; Tasks: signatureverb
 Root: HKA; Subkey: "Software\Classes\*\shell\WinSight.Signature"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\winsight-dashboard.exe"",0"; Tasks: signatureverb
 Root: HKA; Subkey: "Software\Classes\*\shell\WinSight.Signature\command"; ValueType: string; ValueName: ""; ValueData: """{app}\winsight-dashboard.exe"" --signature ""%1"""; Tasks: signatureverb
+; The command SignInStartup writes, to the letter: the dashboard recognizes and removes only that one.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "WinSight"; ValueData: """{app}\winsight-dashboard.exe"" --background"; Tasks: startwithwindows
 
 [Run]
 Filename: "{app}\winsight-dashboard.exe"; Parameters: "--language {code:GetDashboardLanguage}"; Description: "{cm:LaunchDashboard}"; Flags: nowait postinstall skipifsilent
@@ -355,11 +361,43 @@ begin
     RemoveFilesNoLongerShipped();
 end;
 
+const
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  ApprovedRunKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
+
+// Only for a first per-user installation. An all-users setup may run as another administrator, whose
+// account is not the one to change. An upgrade must not bring back what the user turned off since.
+function OffersSignInStartup(): Boolean;
+begin
+  Result := (not IsAdminInstallMode)
+    and (not RegKeyExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8D72DC5E-7BBE-4CF4-9D8B-A76F06C2A614}_is1'));
+end;
+
+// Removes the sign-in entry of the user running the uninstall, when it starts this installation.
+procedure RemoveSignInStartupOfThisInstallation();
+var
+  Command: String;
+begin
+  if not RegQueryStringValue(HKCU, RunKey, 'WinSight', Command) then
+    exit;
+  if CompareText(Command, '"' + ExpandConstant('{app}\winsight-dashboard.exe') + '" --background') <> 0 then
+  begin
+    Log('The WinSight sign-in entry starts something else; left in place.');
+    exit;
+  end;
+  if not RegDeleteValue(HKCU, RunKey, 'WinSight') then
+    Log('The WinSight sign-in entry could not be removed.');
+  RegDeleteValue(HKCU, ApprovedRunKey, 'WinSight');
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   // usUninstall runs before [UninstallRun] and before any file is deleted.
   if CurUninstallStep = usUninstall then
+  begin
     RemoveFirewallServiceOfThisInstallation();
+    RemoveSignInStartupOfThisInstallation();
+  end;
 end;
 
 function GetDashboardLanguage(Param: String): String;

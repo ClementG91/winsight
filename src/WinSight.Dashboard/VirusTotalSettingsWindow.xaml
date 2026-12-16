@@ -4,8 +4,8 @@
         xmlns:local="clr-namespace:WinSight.Dashboard"
         xmlns:automation="clr-namespace:System.Windows.Automation;assembly=PresentationCore"
         Title="{Binding [SettingsTitle], Source={x:Static local:LocalizationManager.Instance}}"
-        Icon="Assets/winsight-logo.png" Width="560" Height="490"
-        MinWidth="500" MinHeight="470" ResizeMode="CanResizeWithGrip"
+        Icon="Assets/winsight-logo.png" Width="560" Height="600"
+        MinWidth="500" MinHeight="580" ResizeMode="CanResizeWithGrip"
         WindowStartupLocation="CenterOwner" Background="#F8FAFC"
         ShowInTaskbar="False">
     <Grid Margin="24">
@@ -16,23 +16,35 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Text="{Binding [VtSettingsHeading], Source={x:Static local:LocalizationManager.Instance}}"
+        <Border Padding="12,10" Margin="0,0,0,18" CornerRadius="8" Background="White"
+                BorderBrush="#E2E8F0" BorderThickness="1">
+            <StackPanel>
+                <CheckBox x:Name="StartWithWindows" FontWeight="SemiBold" Foreground="#0F172A"
+                          Content="{Binding [StartupOption], Source={x:Static local:LocalizationManager.Instance}}"
+                          Click="StartWithWindows_Click" />
+                <TextBlock x:Name="StartupStatus" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#475569"
+                           automation:AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </Border>
+
+        <TextBlock Grid.Row="1" Text="{Binding [VtSettingsHeading], Source={x:Static local:LocalizationManager.Instance}}"
                    FontSize="22" FontWeight="SemiBold" Foreground="#0F172A" />
-        <StackPanel Grid.Row="1" Margin="0,8,0,0">
+        <StackPanel Grid.Row="2" Margin="0,8,0,0">
             <TextBlock TextWrapping="Wrap" Foreground="#475569"
                        Text="{Binding [VtSettingsDescription], Source={x:Static local:LocalizationManager.Instance}}" />
             <TextBlock Margin="0,7,0,0" TextWrapping="Wrap" Foreground="#9A3412" FontWeight="SemiBold"
                        Text="{Binding [VtQuotaPolicy], Source={x:Static local:LocalizationManager.Instance}}" />
         </StackPanel>
 
-        <Border Grid.Row="2" Margin="0,18,0,0" Padding="12,9" CornerRadius="8"
+        <Border Grid.Row="3" Margin="0,18,0,0" Padding="12,9" CornerRadius="8"
                 Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1">
             <TextBlock x:Name="StatusText" Foreground="#1E3A8A" FontWeight="SemiBold" TextWrapping="Wrap" />
         </Border>
 
-        <StackPanel Grid.Row="3" Margin="0,18,0,0">
+        <StackPanel Grid.Row="4" Margin="0,18,0,0">
             <TextBlock Text="{Binding [VtApiKeyLabel], Source={x:Static local:LocalizationManager.Instance}}"
                        FontWeight="SemiBold" Foreground="#0F172A" />
             <PasswordBox x:Name="ApiKeyBox" Height="36" Margin="0,7,0,0" Padding="9,5"
@@ -42,7 +54,7 @@
                        Text="{Binding [VtApiKeyHint], Source={x:Static local:LocalizationManager.Instance}}" />
         </StackPanel>
 
-        <Grid Grid.Row="5" Margin="0,22,0,0" MaxWidth="520" HorizontalAlignment="Stretch">
+        <Grid Grid.Row="6" Margin="0,22,0,0" MaxWidth="520" HorizontalAlignment="Stretch">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="8" />

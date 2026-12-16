@@ -711,4 +711,11 @@
   <data name="RemoteConfigured_off" xml:space="preserve"><value>no responde</value></data>
   <data name="RemoteState_on" xml:space="preserve"><value>activado</value></data>
   <data name="RemoteState_off" xml:space="preserve"><value>desactivado</value></data>
+  <data name="StartupOption" xml:space="preserve"><value>Iniciar con Windows, en el área de notificación</value></data>
+  <data name="StartupStateOff" xml:space="preserve"><value>WinSight se inicia solo cuando usted lo abre.</value></data>
+  <data name="StartupStateOn" xml:space="preserve"><value>WinSight se iniciará al abrir su sesión, sin mostrar su ventana.</value></data>
+  <data name="StartupStateDisabledByWindows" xml:space="preserve"><value>Windows lo tiene desactivado. Vuelva a activarlo en el Administrador de tareas, Aplicaciones de arranque.</value></data>
+  <data name="StartupStateOtherCommand" xml:space="preserve"><value>Otro programa u otra carpeta de WinSight usa esta entrada de inicio. Marque la casilla para sustituirla por esta.</value></data>
+  <data name="StartupStateUnknown" xml:space="preserve"><value>No se pudo leer la lista de inicio de Windows.</value></data>
+  <data name="StartupChangeFailed" xml:space="preserve"><value>Windows rechazó el cambio. No se modificó nada.</value></data>
 </root>

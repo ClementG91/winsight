@@ -96,7 +96,10 @@ public partial class MainWindow : Window, IDisposable
     /// <summary>The catalog command whose report renders <see cref="AlertJournal"/>.</summary>
     private const string AlertsCommand = "alerts";
 
-    public MainWindow(bool startMonitors = true)
+    private readonly SignInStartup? _signInStartup =
+        Environment.ProcessPath is { Length: > 0 } path ? new SignInStartup(path) : null;
+
+    public MainWindow()
     {
         InitializeComponent();
         DashboardTools.Reload();
@@ -137,12 +140,13 @@ public partial class MainWindow : Window, IDisposable
         LanguagePicker.ItemsSource = Text.SupportedLanguages;
         LanguagePicker.SelectedValue = Text.CurrentCode;
         _initializing = false;
+    }
 
-        if (startMonitors)
-        {
-            Loaded += (_, _) => StartGuardian();
-            CrashReporter.Recovered += OnRecoveredFromUiError;
-        }
+    /// <summary>Starts every real-time monitor. The window does not have to be shown.</summary>
+    internal void StartMonitoring()
+    {
+        CrashReporter.Recovered += OnRecoveredFromUiError;
+        StartGuardian();
     }
 
     /// <summary>

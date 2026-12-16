@@ -711,4 +711,11 @@
   <data name="RemoteConfigured_off" xml:space="preserve"><value>non</value></data>
   <data name="RemoteState_on" xml:space="preserve"><value>activé</value></data>
   <data name="RemoteState_off" xml:space="preserve"><value>désactivé</value></data>
+  <data name="StartupOption" xml:space="preserve"><value>Démarrer avec Windows, dans la zone de notification</value></data>
+  <data name="StartupStateOff" xml:space="preserve"><value>WinSight démarre seulement quand vous l'ouvrez.</value></data>
+  <data name="StartupStateOn" xml:space="preserve"><value>WinSight démarrera à l'ouverture de votre session, sans afficher sa fenêtre.</value></data>
+  <data name="StartupStateDisabledByWindows" xml:space="preserve"><value>Windows l'a désactivé. Réactivez-le dans le Gestionnaire des tâches, Applications de démarrage.</value></data>
+  <data name="StartupStateOtherCommand" xml:space="preserve"><value>Un autre programme ou un autre dossier WinSight utilise cette entrée de démarrage. Cochez la case pour la remplacer par celui-ci.</value></data>
+  <data name="StartupStateUnknown" xml:space="preserve"><value>La liste de démarrage de Windows n'a pas pu être lue.</value></data>
+  <data name="StartupChangeFailed" xml:space="preserve"><value>Windows a refusé la modification. Rien n'a été changé.</value></data>
 </root>

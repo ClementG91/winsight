@@ -56,6 +56,8 @@ public sealed class VirusTotalSettingsWindowTests
                 Assert.Equal(LocalizationManager.Instance["VtSaved"], window.SavedMessage);
                 Assert.Contains("format", window.SavedMessage, StringComparison.OrdinalIgnoreCase);
 
+                TheStartupChoiceIsAppliedAtOnceAndReadBack(store);
+
                 foreach (var culture in DashboardCultures)
                 {
                     AssertConstrainedDashboard(culture);
@@ -89,7 +91,7 @@ public sealed class VirusTotalSettingsWindowTests
     private static void AssertConstrainedDashboard(string culture)
     {
         LocalizationManager.Instance.SetCulture(culture);
-        using var dashboard = new MainWindow(startMonitors: false)
+        using var dashboard = new MainWindow()
         {
             Width = 960,
             Height = 620,
@@ -138,5 +140,33 @@ public sealed class VirusTotalSettingsWindowTests
         Assert.InRange(exportBottom, 0, dashboard.ActualHeight);
         Assert.InRange(exportRight, 0, dashboard.ActualWidth);
         dashboard.ExitForSmokeTest();
+    }
+
+    /// <summary>Against a private key: the machine's own startup list is not touched.</summary>
+    private static void TheStartupChoiceIsAppliedAtOnceAndReadBack(VirusTotalSettingsStore store)
+    {
+        var path = $@"Software\WinSight.Tests\{Guid.NewGuid():N}";
+        using var root = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(path);
+        try
+        {
+            var startup = new WinSight.Application.SignInStartup(@"C:\WinSight\winsight-dashboard.exe", root);
+            var window = new VirusTotalSettingsWindow(store, startup);
+            Assert.False(window.StartWithWindows.IsChecked);
+            Assert.Equal(LocalizationManager.Instance["StartupStateOff"], window.StartupStatus.Text);
+
+            window.StartWithWindows.IsChecked = true;
+            window.StartWithWindows.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(WinSight.Application.SignInStartupState.On, startup.Read());
+            Assert.Equal(LocalizationManager.Instance["StartupStateOn"], window.StartupStatus.Text);
+
+            window.StartWithWindows.IsChecked = false;
+            window.StartWithWindows.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(WinSight.Application.SignInStartupState.Off, startup.Read());
+            window.Close();
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(path, throwOnMissingSubKey: false);
+        }
     }
 }
