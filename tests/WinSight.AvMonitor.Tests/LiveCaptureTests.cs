@@ -238,6 +238,7 @@ public sealed class LiveCaptureTests
             new CapabilityAccessSnapshot([], []));
 
         Assert.Equal([AvEventKind.Activated, AvEventKind.Deactivated], events.Select(e => e.Kind));
+        Assert.DoesNotContain(events, e => e.AlreadyInUse);
     }
 
     [Fact]
@@ -266,6 +267,36 @@ public sealed class LiveCaptureTests
             new CapabilityAccessSnapshot([live], []));
 
         Assert.Equal(AvEventKind.Activated, Assert.Single(events).Kind);
+    }
+
+    [Theory]
+    [InlineData(DeviceKind.Webcam, CapabilityStore.CameraSensor)]
+    [InlineData(DeviceKind.Microphone, CapabilityStore.AudioSession)]
+    public void AUseAlreadyInProgressWhenTheWatchStartsIsAnnouncedOnce(DeviceKind kind, CapabilityStore store)
+    {
+        var live = Usage(kind, Recorder, store, active: true);
+        var registry = Usage(kind, Recorder, CapabilityStore.CurrentUser, active: true);
+
+        var events = WatchProvenance(
+            new CapabilityAccessSnapshot([live, registry], []),
+            new CapabilityAccessSnapshot([live, registry], []),
+            new CapabilityAccessSnapshot([], []));
+
+        Assert.Equal([AvEventKind.Activated, AvEventKind.Deactivated], events.Select(e => e.Kind));
+        Assert.Equal(store, events[0].Usage.Store);
+        Assert.True(events[0].AlreadyInUse); // WinSight did not see it begin, and must not say it did
+    }
+
+    [Fact]
+    public void AConsentStoreRecordWithoutAStopIsNotAnnouncedWhenTheWatchStarts()
+    {
+        // The consent store keeps a record open for an app that ended without reporting a stop, for months
+        // sometimes: it is not evidence that the device is in use now.
+        var leftover = Usage(DeviceKind.Microphone, Recorder, CapabilityStore.CurrentUser, active: true);
+
+        Assert.Empty(WatchProvenance(
+            new CapabilityAccessSnapshot([leftover], []),
+            new CapabilityAccessSnapshot([leftover], [])));
     }
 
     // ---- ConsentStoreFreshness ---------------------------------------------------------------

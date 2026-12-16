@@ -366,6 +366,8 @@
   <data name="AvBalloonTitle" xml:space="preserve"><value>Caméra ou micro en cours d'utilisation</value></data>
   <data name="AvWebcamActivated" xml:space="preserve"><value>vient d'activer votre caméra</value></data>
   <data name="AvMicrophoneActivated" xml:space="preserve"><value>vient d'activer votre micro</value></data>
+  <data name="AvWebcamInUse" xml:space="preserve"><value>utilise votre caméra</value></data>
+  <data name="AvMicrophoneInUse" xml:space="preserve"><value>utilise votre micro</value></data>
   <data name="RansomwareProtectionShort" xml:space="preserve"><value>Protection</value></data>
   <data name="RansomwareProtectionTooltip" xml:space="preserve"><value>Place des fichiers leurres visibles dans Documents, Bureau, Images, Téléchargements, Vidéos et Musique lorsque ces dossiers existent, puis vous alerte si l'un change. Rien n'est écrit avant l'activation et les leurres inchangés sont retirés à la désactivation ou à la fermeture de WinSight.</value></data>
   <data name="RansomwareBalloonTitle" xml:space="preserve"><value>Activité possible de rançongiciel</value></data>

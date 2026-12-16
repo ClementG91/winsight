@@ -157,9 +157,13 @@ public partial class MainWindow
             return;
         }
 
-        var message = usage.Kind == DeviceKind.Webcam
-            ? Text["AvWebcamActivated"]
-            : Text["AvMicrophoneActivated"];
+        var message = (usage.Kind, e.AlreadyInUse) switch
+        {
+            (DeviceKind.Webcam, true) => Text["AvWebcamInUse"],
+            (DeviceKind.Webcam, false) => Text["AvWebcamActivated"],
+            (_, true) => Text["AvMicrophoneInUse"],
+            (_, false) => Text["AvMicrophoneActivated"],
+        };
         // Asynchronous: the detection thread must not wait for the UI thread, which during shutdown
         // is itself waiting for that detection thread to stop.
         Dispatcher.BeginInvoke(() =>

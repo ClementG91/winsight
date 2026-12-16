@@ -18,22 +18,29 @@ namespace WinSight.AvMonitor;
 /// one-shot reader therefore waits briefly with <see cref="WaitForReport"/>, and silence after that wait
 /// means no camera is streaming.</para>
 /// <para>A process that opens a camera without streaming (device enumeration does that) is reported with
-/// <see cref="LiveCaptureSession.Capturing"/> false. A process that has exited is dropped at read time, so
-/// a stop that was never reported cannot leave a camera "in use" forever.</para>
+/// <see cref="LiveCaptureSession.Capturing"/> false. A process that has exited and a camera that no longer
+/// exists are dropped at read time, so a stop that was never reported cannot leave a camera "in use"
+/// forever. Measured on the same build: a camera removed while apps streamed from it often sent none.</para>
 /// </remarks>
 public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
 {
+    /// <summary>How long a one-shot reader gives a camera being started to be reported as streaming.</summary>
+    private static readonly TimeSpan StreamingSettle = TimeSpan.FromMilliseconds(250);
+
     private readonly Lock _gate = new();
     private readonly Lock _startGate = new();
     private readonly Dictionary<string, IReadOnlyList<LiveCaptureSession>> _bySensor = new(StringComparer.OrdinalIgnoreCase);
     private readonly AutoResetEvent _changed = new(false);
     private readonly ManualResetEvent _reported = new(false);
+    private readonly ManualResetEvent _streaming = new(false);
     private readonly Func<int, bool> _isRunning;
     private readonly Func<int, long?>? _processStart;
+    private readonly Func<string, bool> _isPresent;
     private Callback? _callback;
     private IMFSensorActivityMonitor? _monitor;
     private bool _mfStarted;
     private bool _failed;
+    private bool _inUse; // a camera was streaming at the last read
     private bool _disposed;
 
     private readonly bool _live;
@@ -55,9 +62,12 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
     }
 
     /// <summary>A source fed only through <see cref="Apply"/>, for tests: Media Foundation is never touched.</summary>
-    internal CameraSensorActivitySource(Func<int, bool> isRunning, bool live, Func<int, long?>? processStart = null)
+    /// <param name="isPresent">Whether the camera behind a symbolic link still exists.</param>
+    internal CameraSensorActivitySource(
+        Func<int, bool> isRunning, bool live, Func<int, long?>? processStart = null, Func<string, bool>? isPresent = null)
     {
         _isRunning = isRunning;
+        _isPresent = isPresent ?? (live ? CameraInterfacePresence.IsPresent : static _ => true);
         _processStart = processStart;
         _live = live;
     }
@@ -215,7 +225,20 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
     }
 
     /// <summary>Waits up to <paramref name="timeout"/> for a first report, for a reader that looks once.</summary>
-    public void WaitForReport(TimeSpan timeout) => _reported.WaitOne(timeout);
+    /// <param name="timeout">How long to wait for a first report.</param>
+    /// <param name="settle">How long a report that shows no streaming may still be followed by one that does.</param>
+    /// <remarks>
+    /// An app starting a camera is reported as holding it, then as streaming: 12 to 30 ms later, measured on
+    /// Windows 11 build 26300. Some apps hold a camera without streaming for as long as they run, so the second
+    /// wait is short.
+    /// </remarks>
+    public void WaitForReport(TimeSpan timeout, TimeSpan? settle = null)
+    {
+        if (_reported.WaitOne(timeout))
+        {
+            _streaming.WaitOne(settle ?? StreamingSettle);
+        }
+    }
 
     public LiveCaptureRead Read()
     {
@@ -223,16 +246,48 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
         {
             return LiveCaptureRead.Unavailable;
         }
-        List<LiveCaptureSession> sessions;
+        KeyValuePair<string, IReadOnlyList<LiveCaptureSession>>[] reports;
         lock (_gate)
         {
             if (_failed)
             {
                 return LiveCaptureRead.Unavailable;
             }
-            sessions = [.. _bySensor.Values.SelectMany(s => s)];
+            reports = [.. _bySensor];
         }
-        return new LiveCaptureRead([.. sessions.Where(s => _isRunning(s.ProcessId))]);
+        // Windows is asked outside the lock, so a report never waits for it.
+        var gone = reports.Where(report => !_isPresent(report.Key)).ToArray();
+        var sessions = reports.Except(gone).SelectMany(report => report.Value)
+            .Where(session => _isRunning(session.ProcessId)).ToArray();
+        lock (_gate)
+        {
+            foreach (var (sensor, processes) in gone)
+            {
+                // Unless a report replaced it meanwhile: the camera is back, and that report stands.
+                if (_bySensor.TryGetValue(sensor, out var latest) && ReferenceEquals(latest, processes))
+                {
+                    _bySensor.Remove(sensor);
+                }
+            }
+            _inUse = sessions.Any(session => session.Capturing);
+        }
+        return new LiveCaptureRead(sessions);
+    }
+
+    /// <summary>True while reports alone are enough to notice every change.</summary>
+    /// <remarks>
+    /// Not while a camera streams: neither its removal nor the death of the app using it is sure to be
+    /// reported, so the watch keeps its fast poll until the use ends.
+    /// </remarks>
+    private bool ReportsAreEnough
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return !_inUse && IsMonitoring;
+            }
+        }
     }
 
     /// <summary>A change signal over this source, for the watch loop. Disposing it leaves the source running.</summary>
@@ -253,6 +308,10 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
             }
         }
         SetQuietly(_changed);
+        if (processes.Any(process => process.Capturing))
+        {
+            SetQuietly(_streaming);
+        }
         SetQuietly(_reported);
     }
 
@@ -330,6 +389,7 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
         }
         _changed.Dispose();
         _reported.Dispose();
+        _streaming.Dispose();
     }
 
     /// <summary>The COM callback. It reads the report and never throws back into Media Foundation.</summary>
@@ -437,7 +497,7 @@ public sealed class CameraSensorActivitySource : ILiveCaptureSource, IDisposable
 
     private sealed class Signal(CameraSensorActivitySource source) : IChangeSignal
     {
-        public bool IsObserving => source.IsMonitoring;
+        public bool IsObserving => source.ReportsAreEnough;
 
         public WaitHandle? Start() => source.Start() ? source._changed : null;
 

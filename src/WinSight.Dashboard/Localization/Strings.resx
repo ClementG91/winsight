@@ -369,6 +369,8 @@
   <data name="AvBalloonTitle" xml:space="preserve"><value>Camera or microphone in use</value></data>
   <data name="AvWebcamActivated" xml:space="preserve"><value>turned your webcam on</value></data>
   <data name="AvMicrophoneActivated" xml:space="preserve"><value>turned your microphone on</value></data>
+  <data name="AvWebcamInUse" xml:space="preserve"><value>is using your webcam</value></data>
+  <data name="AvMicrophoneInUse" xml:space="preserve"><value>is using your microphone</value></data>
   <data name="RansomwareProtectionShort" xml:space="preserve"><value>Protection</value></data>
   <data name="RansomwareProtectionTooltip" xml:space="preserve"><value>Places visible decoy files in Documents, Desktop, Pictures, Downloads, Videos and Music when those folders are available, and alerts you when one changes. Nothing is written until you turn this on, and unchanged decoys are removed when you turn it off or close WinSight.</value></data>
   <data name="RansomwareBalloonTitle" xml:space="preserve"><value>Possible ransomware activity</value></data>

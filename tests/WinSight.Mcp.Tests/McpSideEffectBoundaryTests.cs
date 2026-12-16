@@ -167,6 +167,7 @@ public sealed class McpSideEffectBoundaryTests
         ["mfplat.dll!MFStartup"] = "process-local Media Foundation start (lite), for the camera activity monitor",
         ["mfplat.dll!MFShutdown"] = "process-local Media Foundation stop, paired with MFStartup",
         ["mfsensorgroup.dll!MFCreateSensorActivityMonitor"] = "query (which processes open a camera; reports only, nothing is opened or changed)",
+        ["cfgmgr32.dll!CM_Get_Device_Interface_PropertyW"] = "query (whether a reported camera still exists; reads one property, changes nothing)",
         ["kernel32.dll!OpenProcess"] = "PROCESS_QUERY_LIMITED_INFORMATION only, a constant at each call site (Win32ProcessInspector, ProcessPackageFamily), to name the process a live camera/mic source saw",
         ["kernel32.dll!GetProcessTimes"] = "query (creation time, so a reused pid is not blamed)",
         ["kernel32.dll!QueryFullProcessImageName"] = "query (image path of that process)",
