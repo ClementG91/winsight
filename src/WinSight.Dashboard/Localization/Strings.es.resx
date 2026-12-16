@@ -747,4 +747,19 @@
   <data name="RansomwareExitSuspended" xml:space="preserve"><value>Un programa sigue suspendido y quedará congelado al salir de WinSight: {0}. ¿Salir de todos modos?</value></data>
   <data name="RansomwareMoreDetections" xml:space="preserve"><value>Más archivos tocados desde que se abrió esta ventana: {0}</value></data>
   <data name="AlertKindSuspects" xml:space="preserve"><value>programas posiblemente responsables</value></data>
+  <data name="CaptureWindowTitle" xml:space="preserve"><value>WinSight — cámara o micrófono en uso</value></data>
+  <data name="CaptureHeadingWebcam" xml:space="preserve"><value>Una aplicación está usando la cámara</value></data>
+  <data name="CaptureHeadingMicrophone" xml:space="preserve"><value>Una aplicación está usando el micrófono</value></data>
+  <data name="CaptureAllowHint" xml:space="preserve"><value>Permitir siempre: WinSight deja de avisar de esta aplicación para este dispositivo. Sigue en el registro de alertas.</value></data>
+  <data name="CaptureBrowserNote" xml:space="preserve"><value>Es un navegador: Permitir siempre vale para todos los sitios abiertos en él.</value></data>
+  <data name="CaptureCloseHint" xml:space="preserve"><value>Cerrar la aplicación no le impide volver a usar el dispositivo más tarde. La configuración de privacidad de Windows sí.</value></data>
+  <data name="CaptureLater" xml:space="preserve"><value>Más tarde</value></data>
+  <data name="CaptureAllow" xml:space="preserve"><value>Permitir siempre</value></data>
+  <data name="CaptureClose" xml:space="preserve"><value>Cerrar la aplicación</value></data>
+  <data name="CapturePrivacy" xml:space="preserve"><value>Configuración de privacidad</value></data>
+  <data name="CaptureCloseConfirm" xml:space="preserve"><value>¿Cerrar {0}? Se perderá el trabajo sin guardar. Procesos que se finalizarán: {1}</value></data>
+  <data name="CaptureClosed" xml:space="preserve"><value>La aplicación se ha cerrado.</value></data>
+  <data name="CaptureNotRunning" xml:space="preserve"><value>La aplicación ya no se ejecuta, o Windows no permitió a WinSight identificarla. No se hizo nada.</value></data>
+  <data name="CapturePartlyClosed" xml:space="preserve"><value>Solo se cerró una parte de la aplicación. Compruébelo en el Administrador de tareas.</value></data>
+  <data name="CaptureSettingsFailed" xml:space="preserve"><value>No se pudo abrir la configuración de Windows.</value></data>
 </root>

@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 
 using WinSight.Application;
+using WinSight.AvMonitor;
 using WinSight.Ransomware;
 using WinSight.Response;
 
@@ -13,6 +14,9 @@ public partial class MainWindow
     private readonly RansomwareWaveGate _ransomwareWaves = new();
     private readonly CancellationTokenSource _suspectSearch = new();
     private RansomwareWindow? _ransomwareWindow;
+    private readonly CaptureDecision _captureDecision = new();
+    private readonly CaptureWindowGate _captureGate = new();
+    private readonly List<CaptureWindow> _captureWindows = [];
 
     /// <summary>
     /// Opens one window for a wave of detections, after looking for the program for up to a second. The
@@ -82,6 +86,32 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>Opens the camera or microphone window, unless this application was just answered.</summary>
+    private void OfferCaptureDecision(DeviceUsage usage, CaptureDeviceAlert alert)
+    {
+        if (!_captureGate.TryOpen(usage, DateTimeOffset.UtcNow))
+        {
+            return;
+        }
+        try
+        {
+            var window = new CaptureWindow(usage, alert, _captureDecision);
+            window.Closed += (_, _) =>
+            {
+                _captureWindows.Remove(window);
+                _captureGate.Closed(usage, DateTimeOffset.UtcNow);
+            };
+            _captureWindows.Add(window);
+            window.Show();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException
+                                     or UnauthorizedAccessException or System.Windows.Markup.XamlParseException)
+        {
+            // The notification and the journal already carry the detection.
+            _captureGate.Closed(usage, DateTimeOffset.UtcNow);
+        }
+    }
+
     /// <summary>False when the user chose to stay because a program would be left frozen.</summary>
     private bool ConfirmExitWithSuspendedPrograms()
     {
@@ -98,5 +128,9 @@ public partial class MainWindow
     {
         _suspectSearch.Cancel();
         _ransomwareWindow?.ForceClose();
+        foreach (var window in _captureWindows.ToList())
+        {
+            window.Close();
+        }
     }
 }

@@ -750,4 +750,19 @@
   <data name="RansomwareExitSuspended" xml:space="preserve"><value>A program is still suspended and will stay frozen after WinSight exits: {0}. Exit anyway?</value></data>
   <data name="RansomwareMoreDetections" xml:space="preserve"><value>More files touched since this window opened: {0}</value></data>
   <data name="AlertKindSuspects" xml:space="preserve"><value>programs that may be responsible</value></data>
+  <data name="CaptureWindowTitle" xml:space="preserve"><value>WinSight — camera or microphone in use</value></data>
+  <data name="CaptureHeadingWebcam" xml:space="preserve"><value>An application is using the camera</value></data>
+  <data name="CaptureHeadingMicrophone" xml:space="preserve"><value>An application is using the microphone</value></data>
+  <data name="CaptureAllowHint" xml:space="preserve"><value>Always allow: WinSight no longer shows this application for this device. It stays in the alert journal.</value></data>
+  <data name="CaptureBrowserNote" xml:space="preserve"><value>This is a browser: Always allow covers every website opened in it.</value></data>
+  <data name="CaptureCloseHint" xml:space="preserve"><value>Closing the application does not keep it from using the device again later. Windows privacy settings do.</value></data>
+  <data name="CaptureLater" xml:space="preserve"><value>Later</value></data>
+  <data name="CaptureAllow" xml:space="preserve"><value>Always allow</value></data>
+  <data name="CaptureClose" xml:space="preserve"><value>Close the application</value></data>
+  <data name="CapturePrivacy" xml:space="preserve"><value>Windows privacy settings</value></data>
+  <data name="CaptureCloseConfirm" xml:space="preserve"><value>Close {0}? Unsaved work is lost. Processes that will be ended: {1}</value></data>
+  <data name="CaptureClosed" xml:space="preserve"><value>The application was closed.</value></data>
+  <data name="CaptureNotRunning" xml:space="preserve"><value>The application is no longer running, or Windows did not let WinSight identify it. Nothing was done.</value></data>
+  <data name="CapturePartlyClosed" xml:space="preserve"><value>Only part of the application was closed. Check it in Task Manager.</value></data>
+  <data name="CaptureSettingsFailed" xml:space="preserve"><value>Windows settings could not be opened.</value></data>
 </root>

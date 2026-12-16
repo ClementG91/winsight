@@ -146,13 +146,15 @@ public partial class MainWindow
         var usage = e.Usage;
         // On this detection thread, not the UI thread: naming the process enumerates them all. The
         // composer never throws for a failed lookup, so the alert below always goes out.
-        var composed = _avAlerts.Compose(e, DateTimeOffset.Now);
+        var allowedBy = e.Kind == AvEventKind.Activated ? _captureDecision.SuppressingRule(usage) : null;
+        var composed = _avAlerts.Compose(e, DateTimeOffset.Now, allowedBy);
         // Journal before the balloon, for the same reason as every other detection: Windows may drop
         // the balloon and a detection that leaves no trace is indistinguishable from no detection.
         var alert = composed.Journal;
         _ = AlertJournal.TryAppend(alert); // a failed write is counted and shown in protection health
 
-        if (e.Kind != AvEventKind.Activated)
+        // An allowed application stays in the journal, which names the rule that kept it off the screen.
+        if (e.Kind != AvEventKind.Activated || allowedBy is not null)
         {
             return;
         }
@@ -182,6 +184,7 @@ public partial class MainWindow
                 $"{UntrustedDisplayText.Neutralize(composed.AppLabel)} — {message}"
                     + $"{Environment.NewLine}{UntrustedDisplayText.Neutralize(process)}",
                 Forms.ToolTipIcon.Warning);
+            OfferCaptureDecision(usage, composed);
         });
     }
 

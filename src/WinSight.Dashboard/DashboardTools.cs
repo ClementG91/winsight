@@ -5,6 +5,7 @@ public enum DashboardWindowsAction
     None,
     StartupApps,
     Privacy,
+    MicrophonePrivacy,
     Network,
     NetworkSettings,
     Firewall,

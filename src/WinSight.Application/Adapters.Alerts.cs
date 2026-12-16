@@ -91,6 +91,7 @@ public static partial class Adapters
             fields["appName"] = parts.AppName;
             fields["processes"] = parts.Processes;
             fields["noProcess"] = parts.NoProcess;
+            fields["allowedByRule"] = parts.AllowedBy;
         }
         return fields;
     }

@@ -6,7 +6,7 @@
         Icon="Assets/winsight-logo.png" Width="620" SizeToContent="Height"
         MinWidth="560" ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen" Background="#F8FAFC"
-        Topmost="True" ShowInTaskbar="True">
+        Topmost="True" ShowInTaskbar="True" ShowActivated="False">
     <StackPanel Margin="24">
         <TextBlock x:Name="HeadingText" FontSize="20" FontWeight="SemiBold" Foreground="#991B1B" TextWrapping="Wrap" />
         <TextBlock x:Name="FolderText" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="#0F172A" />
