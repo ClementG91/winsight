@@ -258,6 +258,9 @@
                                     Margin="{StaticResource ButtonGutterMargin}"
                                     Content="{Binding [FirewallEnableEnforcement], Source={x:Static local:LocalizationManager.Instance}}"
                                     Click="FirewallEnableEnforcementButton_Click" />
+                            <Button x:Name="FirewallAskButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
+                                    Content="{Binding [FirewallAskStart], Source={x:Static local:LocalizationManager.Instance}}"
+                                    Click="FirewallAskButton_Click" />
                             <Button x:Name="FirewallEmergencyButton" Style="{StaticResource DangerButton}"
                                     Margin="{StaticResource ButtonGutterMargin}"
                                     Content="{Binding [FirewallEmergencyDisable], Source={x:Static local:LocalizationManager.Instance}}"

@@ -147,6 +147,7 @@ public partial class MainWindow : Window, IDisposable
     {
         CrashReporter.Recovered += OnRecoveredFromUiError;
         StartGuardian();
+        StartAskPolling();
     }
 
     /// <summary>

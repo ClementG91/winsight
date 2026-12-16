@@ -649,6 +649,14 @@ public static class DashboardFindingPresenter
         {
             "policy" => OutboundFirewallPolicy(item, text),
             "pending" => OutboundFirewallPending(item, text),
+            "prompt" => new FindingPresentation(
+                Field(item, "path") ?? item.Title,
+                text.Format("FirewallPromptRow", Field(item, "remote") ?? item.Detail, Field(item, "attempts") ?? "1")),
+            "temporary" => new FindingPresentation(
+                Field(item, "path") ?? item.Title,
+                text[Field(item, "action") == nameof(OutboundAction.Allow)
+                    ? "FirewallTemporaryAllowRow"
+                    : "FirewallTemporaryBlockRow"]),
             "status" => OutboundFirewallStatus(item, text),
             _ => new FindingPresentation(item.Title, item.Detail),
         };
@@ -697,6 +705,14 @@ public static class DashboardFindingPresenter
             && unrecorded > 0)
         {
             detail = $"{detail} {text.Format("OutboundFirewallObservationGaps", unrecorded)}";
+        }
+        if (WinSight.Application.FirewallControlPresenter.AskMessageKey(Field(item, "ask")) is { } ask)
+        {
+            detail = $"{detail} {text[ask]}";
+        }
+        if (Field(item, "unshown") is { } unshown and not "0")
+        {
+            detail = $"{detail} {text.Format("FirewallAskUnshown", unshown)}";
         }
         return new FindingPresentation(text["OutboundFirewallServiceTitle"], detail);
     }

@@ -1,0 +1,40 @@
+<Window x:Class="WinSight.Dashboard.FirewallPromptWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:WinSight.Dashboard"
+        Title="{Binding [FirewallPromptTitle], Source={x:Static local:LocalizationManager.Instance}}"
+        Icon="Assets/winsight-logo.png" Width="620" SizeToContent="Height"
+        MinWidth="560" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" Background="#F8FAFC"
+        Topmost="True" ShowInTaskbar="True" ShowActivated="False">
+    <StackPanel Margin="24">
+        <TextBlock x:Name="HeadingText" FontSize="20" FontWeight="SemiBold" Foreground="#0F172A" TextWrapping="Wrap" />
+        <TextBlock x:Name="PathText" Margin="0,10,0,0" FontSize="12" TextWrapping="Wrap" Foreground="#475569" />
+        <TextBlock x:Name="RemoteText" Margin="0,2,0,0" FontSize="12" TextWrapping="Wrap" Foreground="#475569" />
+
+        <TextBlock x:Name="FirstAttemptText" Margin="0,14,0,0" TextWrapping="Wrap" Foreground="#92400E" FontWeight="SemiBold"
+                   Text="{Binding [FirewallPromptFirstAttempt], Source={x:Static local:LocalizationManager.Instance}}" />
+        <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#475569"
+                   Text="{Binding [FirewallPromptHint], Source={x:Static local:LocalizationManager.Instance}}" />
+
+        <Border x:Name="StatusPanel" Margin="0,12,0,0" Padding="12,9" CornerRadius="8"
+                Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" Visibility="Collapsed">
+            <TextBlock x:Name="StatusText" Foreground="#1E3A8A" FontWeight="SemiBold" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Assertive" />
+        </Border>
+
+        <!-- Enter and Escape both keep the block: no keystroke may let an application out by accident. -->
+        <Button x:Name="KeepButton" Margin="0,20,0,0" IsDefault="True" IsCancel="True" Click="KeepButton_Click"
+                Content="{Binding [FirewallPromptKeep], Source={x:Static local:LocalizationManager.Instance}}" />
+        <UniformGrid x:Name="AnswerButtons" Columns="2" Margin="-4,8,-4,0">
+            <Button x:Name="AllowOnceButton" Margin="4" Click="AllowOnceButton_Click"
+                    Content="{Binding [FirewallPromptAllowOnce], Source={x:Static local:LocalizationManager.Instance}}" />
+            <Button x:Name="AllowAlwaysButton" Margin="4" Click="AllowAlwaysButton_Click"
+                    Content="{Binding [FirewallPromptAllowAlways], Source={x:Static local:LocalizationManager.Instance}}" />
+            <Button x:Name="BlockOnceButton" Margin="4" Click="BlockOnceButton_Click"
+                    Content="{Binding [FirewallPromptBlockOnce], Source={x:Static local:LocalizationManager.Instance}}" />
+            <Button x:Name="BlockAlwaysButton" Margin="4" Click="BlockAlwaysButton_Click"
+                    Content="{Binding [FirewallPromptBlockAlways], Source={x:Static local:LocalizationManager.Instance}}" />
+        </UniformGrid>
+    </StackPanel>
+</Window>

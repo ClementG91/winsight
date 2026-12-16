@@ -762,4 +762,40 @@
   <data name="CaptureNotRunning" xml:space="preserve"><value>La aplicación ya no se ejecuta, o Windows no permitió a WinSight identificarla. No se hizo nada.</value></data>
   <data name="CapturePartlyClosed" xml:space="preserve"><value>Solo se cerró una parte de la aplicación. Compruébelo en el Administrador de tareas.</value></data>
   <data name="CaptureSettingsFailed" xml:space="preserve"><value>No se pudo abrir la configuración de Windows.</value></data>
+  <data name="FirewallAskStart" xml:space="preserve"><value>Preguntar por apps desconocidas…</value></data>
+  <data name="FirewallAskStop" xml:space="preserve"><value>Dejar de preguntar</value></data>
+  <data name="FirewallAskStarted" xml:space="preserve"><value>WinSight bloquea ahora las aplicaciones sin regla y le pregunta. Deje el panel en ejecución: sin él, vuelven a permitirse.</value></data>
+  <data name="FirewallAskStopped" xml:space="preserve"><value>WinSight ya no pregunta. Las aplicaciones sin regla se permiten; las que bloqueó siguen bloqueadas.</value></data>
+  <data name="FirewallAskActive" xml:space="preserve"><value>Las aplicaciones sin regla se bloquean hasta que responda.</value></data>
+  <data name="FirewallAskStarting" xml:space="preserve"><value>La pregunta se está iniciando; las aplicaciones sin regla aún se permiten.</value></data>
+  <data name="FirewallAskPausedNobody" xml:space="preserve"><value>La pregunta está en pausa: no había ningún panel abierto para responder, así que las aplicaciones sin regla se permiten.</value></data>
+  <data name="FirewallAskPausedNotReported" xml:space="preserve"><value>La pregunta está en pausa: Windows no informa de las conexiones bloqueadas, así que las aplicaciones sin regla se permiten.</value></data>
+  <data name="FirewallAskPausedNotExact" xml:space="preserve"><value>La pregunta está en pausa: no se pudo confirmar que los filtros de Windows sean los que instaló WinSight. Las aplicaciones sin regla se permiten hasta que detenga la pregunta y la inicie de nuevo.</value></data>
+  <data name="FirewallAskUnshown" xml:space="preserve"><value>Conexiones bloqueadas sin pregunta (ruta no utilizable o demasiadas a la vez): {0}.</value></data>
+  <data name="FirewallAskTitle" xml:space="preserve"><value>Preguntar cuando una aplicación desconocida se conecta</value></data>
+  <data name="FirewallAskExplain" xml:space="preserve"><value>Las aplicaciones sin regla se bloquearán y una ventana le preguntará qué hacer. El primer intento siempre falla: si permite la aplicación, vuelva a intentarlo en ella. Sus reglas se conservan y el filtrado se activa.</value></data>
+  <data name="FirewallAskLimits" xml:space="preserve"><value>Nunca se pregunta por Windows (servicios del sistema, actualizaciones, direcciones de red). Si el panel se cierra durante 30 segundos, las aplicaciones desconocidas vuelven a permitirse para que el equipo nunca quede sin conexión. Se vuelve a preguntar por una aplicación que cambia de carpeta en cada actualización.</value></data>
+  <data name="FirewallAskLoading" xml:space="preserve"><value>Leyendo las aplicaciones ya vistas…</value></data>
+  <data name="FirewallAskSeen" xml:space="preserve"><value>Ya vistas usando la red. Marque las que se permitirán siempre; se le preguntará por las demás.</value></data>
+  <data name="FirewallAskNoneSeen" xml:space="preserve"><value>Todavía no se ha visto ninguna aplicación sin regla usando la red.</value></data>
+  <data name="FirewallAskAll" xml:space="preserve"><value>Todas</value></data>
+  <data name="FirewallAskCancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="FirewallAskConfirm" xml:space="preserve"><value>Empezar a preguntar</value></data>
+  <data name="FirewallPromptTitle" xml:space="preserve"><value>WinSight — conexión bloqueada</value></data>
+  <data name="FirewallPromptHeading" xml:space="preserve"><value>{0} intentó conectarse y fue bloqueada</value></data>
+  <data name="FirewallPromptRow" xml:space="preserve"><value>Bloqueada, a la espera de su respuesta. Destino: {0}. Intentos: {1}.</value></data>
+  <data name="FirewallPromptFirstAttempt" xml:space="preserve"><value>Este intento ya falló. Si permite la aplicación, vuelva a intentarlo en ella.</value></data>
+  <data name="FirewallPromptHint" xml:space="preserve"><value>Hasta el reinicio: se olvida cuando se reinicia el servicio de firewall o Windows. Siempre: se guarda como regla y Windows pide un administrador.</value></data>
+  <data name="FirewallPromptKeep" xml:space="preserve"><value>Mantener bloqueada, decidir después</value></data>
+  <data name="FirewallPromptClose" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="FirewallPromptAllowOnce" xml:space="preserve"><value>Permitir hasta el reinicio</value></data>
+  <data name="FirewallPromptAllowAlways" xml:space="preserve"><value>Permitir siempre</value></data>
+  <data name="FirewallPromptBlockOnce" xml:space="preserve"><value>Bloquear hasta el reinicio</value></data>
+  <data name="FirewallPromptBlockAlways" xml:space="preserve"><value>Bloquear siempre</value></data>
+  <data name="FirewallPromptAllowed" xml:space="preserve"><value>Permitida. Vuelva a intentarlo en la aplicación.</value></data>
+  <data name="FirewallPromptBlocked" xml:space="preserve"><value>Bloqueada. WinSight no volverá a preguntar por ella mientras esta respuesta se aplique.</value></data>
+  <data name="FirewallPromptNotApproved" xml:space="preserve"><value>No se cambió nada: se canceló o un administrador no lo aprobó.</value></data>
+  <data name="FirewallPromptGone" xml:space="preserve"><value>No se cambió nada: el servicio de firewall ya no tiene esta pregunta o rechazó la respuesta.</value></data>
+  <data name="FirewallTemporaryAllowRow" xml:space="preserve"><value>Permitida hasta que se reinicie el servicio de firewall</value></data>
+  <data name="FirewallTemporaryBlockRow" xml:space="preserve"><value>Bloqueada hasta que se reinicie el servicio de firewall</value></data>
 </root>

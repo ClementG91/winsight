@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Threading;
 
+using WinSight.Application;
+
 namespace WinSight.Dashboard;
 
 public partial class App : System.Windows.Application
@@ -26,6 +28,16 @@ public partial class App : System.Windows.Application
         if (languageIndex >= 0 && languageIndex + 1 < e.Args.Length)
         {
             LocalizationManager.Instance.SetCulture(e.Args[languageIndex + 1]);
+        }
+
+        if (FirewallElevation.IsRequest(e.Args))
+        {
+            // Started by the dashboard through the Windows administrator prompt, for one firewall
+            // change: no monitors, no tray icon, and the process ends with the answer.
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            _ = FirewallElevation.RunAsync(e.Args, FirewallServiceAdapter.CreateGateway(),
+                result => Shutdown(FirewallElevation.ToExitCode(result)));
+            return;
         }
 
         var startup = DashboardStartupPolicy.FromArguments(e.Args);

@@ -42,7 +42,7 @@ public sealed class ResponseIsNotReachableFromMcpTests
         ["WinSight.Application.CaptureDecision"] = ["Allow", "Close"],
         ["WinSight.Application.RansomwareIncident"] = ["Suspend", "Resume", "Terminate"],
         ["WinSight.Application.SignInStartup"] = ["TryEnable", "TryDisable"],
-        ["WinSight.Application.FirewallServiceGateway"] = ["MutateAsync"],
+        ["WinSight.Application.FirewallServiceGateway"] = ["MutateAsync", "GetAskAsync", "AnswerAsync", "EnableAskAsync", "DisableAskAsync"],
         ["WinSight.Application.Adapters"] = ["RespondToProcess", "RestoreBlocked", "RevokeRule"],
         ["WinSight.Firewall.FirewallPolicyStore"] = ["SaveAsync"],
         ["WinSight.Firewall.FirewallRequestDispatcher"] = ["DispatchAsync"],

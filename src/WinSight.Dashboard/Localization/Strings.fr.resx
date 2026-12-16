@@ -762,4 +762,40 @@
   <data name="CaptureNotRunning" xml:space="preserve"><value>L'application n'est plus lancée, ou Windows n'a pas laissé WinSight l'identifier. Rien n'a été fait.</value></data>
   <data name="CapturePartlyClosed" xml:space="preserve"><value>Une partie seulement de l'application a été fermée. Vérifiez dans le Gestionnaire des tâches.</value></data>
   <data name="CaptureSettingsFailed" xml:space="preserve"><value>Les réglages de Windows n'ont pas pu s'ouvrir.</value></data>
+  <data name="FirewallAskStart" xml:space="preserve"><value>Demander pour les applis inconnues…</value></data>
+  <data name="FirewallAskStop" xml:space="preserve"><value>Ne plus demander</value></data>
+  <data name="FirewallAskStarted" xml:space="preserve"><value>WinSight bloque maintenant les applications sans règle et vous demande. Laissez le tableau de bord ouvert : sans lui, elles sont de nouveau autorisées.</value></data>
+  <data name="FirewallAskStopped" xml:space="preserve"><value>WinSight ne demande plus. Les applications sans règle sont autorisées ; celles que vous avez bloquées le restent.</value></data>
+  <data name="FirewallAskActive" xml:space="preserve"><value>Les applications sans règle sont bloquées jusqu’à votre réponse.</value></data>
+  <data name="FirewallAskStarting" xml:space="preserve"><value>La demande démarre ; les applications sans règle sont encore autorisées.</value></data>
+  <data name="FirewallAskPausedNobody" xml:space="preserve"><value>La demande est en pause : aucun tableau de bord n’était ouvert pour répondre, les applications sans règle sont donc autorisées.</value></data>
+  <data name="FirewallAskPausedNotReported" xml:space="preserve"><value>La demande est en pause : Windows ne signale pas les connexions bloquées, les applications sans règle sont donc autorisées.</value></data>
+  <data name="FirewallAskPausedNotExact" xml:space="preserve"><value>La demande est en pause : impossible de confirmer que les filtres de Windows sont ceux que WinSight a installés. Les applications sans règle sont autorisées jusqu’à ce que vous arrêtiez puis relanciez la demande.</value></data>
+  <data name="FirewallAskUnshown" xml:space="preserve"><value>Connexions bloquées sans question (chemin inutilisable, ou trop nombreuses à la fois) : {0}.</value></data>
+  <data name="FirewallAskTitle" xml:space="preserve"><value>Demander quand une application inconnue se connecte</value></data>
+  <data name="FirewallAskExplain" xml:space="preserve"><value>Les applications sans règle seront bloquées et une fenêtre vous demandera quoi faire. La première tentative échoue toujours : si vous autorisez l’application, réessayez dans celle-ci. Vos règles existantes sont conservées et le filtrage est activé.</value></data>
+  <data name="FirewallAskLimits" xml:space="preserve"><value>Windows lui-même ne fait jamais l’objet d’une question (services système, mises à jour, adresses réseau). Si le tableau de bord est fermé pendant 30 secondes, les applications inconnues sont de nouveau autorisées pour que l’ordinateur ne reste jamais hors ligne. Une application qui change de dossier à chaque mise à jour donne lieu à une nouvelle question.</value></data>
+  <data name="FirewallAskLoading" xml:space="preserve"><value>Lecture des applications déjà vues…</value></data>
+  <data name="FirewallAskSeen" xml:space="preserve"><value>Déjà vues en train d’utiliser le réseau. Cochez celles à toujours autoriser ; une question sera posée pour les autres.</value></data>
+  <data name="FirewallAskNoneSeen" xml:space="preserve"><value>Aucune application sans règle n’a encore été vue en train d’utiliser le réseau.</value></data>
+  <data name="FirewallAskAll" xml:space="preserve"><value>Toutes</value></data>
+  <data name="FirewallAskCancel" xml:space="preserve"><value>Annuler</value></data>
+  <data name="FirewallAskConfirm" xml:space="preserve"><value>Commencer à demander</value></data>
+  <data name="FirewallPromptTitle" xml:space="preserve"><value>WinSight — connexion bloquée</value></data>
+  <data name="FirewallPromptHeading" xml:space="preserve"><value>{0} a tenté de se connecter et a été bloquée</value></data>
+  <data name="FirewallPromptRow" xml:space="preserve"><value>Bloquée, en attente de votre réponse. Destination : {0}. Tentatives : {1}.</value></data>
+  <data name="FirewallPromptFirstAttempt" xml:space="preserve"><value>Cette tentative a déjà échoué. Si vous autorisez l’application, réessayez dans celle-ci.</value></data>
+  <data name="FirewallPromptHint" xml:space="preserve"><value>Jusqu’au redémarrage : oublié quand le service pare-feu ou Windows redémarre. Toujours : enregistré comme règle, et Windows demande un administrateur.</value></data>
+  <data name="FirewallPromptKeep" xml:space="preserve"><value>Laisser bloquée, décider plus tard</value></data>
+  <data name="FirewallPromptClose" xml:space="preserve"><value>Fermer</value></data>
+  <data name="FirewallPromptAllowOnce" xml:space="preserve"><value>Autoriser jusqu’au redémarrage</value></data>
+  <data name="FirewallPromptAllowAlways" xml:space="preserve"><value>Toujours autoriser</value></data>
+  <data name="FirewallPromptBlockOnce" xml:space="preserve"><value>Bloquer jusqu’au redémarrage</value></data>
+  <data name="FirewallPromptBlockAlways" xml:space="preserve"><value>Toujours bloquer</value></data>
+  <data name="FirewallPromptAllowed" xml:space="preserve"><value>Autorisée. Réessayez dans l’application.</value></data>
+  <data name="FirewallPromptBlocked" xml:space="preserve"><value>Bloquée. WinSight ne demandera plus rien à son sujet tant que cette réponse s’applique.</value></data>
+  <data name="FirewallPromptNotApproved" xml:space="preserve"><value>Rien n’a été modifié : l’action a été annulée, ou un administrateur ne l’a pas approuvée.</value></data>
+  <data name="FirewallPromptGone" xml:space="preserve"><value>Rien n’a été modifié : le service pare-feu n’a plus cette question, ou a refusé la réponse.</value></data>
+  <data name="FirewallTemporaryAllowRow" xml:space="preserve"><value>Autorisée jusqu’au redémarrage du service pare-feu</value></data>
+  <data name="FirewallTemporaryBlockRow" xml:space="preserve"><value>Bloquée jusqu’au redémarrage du service pare-feu</value></data>
 </root>

@@ -127,6 +127,7 @@ public partial class MainWindow
     private void CloseDecisionWindows()
     {
         _suspectSearch.Cancel();
+        StopAskPolling();
         _ransomwareWindow?.ForceClose();
         foreach (var window in _captureWindows.ToList())
         {
