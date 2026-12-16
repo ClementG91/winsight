@@ -1,3 +1,23 @@
+## Unreleased
+
+### Fixed
+
+- **A camera that was removed could stay "in use".** When a camera disappeared while an app streamed from it,
+  `av --watch` and the dashboard kept showing that use, often until the app was closed. WinSight now asks
+  Windows whether the camera still exists.
+- **A camera or microphone already in use when monitoring starts is now announced**, as a use in progress.
+  Before, it could pass without an alert.
+- A one-shot `av` run at the moment a camera starts no longer stops at the first report, which comes just
+  before the one that says the camera is streaming.
+- **An elevated launch no longer announces protected scheduled tasks as new each time.** Without administrator
+  rights the Task Scheduler hides some tasks without saying so; Guardian took them for removed and announced
+  them all again at the next elevated launch. An unelevated scan now says its list of tasks is partial. The
+  first elevated launch after this update can still announce them once.
+
+### Documentation
+
+- A microphone captured in exclusive mode is seen live; the documentation said it was not.
+
 ## 0.17.1 - 2026-12-15
 
 ### Fixed

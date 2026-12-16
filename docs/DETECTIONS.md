@@ -173,8 +173,10 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
   camera activity monitor. A one-shot `av` waits up to 1.5 s for that monitor's first report, which names a
   camera already streaming and its process; with no camera in use none arrives. The 1.5 s is a measured
   heuristic, not a guarantee: a report later than that is missed by a one-shot `av`, though `av --watch`
-  and the dashboard see it. A microphone captured in exclusive mode has no shared-mode session and is
-  seen only through the consent store, where Windows still writes it. A camera use is named after the
+  and the dashboard see it. A report of a camera held but not streaming is given another 250 ms, because a
+  camera being started is reported that way first. A camera that no longer exists is not in use, even when
+  Windows sends no closing report and the app stays open. A device already in use when `av --watch` or the
+  dashboard starts is announced from the live sources as a use in progress. A camera use is named after the
   process that was capturing when the report arrived, bound to its start time: if that process has gone
   and its pid belongs to another, the use is dropped; if its identity cannot be confirmed, it is shown as
   an unidentified process. What has been checked by hand is in
@@ -237,6 +239,10 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
 - **A COM-handler scheduled task whose CLSID resolves to no file is counted, not reported.** Windows
   ships such tasks; reporting the bare GUID would flag them everywhere. They appear in the
   unreadable-locations count instead.
+- **Without administrator rights, the list of scheduled tasks is partial.** The Task Scheduler leaves out
+  the tasks the account may not read, without saying so. An unelevated scan therefore always counts
+  scheduled tasks as partly unreadable, and Guardian does not take a task missing from it as removed. A
+  task removed and registered again unchanged is announced again only if an elevated scan saw it missing.
 - **The ransomware burst heuristic has no process attribution and no allowlist.** It counts
   distinct files touched in a sliding window - twelve in three seconds - so a deliberate bulk
   operation by the operator (emptying a folder, a batch rename, a large archive extraction, a
