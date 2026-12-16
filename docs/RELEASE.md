@@ -231,7 +231,7 @@ validation records remain bound to their original commits.
   GitHub Actions, the app branch protection requires them from. A check with one of these names from another
   app does not count, and a list that is not whole is not judged
 - [ ] Validation records in `docs/validation/` still bind to reachable commits
-- [ ] `production_ready` statement in `docs/PRODUCTION_READINESS.md` reflects reality
+- [ ] The status and release tables in `docs/PRODUCTION_READINESS.md` reflect reality, failures included
 - [ ] Tag pushed; `release.yml` green on both architectures
 - [ ] `REQUIRE_SIGNED_RELEASE` explicitly matches the documented signed or unsigned policy
 - [ ] Downloaded assets verified with the four checks above

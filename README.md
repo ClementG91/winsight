@@ -168,7 +168,7 @@ ZIPs are published for both architectures.
 The primary qualification scope is **Windows 11 x64**, within Microsoft's supported .NET 10 OS
 lifecycle. The API target `windows10.0.19041.0` is a build contract, not Windows 10 qualification.
 Windows 10 compatibility and privileged Arm64 runtime remain unqualified; see the
-[dated support and validation matrix](docs/validation/2026-10-03-readiness-remediation.md).
+[Windows baseline](docs/INSTALLATION.md#windows-qualification-baseline).
 
 Two consequences of that default, stated here rather than left to be discovered:
 
@@ -248,49 +248,23 @@ yourself: [`docs/CODE_SIGNING.md`](docs/CODE_SIGNING.md).
 
 ## Production readiness
 
-In 0.17.1, Guardian queues decisions individually when it cannot save an alert.
-The [qualification history](docs/PRODUCTION_READINESS.md) distinguishes test builds
-from the files available to download.
-
 | Target | Status |
 |---|---|
-| **Windows 11 x64** | **The published v0.17.1 files passed the full campaign on 2026-12-15.** 32/32 single-VM checks and the separate network check passed, including the upgrades from v0.17.0 and v0.16.5 and the Guardian alert on a full disk. See the [v0.17.1 record](docs/validation/2026-12-15-v0.17.1-x64-published-qualification.md) and [version history](docs/PRODUCTION_READINESS.md). Distribution remains unsigned. |
-| **Arm64 (native)** | Build, tests, packaging and installer are delegated to native Arm64 CI; privileged runtime remains a VM gate; **product readiness not established** |
+| **Windows 11 x64** | **The published v0.17.1 files passed the full campaign on 2026-12-15.** 32/32 single-VM checks and the separate network check passed, including the upgrades from v0.17.0 and v0.16.5 and the Guardian alert on a full disk. See the [v0.17.1 record](docs/validation/2026-12-15-v0.17.1-x64-published-qualification.md). |
+| **Arm64 (native)** | Build, tests, packaging and installer run on native Arm64 CI. The privileged firewall behaviour has not been qualified: **product readiness is not established.** |
 
-> **CodeQL runs through GitHub's default setup, not a workflow in this repository.** The run IDs
-> above are real, but nothing under `.github/workflows/` configures the analysis, so it cannot be
-> audited from a clone and does not run on forks.
+CI cannot exercise the privileged parts, so the published files of a release are tested again on
+disposable Windows 11 x64 machines: installation and upgrade, firewall and service, hostile paths,
+local and network access to the service, Guardian, and clean removal. **Results are published whether
+they pass or fail**: v0.17.0 failed three checks and v0.16.4 failed two, and some versions were never
+tested this way.
 
-The privileged behaviour CI cannot reach has historical evidence from clean x64 VMs; the local
-v0.14.0 rehearsals are bound to their commits and local artifact hashes, not CI-built binaries:
+What each release is qualified for, and what is not proven yet, is in
+[`docs/PRODUCTION_READINESS.md`](docs/PRODUCTION_READINESS.md). The detailed records are in
+[`docs/validation/`](docs/validation/README.md).
 
-| Gate | Result | Record |
-|---|---|---|
-| Published v0.17.1 x64, pinned launcher and protected verifier | 32/32 single-VM gates PASS including gates 05, 16 and 19; network 7/7 control, 5/5 observer; provenance 12/12 for each run | [record](docs/validation/2026-12-15-v0.17.1-x64-published-qualification.md) |
-| Published v0.17.0 x64, authenticated launcher and protected verifier | **FAIL**: 29/32 single-VM gates, gates 05, 16 and 19 failed; network 7/7 control, 5/5 observer; provenance 12/12 for each run | [record](docs/validation/2026-12-13-v0.17.0-x64-published-qualification.md) |
-| Published v0.16.2 x64, authenticated launcher and protected verifier | 32/32 single-VM gates PASS including gate 19 (Guardian on a full disk); network 7/7 control, 5/5 observer; provenance 12/12 for each run | [record](docs/validation/2026-12-11-v0.16.2-x64-published-qualification.md) |
-| v0.16.2 code without E3, x64 campaign on the CI artifact of `80fefce` | 31/31 single-VM gates PASS, then gate 19 (Guardian on a full disk) PASS after a harness fix; network gate not run; provenance 12/12 for each run | [record](docs/validation/2026-12-10-v0.16.2-x64-qualification-80fefce.md) |
-| v0.16.1 product code, full x64 campaign (local unsigned build of `006503a`) | 32 distinct gates PASS across three runs (gate 33 rerun after a harness fix); network 7/7 control, 5/5 observer; provenance 12/12 for each run | [record](docs/validation/2026-12-07-v0.16.1-x64-qualification-006503a.md) |
-| Published v0.14.2 x64, authenticated launcher and protected verifier | 32 distinct gates PASS; network 10/10; four proof sets 12/12 | [record](docs/validation/2026-09-28-v0.14.2-x64-qualification.md) |
-| v0.14.0 product code, full x64 campaign with the rebuilt harness (local unsigned candidates) | 32 gates PASS, gate 36 10/10, post-run checks 11/11; host-startup provenance unverified (RB-01) | [record](docs/validation/2026-09-26-x64-qualification-fe953fe.md) |
-| Published v0.12.0 downloads, supply chain, x64 install/MCP/EN-FR-ES smoke and cleanup | PASS | [record](docs/validation/2026-09-01-v0.12.0-published-release.md) |
-| Historical v0.12.0 x64 installer, ETW, WFP/SCM, trust, local/Network IPC and cleanup | PASS | [record](docs/validation/2026-09-01-x64-qualification-dbaded1.md) |
-| WFP enforcement, SCM, rollback, per-app scoping | 25 checks, 0 failures | [record](docs/validation/2026-07-23-wfp-qualification-f0a3f16.md) |
-| Service-path trust, adversarial TOCTOU | 11 checks, 0 failures | [record](docs/validation/2026-07-23-trust-boundary-f84ac36.md) |
-| Multi-user IPC capability boundary | 7 checks, 0 failures | [record](docs/validation/2026-07-23-ipc-boundary-c9177cd.md) |
-| Historical v0.11.6 x64 ETW, WFP/SCM, trust, local/Network IPC, installer and cleanup | 19/19 ETW, 35/35 WFP, 13/13 trust, 7/7 local IPC, 7/7 Network Logon, 3/3 observer | [record](docs/validation/2026-08-23-x64-qualification-8486155.md) |
-| Exact dashboard settings layout, posture interpretation, installer and EN/FR/ES smoke | PASS | [record](docs/validation/2026-08-25-ui-windows-posture-3912d67.md) |
-
-Each record covers its named checks on its exact binaries. The 2026-09-26 record exercises the
-code corrected by the September audit, as local unsigned candidates subject to RB-01; the older records predate it. The 2026-08-23 campaign closed the
-former IPC-path, Network Logon and host-control gaps; the 2026-08-25 record
-qualifies only the changed dashboard/package surface and does not pretend to rerun those privileged
-gates. Native Arm64 privileged gates, x64-on-Arm64 identity and independent EN/FR/ES review remain
-open; the latter is recommended rather than a technical publication gate.
-Unsigned distribution is an accepted visible limitation, not a claim that signing has passed.
-
-The authoritative statement, with every limitation named:
-[`docs/PRODUCTION_READINESS.md`](docs/PRODUCTION_READINESS.md).
+> **CodeQL runs through GitHub's default setup, not a workflow in this repository.** Its configuration
+> cannot be audited from a clone, and it does not run on forks.
 
 ## Documentation
 
@@ -303,11 +277,10 @@ The authoritative statement, with every limitation named:
 | Security | [SECURITY.md](SECURITY.md), [THREAT_MODEL.md](docs/THREAT_MODEL.md) |
 | Privacy and code signing | [PRIVACY.md](PRIVACY.md), [CODE_SIGNING.md](docs/CODE_SIGNING.md) |
 | How it is built | [ARCHITECTURE.md](docs/ARCHITECTURE.md), [WFP_DESIGN.md](docs/WFP_DESIGN.md) |
-| Contributing code | [CODING_STANDARDS.md](docs/CODING_STANDARDS.md) |
+| Contributing code | [CONTRIBUTING.md](CONTRIBUTING.md), [CODING_STANDARDS.md](docs/CODING_STANDARDS.md) |
 | Releasing and verifying | [RELEASE.md](docs/RELEASE.md) |
-| Evidence | [validation/](docs/validation/README.md) |
-| Security and architecture audit (September 2026, in French) | [AUDIT.md](docs/AUDIT.md) |
-| Where it is going | [ROADMAP.md](docs/ROADMAP.md), [OBJECTIVE_SEE_IMPLEMENTATION_PLAN.md](docs/OBJECTIVE_SEE_IMPLEMENTATION_PLAN.md) |
+| Test results of each release | [PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md), [validation/](docs/validation/README.md) |
+| Where it is going | [ROADMAP.md](docs/ROADMAP.md) |
 
 ## Build from source
 

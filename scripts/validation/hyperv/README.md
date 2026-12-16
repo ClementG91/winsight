@@ -199,14 +199,33 @@ Resume verifies immutable candidate/harness/bootstrap/run receipts and reloads t
 mode. Forced-timeout receipts remain failures after Resume. Collection attempts both guest sides
 before automatic-only fixture cleanup through mounts actually acquired; successful sealing precedes
 checkpoint restoration. Partial or divergent destination files are preserved and refused, not overwritten.
-For exceptional isolated collection into a fresh protected evidence directory, use the
-[owner recovery procedure](../../../docs/validation/2026-10-04-readiness-operator.md#resume-after-an-interrupted-or-partial-network-collection).
-Do not restore checkpoints, restage disks or omit timeout receipts while evidence is pending.
+For exceptional collection into a fresh protected evidence directory, see
+[below](#collecting-into-a-new-evidence-directory). Do not restore checkpoints, restage disks or omit timeout receipts while evidence is pending.
 
 Any harness change needs a newly generated, independently authenticated launcher and the owner's
 elevated installation before stage/qualification, including automatic gate 36. Old runs qualify only
 their exact artifacts. Tray gate evidence identifies the actual exit route; forced cleanup does not
 prove graceful shutdown. Native self-tests/mock-boundary tests do not establish live Hyper-V results.
+
+### Collecting into a new evidence directory
+
+Use this only when the old directory holds a divergent or partly copied file, which Resume refuses to
+overwrite. The guest source is still on its transport disk. The runner request has no option for it:
+the installed, protected driver is called directly. Never run a script from the checkout elevated.
+
+1. Keep the same qualification root, VM root, candidate, harness and bootstrap paths, run name, VM and
+   checkpoint names, and credential mode.
+2. In a new elevated Windows PowerShell 5.1 console, import the installed `WinSightHyperV.psm1`, set
+   Administrators as the default owner, and create an evidence root that does not exist yet, under the
+   same qualification root, with `New-ProtectedDirectory -UsersRead`.
+3. Copy only these receipts from the old evidence root and check that the SHA-256 of each copy matches:
+   `network-state-<RunName>.json`, `network-started-<RunName>.json` and, if it exists,
+   `network-timeout-<RunName>.json`. Leaving out a timeout receipt would misrepresent a forced timeout.
+   Do not edit a receipt, and do not copy the conflicting run directory.
+4. Run the command from the protected log again with only `-EvidenceRoot` changed, and keep `-Resume`.
+   The credential mode comes from the receipt.
+5. Verify the new seal, without elevation, with the installed `Verify-QualificationProvenance.ps1`
+   before citing the result. A forced timeout remains a failure. Keep the old directory whole.
 
 ## Files
 

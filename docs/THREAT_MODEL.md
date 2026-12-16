@@ -297,12 +297,12 @@ that completely requires an OS policy that blocks outbound SMB/NTLM, not a user-
 
 ## Residual risk
 
-- **Architecture qualification remains asymmetric.** Published v0.14.2 passed the native-x64
-  campaign on 2026-09-28, including protected entry provenance. The October corrections require
-  qualification on their own bytes; disk-full/UI recovery, load/endurance and session trials remain
-  open in the [current matrix](validation/2026-10-03-readiness-remediation.md). Arm64 has native CI coverage for build,
-  tests, PE architecture, installer lifecycle and packaging, but its privileged runtime still needs
-  an elevated native VM. See [`docs/PRODUCTION_READINESS.md`](PRODUCTION_READINESS.md).
+- **Architecture qualification remains asymmetric.** Published v0.17.1 passed the native-x64 campaign
+  on 2026-12-15, including the origin of the test harness and Guardian on a full disk. Load, endurance
+  and multi-session trials have not been run; see
+  [what is not proven yet](PRODUCTION_READINESS.md#not-proven-yet). Arm64 has native CI coverage for
+  build, tests, PE architecture, installer lifecycle and packaging, but its privileged runtime still
+  needs an elevated native VM.
 - **v0.10.5 is historical, unsigned and not production-ready.** SignPath Foundation declined the
   free-program application on visibility grounds. That historical release is not promoted by the
   current candidate's evidence; unsigned distribution remains a visible accepted risk.

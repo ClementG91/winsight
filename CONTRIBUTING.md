@@ -6,8 +6,9 @@ Contributions of code, tests, docs, and bug reports are all welcome.
 ## Ground rules
 
 - **Read-only by default.** WinSight tools observe and report; they must never
-  silently modify or delete user data. Any future blocking/quarantine feature must be
-  explicit and opt-in.
+  silently modify or delete user data. Anything that changes the machine (a firewall rule,
+  a quarantine, ending a process) is started or confirmed by the user, and reversible where
+  Windows allows it.
 - **No telemetry.** The suite is local-only. Network calls (e.g. reputation lookups)
   must be opt-in and user-keyed.
 - **Transparency.** This is a security tool, code must be auditable. Prefer clear,
@@ -20,7 +21,7 @@ src/        tool libraries, shared application layer, CLI, WPF dashboard and MCP
 tests/      xUnit unit, integration, frontend and localization tests
 installer/  multilingual Inno Setup definition
 scripts/    dependency audit, packaging and installer validation
-docs/       architecture, installation, detection and Phase 2 safety contracts
+docs/       installation, detection, architecture, security and validation documents
 ```
 
 Tools are pure data producers; presentation lives in the `winsight` CLI via
@@ -69,12 +70,14 @@ published MCP tool remains read-only and non-destructive.
 - Native interop stays behind an interface with a managed fallback where practical.
 - Architecture-specific code needs native x64 and Arm64 coverage or a documented,
   fail-closed reason why it cannot run on one of them.
-- Installer changes must preserve least privilege, clean uninstall and the separation
-  between read-only Phase 1 functionality and disabled Phase 2 enforcement.
+- Installer changes must preserve least privilege and clean uninstall. Setup never installs the
+  firewall service: registering it stays a separate, explicit administrator action.
 - MCP tools must remain local-stdio, bounded and read-only. New evidence fields need
   an explicit privacy review; never expose a mutation tool merely because a scanner
   can identify a Windows object.
-- Keep the Phase-1 lexicon: recognition / status / signal, never security theater.
+- Say what was observed and what could not be checked. Never overstate a protection.
+- Keep personal paths, machine and account names, and raw scan output out of code, tests,
+  documents and pull requests.
 
 ## Commit & PR process
 
