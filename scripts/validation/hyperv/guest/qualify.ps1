@@ -1842,6 +1842,22 @@ Invoke-Gate '36-ipc-network-logon' {
     }
 }
 
+# Measures what a future "ask before connecting" mode needs from Windows. Run only when a request names
+# it: it says nothing about the candidate, and Windows Update may be unavailable on a given network.
+Invoke-Gate '37-wfp-ask-measurement' {
+    $script = Join-Path $Source 'scripts\Measure-AskFirewall.ps1'
+    $report = Join-Path $Evidence 'ask-firewall.json'
+    $code = Invoke-Script 'ask-firewall.txt' $script @('-OutputPath', $report)
+    if (-not (Test-Path -LiteralPath $report)) { throw "No measurement report (exit $code): $(Tail 'ask-firewall.txt' 15)" }
+    $summary = (Get-Content -LiteralPath $report -Raw | ConvertFrom-Json).measurements |
+        ForEach-Object { "$($_.id) $($_.status) $($_.passed)/$($_.required)" }
+    $http = & $CurlExe -s -o NUL -w '%{http_code}' --max-time 20 https://example.com
+    if ($LASTEXITCODE -ne 0 -or $http -ne '200') { throw "No network after the measurement: curl exit=$LASTEXITCODE http=$http" }
+    if ($code -eq 2) { throw "NOT_RUN: $($summary -join '; ')" }
+    if ($code -ne 0) { throw "Measurement exit ${code}: $($summary -join '; ')" }
+    $summary
+}
+
 Invoke-Gate '99-residue' {
     & $ScExe query WinSightFirewall *> $null
     if ($LASTEXITCODE -ne 1060) { throw "Service still registered (sc exit $LASTEXITCODE)." }

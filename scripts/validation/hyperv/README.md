@@ -320,7 +320,8 @@ Failed gates can close safely but cannot produce a successful qualification verd
 
 Network success requires gates01/36/99 and the paired control to PASS with real UTC completion.
 Full qualification always includes01/99 and all explicitly requested gates; its default runs
-every protected guest gate except36, which needs the separate paired private-network campaign.
+every protected guest gate except36, which needs the separate paired private-network campaign,
+and37, a measurement of Windows for a future firewall mode that runs only when a request names it.
 NOT_RUN, unknown/missing mandatory results, refusals, timeouts and uncertain completion fail
 qualification. Collection refuses reparse points in every source ancestor before descendant
 reads and bounds examined entries, directory depth, bytes/files, traversal and refusal output.

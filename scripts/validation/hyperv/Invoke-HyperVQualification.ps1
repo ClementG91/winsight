@@ -20,7 +20,7 @@ param(
     [string]$Name = 'WinSight-Qualification-HV',
     [string]$Checkpoint = 'S0-hyperv-autorun',
     [string]$RunName = ('hv-run-' + [DateTime]::Now.ToString('yyyyMMdd-HHmm', [Globalization.CultureInfo]::InvariantCulture)),
-    # Gates to run (01 and99 mandatory). Empty = every gate except paired network gate36.
+    # Gates to run (01 and99 mandatory). Empty = every gate except paired network gate36 and measurement gate37.
     [string[]]$Gates = @(),
     [ValidateRange(1,20160)][int]$TimeoutMinutes = 480,
     # Memory for this run only (0 = the checkpoint's own); the checkpoint restore at the end resets it.
@@ -97,7 +97,8 @@ $knownGates = @($guestAst.FindAll({param($node) $node -is [Management.Automation
 if ($knownGates.Count -eq 0) { throw 'The protected guest has no recognized qualification gates.' }
 foreach ($gate in $Gates) { if ($gate -cnotin $knownGates -or $gate -ceq '36-ipc-network-logon') { throw 'Unknown or network-only gate; use the separate paired network campaign.' } }
 # Gate36 requires the paired private-network/control contract. Default full covers every other gate.
-$expectedGates = @($knownGates | Where-Object { $_ -cne '36-ipc-network-logon' -and ($Gates.Count -eq 0 -or $_ -cin $Gates -or $_ -cin @('01-identity-and-protected-root','99-residue')) })
+# Gate37 measures Windows for a future feature, not the candidate: only a request that names it runs it.
+$expectedGates = @($knownGates | Where-Object { $_ -cne '36-ipc-network-logon' -and (($Gates.Count -eq 0 -and $_ -cne '37-wfp-ask-measurement') -or $_ -cin $Gates -or $_ -cin @('01-identity-and-protected-root','99-residue')) })
 $candidateManifest = @(Get-FileManifest $CandidateDir)
 $harnessManifest = @(Get-FileManifest $HarnessDir)
 $contract = [ordered]@{version=1;kind='qualification';runName=$RunName;evidenceRoot=[IO.Path]::GetFullPath($EvidenceRoot).TrimEnd('\').ToUpperInvariant();candidateDir=[IO.Path]::GetFullPath($CandidateDir).TrimEnd('\');harnessDir=[IO.Path]::GetFullPath($HarnessDir).TrimEnd('\');bootstrapReceipt=[IO.Path]::GetFullPath($BootstrapReceipt);candidateCommit=$candidate.commit;candidateDigest=(Get-WinSightTextDigest ($candidateManifest -join "`n"));harnessDigest=(Get-WinSightTextDigest ($harnessManifest -join "`n"));bootstrapDigest=(Get-FileHash -LiteralPath $BootstrapReceipt -Algorithm SHA256).Hash;vm=$Name;checkpoint=$Checkpoint;gates=$expectedGates;timeoutMinutes=$TimeoutMinutes;memoryBytes=$MemoryBytes}
