@@ -18,6 +18,13 @@
   `changes` and `diff`. A copy that differs in any way from what Windows writes is still announced. A reference
   or report saved by an earlier version can still show them once.
 
+### Security
+
+- **The DLL of a service could be missing from the report.** Windows also loads a service DLL named in the
+  service key itself, as it does for its own `DoSvc`; WinSight read only the `Parameters` subkey. Both are now
+  read, by the scan and by Guardian. At the first launch after this update, Guardian can announce once a DLL
+  that was already there.
+
 ### Documentation
 
 - A microphone captured in exclusive mode is seen live; the documentation said it was not.

@@ -193,7 +193,7 @@ public sealed class RunKeyEnumerator : IAutostartEnumerator
 /// Auto-start Windows services and drivers (Start type boot/system/auto) read from
 /// the service control database in the registry, keyed by ImagePath. For
 /// svchost-hosted services the ImagePath is just svchost.exe (signed Microsoft), the
-/// REAL payload is the Parameters\ServiceDll, so that DLL is surfaced as its own
+/// REAL payload is the ServiceDll, so that DLL is surfaced as its own
 /// entry; otherwise a malicious service DLL rides invisibly under a trusted host.
 /// </summary>
 public sealed class ServiceEnumerator : IAutostartEnumerator
@@ -246,12 +246,8 @@ public sealed class ServiceEnumerator : IAutostartEnumerator
 
                     // svchost payload: the hosted DLL is what actually runs.
                     using var parameters = svc.OpenSubKey("Parameters");
-                    if (parameters?.GetValue("ServiceDll") is string dll && dll.Trim().Length > 0)
-                    {
-                        entries.Add(new RawAutostart(
-                            AutostartVector.Service, $"{name} (ServiceDll)",
-                            $"HKLM\\{Root}\\{name}\\Parameters [ServiceDll]", dll));
-                    }
+                    entries.AddRange(ServiceDlls(
+                        name, parameters?.GetValue("ServiceDll") as string, svc.GetValue("ServiceDll") as string));
                 }
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
@@ -264,6 +260,29 @@ public sealed class ServiceEnumerator : IAutostartEnumerator
             {
                 yield return e;
             }
+        }
+    }
+
+    /// <summary>The DLLs a service names for svchost to load, each under the place it is written in.</summary>
+    /// <remarks>
+    /// svchost takes the DLL from the Parameters subkey, or from the service key itself: Windows' own DoSvc has
+    /// no Parameters and runs from the second. When the two differ, both are reported, as either could be the
+    /// one that loads after the other is removed.
+    /// </remarks>
+    internal static IEnumerable<RawAutostart> ServiceDlls(string service, string? inParameters, string? inService)
+    {
+        if (inParameters?.Trim().Length > 0)
+        {
+            yield return new RawAutostart(
+                AutostartVector.Service, $"{service} (ServiceDll)",
+                $"HKLM\\{Root}\\{service}\\Parameters [ServiceDll]", inParameters);
+        }
+        if (inService?.Trim().Length > 0
+            && !string.Equals(inService.Trim(), inParameters?.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            yield return new RawAutostart(
+                AutostartVector.Service, $"{service} (ServiceDll)",
+                $"HKLM\\{Root}\\{service} [ServiceDll]", inService);
         }
     }
 
