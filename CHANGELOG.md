@@ -358,7 +358,7 @@ an x64 Hyper-V campaign: no qualification is claimed for them.
 These change shipped bytes after the 2026-11-14 qualification of `f2d4ef7`. The published v0.15.0
 bytes have not passed an x64 Hyper-V campaign: no qualification is claimed for them.
 
-See the [October 5 regression and qualification record](docs/validation/2026-10-05-readiness-regressions.md).
+See the [October 5 regression and qualification record](https://github.com/ClementG91/winsight/blob/v0.17.1/docs/validation/2026-10-05-readiness-regressions.md).
 Final-byte CI, protected harness installation and remaining VM/load/platform evidence are required
 before claiming their acceptance.
 
@@ -414,12 +414,12 @@ tamper rejection and deterministic generation despite a dirty checkout. Its elev
 and pre-launch substitution trial still require a disposable VM and an operator-led campaign.
 Historical x64 rehearsals did not authenticate the old elevated entry point before execution;
 they do not qualify these new binaries. Native Arm64 privileged runtime, x64-on-Arm64, multi-user,
-soak and signed Authenticode acceptance remain open. See [`docs/AUDIT.md` §4.4](docs/AUDIT.md).
+soak and signed Authenticode acceptance remain open. See [`docs/AUDIT.md` §4.4](https://github.com/ClementG91/winsight/blob/v0.17.1/docs/AUDIT.md).
 
 ## 0.14.0 - 2026-09-26
 
 This release carries the fixes of the September 2026 security audit. The full report, with each
-finding's cause, impact and verification, is [`docs/AUDIT.md`](docs/AUDIT.md) (in French): 80
+finding's cause, impact and verification, is [`docs/AUDIT.md`](https://github.com/ClementG91/winsight/blob/v0.17.1/docs/AUDIT.md) (in French): 80
 findings, 75 fixed with tests, 4 documented as limits, 1 open (WS-53, a shared-runtime package). All
 11 High findings are fixed. The identifiers below point into that report.
 

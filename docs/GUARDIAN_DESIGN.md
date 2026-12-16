@@ -318,7 +318,7 @@ The vectors Block covers:
    "deep monitoring" mode could add them; the WMI subscription surface stays covered by the on-start
    reconciliation diff meanwhile.
 
-## What this cannot do (stated on purpose)
+## What this cannot do
 
 The firewall documents its report-vs-enforce boundary; Guardian documents its detect-vs-block
 boundary with the same honesty:
@@ -351,5 +351,5 @@ boundary with the same honesty:
   batching continues for journalled arrivals. Beyond 256 waiting identities the dashboard
   falls back to the balloon and counts overflow attempts in the protection tooltip.
   No UI action acknowledges a failed journal write. The monitor retains its retry and
-  baseline rules. The [local x64 rehearsal](PRODUCTION_READINESS.md) exercised the live
+  baseline rules. The [v0.17.1 campaign](validation/2026-12-15-v0.17.1-x64-published-qualification.md) exercised the live
   arrival and recovery after restart. Queue saturation is covered separately by tests.

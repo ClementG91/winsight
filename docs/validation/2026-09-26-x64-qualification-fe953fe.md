@@ -7,7 +7,7 @@ Post-publication caveat (2026-09-26, RB-01): the 11/11 verifier result below che
 copies and sealed artifacts *after* the elevated runner started. The runner and verifier were
 launched from a worktree writable by ordinary local users; no trusted pre-launch authentication
 of their entry points was established. This record is functional local rehearsal evidence, not
-independent proof of host-startup provenance. See [`AUDIT.md` §4.4](../AUDIT.md).
+independent proof of host-startup provenance. See [`AUDIT.md` §4.4](https://github.com/ClementG91/winsight/blob/v0.17.1/docs/AUDIT.md).
 
 This record is bound to commits `fe953fee5ad71d586e946d7a90b47467da8754d7` and
 `711ded09434ce4f776bde9081d9b90fc132b5543` and to the exact artifacts below. Both were built locally
@@ -93,7 +93,7 @@ the same service instance before and after. Both VMs were restored to their clea
 `head-72c48a7` (lost to WS-80), `head-771a67b` (30 of 32; gate 17 saw a download request it could
 not attribute, WS-82), `net-771a67b` (not started, WS-81), `head-bf9aad9` (runner stopped, WS-83)
 and `net-fe953fe` (operator away, control VM gave up after 60 minutes) are recorded in
-[`AUDIT.md` §17.4](../AUDIT.md). Each defect found in the harness was fixed with a failing-first
+[`AUDIT.md` §17.4](https://github.com/ClementG91/winsight/blob/v0.17.1/docs/AUDIT.md). Each defect found in the harness was fixed with a failing-first
 contract test and a Windows PowerShell 5.1 self-check.
 
 ## Not covered

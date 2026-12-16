@@ -96,7 +96,7 @@ Paths, process names, domains and other forensic values are never rewritten.
 - **Firewall (Phase 2)**, **WFP** (Windows Filtering Platform) user-mode filters
   keyed by app id. A user-mode WFP filter cannot hold a connection while a user decides, so an unknown application is recorded as pending after it connects. The pending view is a bounded 128-app
   LRU window: later arrivals cannot be permanently excluded by pre-filling it, while capacity
-  evictions and their aggregated observations are reported as incomplete coverage. A prompt-driven default-deny mode is planned in [`OBJECTIVE_SEE_IMPLEMENTATION_PLAN.md`](OBJECTIVE_SEE_IMPLEMENTATION_PLAN.md) (M4). WFP alone (no driver) covers
+  evictions and their aggregated observations are reported as incomplete coverage. A mode that asks before an unknown application connects is on the [roadmap](ROADMAP.md). WFP alone (no driver) covers
   most of LuLu's outbound-control use case.
 - **Guardian (Phase 3/4)**, real-time persistence + ransomware. Phase 3 persistence
   monitoring is **implemented** (user-mode, in the dashboard): `RegNotifyChangeKeyValue`
@@ -157,11 +157,10 @@ agent.**
   read-only. No model receives a mutation primitive or silently enables network
   enrichment; sensitive evidence requires an explicit server-side gate.
 
-## Response layer decisions (proposed, ADR)
+## Response layer decisions (ADR)
 
-The response layer in [`OBJECTIVE_SEE_IMPLEMENTATION_PLAN.md`](OBJECTIVE_SEE_IMPLEMENTATION_PLAN.md)
-rests on these decisions. They are recorded here so the boundaries are reviewable before the
-consumers are built.
+The response layer rests on these decisions. D3 and the machine-wide part of D1 are not built yet;
+they are recorded here so that the boundaries can be reviewed first.
 
 - **D1 - where actions run.** Same-user actions (the user's own processes, HKCU persistence, per-user
   startup files) run in the unprivileged dashboard. Machine-wide actions (services, HKLM, all-users
@@ -177,7 +176,7 @@ consumers are built.
   camera/microphone. Machine-wide network rules stay in the service-owned, ACL-protected policy store.
 - **D5 - quarantine** (`WinSight.Response.Quarantine`) keeps a private-DACL per-user directory of
   removed items (manifest + payload, hash-verified on restore) so every removal is reversible.
-- **D6 - no kernel driver** in the response layer; revisited only if the M9 measurements show a
+- **D6 - no kernel driver** in the response layer; revisited only if measurements show a
   user-mode gap that matters.
 - **D7 - process identity** is `(pid, start time, image path, image SHA-256)`, captured at alert time
   and revalidated immediately before acting (`WinSight.Response.ProcessIdentity`), so a reused pid or

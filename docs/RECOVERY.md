@@ -308,7 +308,7 @@ before any mutation after sidecar acquisition. Bootstrap needs directory listing
 wait on a competing directory DATA handle; close that operation and retry a `LockTimeout`. Established
 sidecars use no directory DATA gate. Every legacy snapshot still verifies sidecar absence at acceptance.
 Same-session tests do not qualify cross-session or
-cross-integrity behavior. See the [regression record](validation/2026-10-05-readiness-regressions.md).
+cross-integrity behavior.
 
 ## Response rules are malformed or unavailable
 

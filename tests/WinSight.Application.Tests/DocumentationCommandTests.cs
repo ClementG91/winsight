@@ -59,7 +59,6 @@ public sealed partial class DocumentationCommandTests
         var historical = new[]
         {
             Path.Combine(docs, "validation") + Path.DirectorySeparatorChar,
-            Path.Combine(docs, "AUDIT.md"),
         };
         return Directory.EnumerateFiles(RepositoryRoot, "*.md", SearchOption.TopDirectoryOnly)
             .Where(path => !Path.GetFileName(path).Equals("CHANGELOG.md", StringComparison.OrdinalIgnoreCase))
