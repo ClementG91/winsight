@@ -137,7 +137,8 @@ public sealed partial class EnforcementCoordinator : IFirewallMutationAuthority,
                     }
                 }
             }
-            result = new FirewallRuntimeStatus(configuration.Mode, EngineSupported, state);
+            result = new FirewallRuntimeStatus(
+                configuration.Mode, EngineSupported, state, AskArmed, BlocksUnknown);
             PublishStatus(result);
         }, cancellationToken).ConfigureAwait(false);
         return result!;
@@ -209,6 +210,9 @@ public sealed partial class EnforcementCoordinator : IFirewallMutationAuthority,
             }
             await _store.SaveAsync(configuration with { Policies = policies }, cancellationToken).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
+        // The stored rule already wins; this only stops the old answer from coming back with it gone.
+        await LockedAsync(() => { ForgetTemporary(path); return Task.CompletedTask; }, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async Task RemovePolicyAsync(string executablePath, CancellationToken cancellationToken = default)
@@ -218,6 +222,8 @@ public sealed partial class EnforcementCoordinator : IFirewallMutationAuthority,
         {
             var configuration = (await TrustedLoadAsync(cancellationToken).ConfigureAwait(false)).Configuration;
             var remaining = configuration.Policies.Where(policy => !PathEquals(policy.ExecutablePath, path)).ToList();
+            // Removing a rule means being asked again, so no temporary answer may take its place.
+            ForgetTemporary(path);
             if (configuration.Mode == OutboundFirewallMode.Enforcement)
             {
                 var reconciler = GetReconciler();
@@ -268,6 +274,7 @@ public sealed partial class EnforcementCoordinator : IFirewallMutationAuthority,
         await LockedTransitionAsync(async () =>
         {
             var configuration = (await TrustedLoadAsync(cancellationToken).ConfigureAwait(false)).Configuration;
+            ForgetAsk();
             if (configuration.Mode != OutboundFirewallMode.Enforcement)
             {
                 await GetReconciler().CleanupAllAsync(cancellationToken).ConfigureAwait(false);
@@ -283,6 +290,7 @@ public sealed partial class EnforcementCoordinator : IFirewallMutationAuthority,
                 _startMode.SetAutomatic();
                 await ReconcileAndVerifyAsync(
                     reconciler, configuration.Policies, cancellationToken).ConfigureAwait(false);
+                Volatile.Write(ref _askArmed, configuration.AskUnknown);
                 SetEffectiveState(FirewallEnforcementState.Active);
             }
             catch (Exception applyFailure) when (IsTransitionFailure(applyFailure))
@@ -308,14 +316,23 @@ public sealed partial class EnforcementCoordinator : IFirewallMutationAuthority,
     public async Task EnableAsync(CancellationToken cancellationToken = default) =>
         _ = await EnableEnforcementAsync(cancellationToken).ConfigureAwait(false);
 
-    public async Task<OutboundFirewallConfiguration> EnableEnforcementAsync(
-        CancellationToken cancellationToken = default)
+    public Task<OutboundFirewallConfiguration> EnableEnforcementAsync(
+        CancellationToken cancellationToken = default) =>
+        EnableEnforcementAsync(askUnknown: false, cancellationToken);
+
+    /// <param name="askUnknown">Turns Ask on as well. False leaves it as it was.</param>
+    private async Task<OutboundFirewallConfiguration> EnableEnforcementAsync(
+        bool askUnknown, CancellationToken cancellationToken)
     {
         var result = OutboundFirewallConfiguration.Empty;
         await LockedTransitionAsync(async () =>
         {
             var configuration = (await TrustedLoadAsync(cancellationToken).ConfigureAwait(false)).Configuration;
-            var enforcing = configuration with { Mode = OutboundFirewallMode.Enforcement };
+            var enforcing = configuration with
+            {
+                Mode = OutboundFirewallMode.Enforcement,
+                AskUnknown = askUnknown || configuration.AskUnknown,
+            };
             // Auto-start is established first: reporting Active while the service remains
             // demand-start would silently lose enforcement after reboot.
             var reconciler = GetReconciler();
@@ -354,6 +371,7 @@ public sealed partial class EnforcementCoordinator : IFirewallMutationAuthority,
                 if (applyFailure is OperationCanceledException) throw;
                 throw new FirewallTransitionException("EnableApplyFailed", applyFailure);
             }
+            Volatile.Write(ref _askArmed, enforcing.AskUnknown);
             SetEffectiveState(FirewallEnforcementState.Active);
             result = enforcing;
         }, cancellationToken).ConfigureAwait(false);
@@ -374,6 +392,9 @@ public sealed partial class EnforcementCoordinator : IFirewallMutationAuthority,
             // may be repaired; it never gates cleanup and untrusted content is never opened.
             var emergencyLoad = await _store.LoadOrAuditAsync(cancellationToken).ConfigureAwait(false);
             var configuration = emergencyLoad.Configuration;
+            // Before anything can fail: even the fallback that restores the user's own blocks must
+            // not bring back the block on unknown applications.
+            ForgetAsk();
             var reconciler = GetReconciler();
             try
             {
@@ -400,7 +421,7 @@ public sealed partial class EnforcementCoordinator : IFirewallMutationAuthority,
                         emergencyLoad.Diagnostic ?? "StorageInspectionFailed"));
             }
 
-            result = configuration with { Mode = OutboundFirewallMode.AuditOnly };
+            result = configuration with { Mode = OutboundFirewallMode.AuditOnly, AskUnknown = false };
             try
             {
                 await _store.SaveAsync(result, cancellationToken).ConfigureAwait(false);

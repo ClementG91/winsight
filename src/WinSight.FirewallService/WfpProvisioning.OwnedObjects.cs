@@ -146,27 +146,34 @@ public static partial class WfpProvisioning
                     Marshal.Copy(blob.Data, value, 0, value.Length);
                 }
             }
+            else if (native.ConditionValue.Type == FwpUint32)
+            {
+                value = BitConverter.GetBytes(unchecked((uint)native.ConditionValue.Value.ToInt64()));
+            }
             condition = new FilterCondition(
                 native.FieldKey, native.MatchType, native.ConditionValue.Type, value);
         }
         return new OwnedFilter(
             filter.FilterKey, providerKey, filter.LayerKey, filter.SubLayerKey,
-            filter.Flags, filter.Action.Type, filter.NumFilterConditions, condition);
+            filter.Flags, filter.Action.Type, filter.NumFilterConditions, condition,
+            filter.Weight.Type == FwpUint8 ? unchecked((byte)filter.Weight.Value) : null);
     }
 
     internal static bool FilterHasExactShape(OwnedFilter filter, ExpectedFilter expected) =>
-        filter.ProviderKey == ProviderKey
+        ConditionFor(expected.Role, expected.AppId) is var wanted
+        && filter.ProviderKey == ProviderKey
         && filter.SubLayerKey == SublayerKey
         && filter.LayerKey == expected.LayerKey
         && FilterFlagsAreClean(filter.Flags)
-        && filter.ActionType == FwpActionBlock
+        && filter.ActionType == ActionFor(expected.Role)
+        && filter.Weight == (byte)expected.Role
         && filter.ConditionCount == 1
         && filter.Condition is { } condition
-        && condition.FieldKey == AleAppIdCondition
-        && condition.MatchType == FwpMatchEqual
-        && condition.Type == FwpByteBlobType
+        && condition.FieldKey == wanted.FieldKey
+        && condition.MatchType == wanted.MatchType
+        && condition.Type == wanted.Type
         && condition.Value is not null
-        && condition.Value.AsSpan().SequenceEqual(expected.AppId);
+        && condition.Value.AsSpan().SequenceEqual(wanted.Value);
 
     /// <summary>
     /// True when a filter carries no flag WinSight did not intend. The INDEXED flag is masked out

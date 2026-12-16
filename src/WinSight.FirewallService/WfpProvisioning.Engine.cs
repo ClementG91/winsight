@@ -1,12 +1,16 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using WinSight.Firewall;
 
 namespace WinSight.FirewallService;
 
 public static partial class WfpProvisioning
 {
     internal sealed record DesiredBlock(string Path, Guid KeyV4, Guid KeyV6);
-    internal sealed record ExpectedFilter(Guid LayerKey, byte[] AppId);
+    internal sealed record DesiredFilter(
+        OutboundFilterRole Role, string? Application, byte[] AppId, Guid KeyV4, Guid KeyV6);
+    internal sealed record ExpectedFilter(
+        Guid LayerKey, byte[] AppId, OutboundFilterRole Role = OutboundFilterRole.BlockApplication);
     internal sealed record FilterCondition(Guid FieldKey, uint MatchType, uint Type, byte[]? Value);
     internal sealed record OwnedFilter(
         Guid FilterKey,
@@ -16,13 +20,14 @@ public static partial class WfpProvisioning
         uint Flags,
         uint ActionType,
         uint ConditionCount,
-        FilterCondition? Condition);
+        FilterCondition? Condition,
+        byte? Weight);
 
     // Adds one filter to one layer. Conditions (if any) are supplied pre-marshalled by the
     // caller so the same app-id blob can back both the IPv4 and IPv6 filters.
     private static void AddFilter(
         IntPtr engine, Guid filterKey, Guid layerKey, uint action,
-        IntPtr conditions, uint conditionCount, string name, string description)
+        IntPtr conditions, uint conditionCount, string name, string description, byte? weight = null)
     {
         var namePtr = Marshal.StringToHGlobalUni(name);
         var descriptionPtr = Marshal.StringToHGlobalUni(description);
@@ -38,7 +43,8 @@ public static partial class WfpProvisioning
                 ProviderKey = providerKey,
                 LayerKey = layerKey,
                 SubLayerKey = SublayerKey,
-                Weight = new FwpValue0 { Type = FwpEmpty, Value = 0 },
+                // FWP_UINT8 names one of sixteen bands, which is what orders WinSight's own filters.
+                Weight = new FwpValue0 { Type = weight is null ? FwpEmpty : FwpUint8, Value = weight ?? 0 },
                 NumFilterConditions = conditionCount,
                 FilterCondition = conditions,
                 Action = new FwpmAction0 { Type = action, FilterOrCalloutKey = Guid.Empty },

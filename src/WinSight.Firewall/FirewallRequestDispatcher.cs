@@ -46,11 +46,12 @@ public readonly record struct FirewallDispatchFailure(
 /// - Enforcement is refused outright when the engine cannot filter, rather than persisting a
 ///   mode that reports as armed while nothing is enforced.
 /// </summary>
-public sealed class FirewallRequestDispatcher
+public sealed partial class FirewallRequestDispatcher
 {
     private readonly FirewallPolicyStore _store;
     private readonly IFirewallMutationAuthority _authority;
     private readonly PendingOutboundLog _pending;
+    private readonly AskMonitor _ask;
     private readonly Action<FirewallDispatchFailure>? _failureObserver;
 
     /// <param name="pending">
@@ -62,12 +63,14 @@ public sealed class FirewallRequestDispatcher
         FirewallPolicyStore store,
         IFirewallMutationAuthority authority,
         PendingOutboundLog? pending = null,
-        Action<FirewallDispatchFailure>? failureObserver = null)
+        Action<FirewallDispatchFailure>? failureObserver = null,
+        AskMonitor? ask = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _authority = authority ?? throw new ArgumentNullException(nameof(authority));
         _pending = pending ?? new PendingOutboundLog();
         _failureObserver = failureObserver;
+        _ask = ask ?? new AskMonitor();
     }
 
     public async Task<FirewallCommandResponse> DispatchAsync(
@@ -85,7 +88,7 @@ public sealed class FirewallRequestDispatcher
         ArgumentNullException.ThrowIfNull(request);
 
         if (capability == FirewallCallerCapability.None ||
-            (IsMutation(request.Command) && capability != FirewallCallerCapability.MutateMachinePolicy))
+            (NeedsAdministrator(request) && capability != FirewallCallerCapability.MutateMachinePolicy))
         {
             return Failure(request, FirewallProtocolError.Unauthorized);
         }
@@ -101,6 +104,10 @@ public sealed class FirewallRequestDispatcher
                 FirewallCommand.RemovePolicy => await RemovePolicyAsync(request, cancellationToken).ConfigureAwait(false),
                 FirewallCommand.EnableEnforcement => await EnableEnforcementAsync(request, cancellationToken).ConfigureAwait(false),
                 FirewallCommand.EmergencyDisable => await EmergencyDisableAsync(request, cancellationToken).ConfigureAwait(false),
+                FirewallCommand.ListPrompts => await ListPromptsAsync(request, cancellationToken).ConfigureAwait(false),
+                FirewallCommand.AnswerPrompt => await AnswerPromptAsync(request, cancellationToken).ConfigureAwait(false),
+                FirewallCommand.EnableAsk => await SetAskAsync(request, enable: true, cancellationToken).ConfigureAwait(false),
+                FirewallCommand.DisableAsk => await SetAskAsync(request, enable: false, cancellationToken).ConfigureAwait(false),
                 _ => Failure(request, FirewallProtocolError.InvalidRequest),
             };
         }
@@ -180,10 +187,6 @@ public sealed class FirewallRequestDispatcher
             ? code
             : null;
 
-    private static bool IsMutation(FirewallCommand command) => command is
-        FirewallCommand.UpsertPolicy or FirewallCommand.RemovePolicy or
-        FirewallCommand.EnableEnforcement or FirewallCommand.EmergencyDisable;
-
     private async Task<FirewallCommandResponse> GetStatusAsync(
         FirewallCommandRequest request, CancellationToken cancellationToken)
     {
@@ -220,7 +223,7 @@ public sealed class FirewallRequestDispatcher
             .ThenBy(policy => policy.ExecutablePath, StringComparer.Ordinal)
             .ToList();
 
-        if (request.ProtocolVersion != FirewallProtocolCodec.CurrentVersion)
+        if (request.ProtocolVersion < FirewallProtocolCodec.SnapshotPagingVersion)
         {
             return offset != 0 || ordered.Count > limit
                 ? Failure(request, FirewallProtocolError.NotSupported)
@@ -286,7 +289,7 @@ public sealed class FirewallRequestDispatcher
             .ThenBy(app => app.ExecutablePath, StringComparer.Ordinal)
             .ToList();
 
-        if (request.ProtocolVersion != FirewallProtocolCodec.CurrentVersion)
+        if (request.ProtocolVersion < FirewallProtocolCodec.SnapshotPagingVersion)
         {
             return offset != 0 || ordered.Count > limit
                 ? Failure(request, FirewallProtocolError.NotSupported)
@@ -334,6 +337,7 @@ public sealed class FirewallRequestDispatcher
         // Ruled on, so no longer pending: drop it now rather than let it linger until the
         // observer's snapshot goes stale and offer the operator a decision they just took.
         _pending.Resolve(policy.ExecutablePath);
+        _ask.Resolve(policy.ExecutablePath);
 
         return Success(request);
     }
@@ -372,6 +376,7 @@ public sealed class FirewallRequestDispatcher
         // in trusted storage is replaced with AuditOnly. Untrusted storage is never touched: after
         // cleanup the authority raises a coded, audited partial-recovery failure instead.
         _ = await _authority.EmergencyDisableAsync(cancellationToken).ConfigureAwait(false);
+        _ask.Clear();
 
         return Success(request) with { Status = await DescribeStatusAsync(cancellationToken).ConfigureAwait(false) };
     }
@@ -390,9 +395,10 @@ public sealed class FirewallRequestDispatcher
         var enforcementEnabled = status.EnforcementEnabled;
         // Carry every known observation gap, not only capacity drops. An unrulable connection or a
         // dead ETW pump must not produce the same zero as a healthy observer on a quiet machine.
+        var (ask, pause) = DescribeAsk(status);
         return new FirewallServiceStatus(
             status.Mode, status.EngineSupported, enforcementEnabled, _pending.UnrecordedObservations,
-            status.EffectiveState);
+            status.EffectiveState, ask, pause, _ask.UnshownBlocks);
     }
 
     private static AppFirewallPolicy NormalisePolicy(AppFirewallPolicy policy) =>

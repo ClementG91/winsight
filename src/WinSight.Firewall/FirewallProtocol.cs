@@ -15,6 +15,10 @@ public enum FirewallCommand
     EmergencyDisable = 5,
     EnableEnforcement = 6,
     ListPending = 7,
+    ListPrompts = 8,
+    AnswerPrompt = 9,
+    EnableAsk = 10,
+    DisableAsk = 11,
 }
 
 /// <summary>Stable machine-readable service errors; no exception detail crosses IPC.</summary>
@@ -49,7 +53,9 @@ public sealed record FirewallCommandRequest(
     string? ExecutablePath = null,
     int? Offset = null,
     int? Limit = null,
-    string? SnapshotVersion = null);
+    string? SnapshotVersion = null,
+    Guid? Ticket = null,
+    FirewallAnswer? Answer = null);
 
 /// <param name="UnrecordedApps">
 /// Conservative lower bound on outbound observations not represented by the pending-app list:
@@ -57,12 +63,17 @@ public sealed record FirewallCommandRequest(
 /// observer failure.
 /// The legacy wire name is retained for protocol compatibility.
 /// </param>
+/// <param name="Ask">Whether unknown applications are really being blocked, not what was asked for.</param>
+/// <param name="UnshownBlocks">Blocked connections nobody could be asked about.</param>
 public sealed record FirewallServiceStatus(
     OutboundFirewallMode Mode,
     bool EngineSupported,
     bool EnforcementEnabled,
     int UnrecordedApps = 0,
-    FirewallEnforcementState EffectiveState = FirewallEnforcementState.AuditOnly);
+    FirewallEnforcementState EffectiveState = FirewallEnforcementState.AuditOnly,
+    FirewallAskState Ask = FirewallAskState.Off,
+    FirewallAskPause AskPause = FirewallAskPause.None,
+    int UnshownBlocks = 0);
 
 public sealed record FirewallCommandResponse(
     int ProtocolVersion,
@@ -74,7 +85,9 @@ public sealed record FirewallCommandResponse(
     int? NextOffset = null,
     PendingOutboundApp[]? Pending = null,
     string? SnapshotVersion = null,
-    int? SnapshotCount = null);
+    int? SnapshotCount = null,
+    FirewallPrompt[]? Prompts = null,
+    AppFirewallPolicy[]? Temporary = null);
 
 /// <summary>An invalid, unsupported or over-sized local protocol frame.</summary>
 public sealed class FirewallProtocolException : IOException
@@ -131,10 +144,12 @@ public sealed class FirewallLegacyPeerClosedException : IOException
 public static class FirewallProtocolCodec
 {
     /// <summary>
-    /// Version 3 binds every paginated page to one complete immutable snapshot. Version 2 carries
-    /// runtime enforcement proof and version 1 remains conservative for staged upgrades.
+    /// Version 4 adds Ask. Version 3 binds every paginated page to one complete immutable snapshot.
+    /// Version 2 carries runtime enforcement proof and version 1 remains conservative for staged
+    /// upgrades.
     /// </summary>
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
+    public const int SnapshotPagingVersion = 3;
     public const int RuntimeProofVersion = 2;
     public const int LegacyVersion = 1;
     public const int MaxMessageBytes = 64 * 1024;
@@ -157,6 +172,9 @@ public static class FirewallProtocolCodec
             new JsonStringEnumConverter<FirewallEnforcementState>(),
             new JsonStringEnumConverter<OutboundFirewallMode>(),
             new JsonStringEnumConverter<OutboundAction>(),
+            new JsonStringEnumConverter<FirewallAnswer>(),
+            new JsonStringEnumConverter<FirewallAskState>(),
+            new JsonStringEnumConverter<FirewallAskPause>(),
         },
     };
 
@@ -192,6 +210,7 @@ public static class FirewallProtocolCodec
         {
             LegacyVersion => WriteFrameAsync(stream, LegacyResponse.From(response), cancellationToken),
             RuntimeProofVersion => WriteFrameAsync(stream, RuntimeProofResponse.From(response), cancellationToken),
+            SnapshotPagingVersion => WriteFrameAsync(stream, SnapshotResponse.From(response), cancellationToken),
             _ => WriteFrameAsync(stream, response, cancellationToken),
         };
     }
@@ -209,6 +228,7 @@ public static class FirewallProtocolCodec
         {
             LegacyVersion => LegacyResponse.ToCurrent(Deserialize<LegacyResponse>(frame)),
             RuntimeProofVersion => RuntimeProofResponse.ToCurrent(Deserialize<RuntimeProofResponse>(frame)),
+            SnapshotPagingVersion => SnapshotResponse.ToCurrent(Deserialize<SnapshotResponse>(frame)),
             _ => Deserialize<FirewallCommandResponse>(frame),
         };
         ValidateResponse(response);
@@ -337,12 +357,24 @@ public static class FirewallProtocolCodec
         {
             throw InvalidFrame("Protocol command is invalid.");
         }
+        if (request.ProtocolVersion != CurrentVersion && request.Command >= FirewallCommand.ListPrompts)
+        {
+            throw InvalidFrame("Protocol command needs a newer version.");
+        }
+        if (request.Command != FirewallCommand.AnswerPrompt
+            && (request.Ticket is not null || request.Answer is not null))
+        {
+            throw InvalidFrame("Protocol command contains an unexpected payload.");
+        }
 
         switch (request.Command)
         {
             case FirewallCommand.GetStatus:
             case FirewallCommand.EmergencyDisable:
             case FirewallCommand.EnableEnforcement:
+            case FirewallCommand.ListPrompts:
+            case FirewallCommand.EnableAsk:
+            case FirewallCommand.DisableAsk:
                 if (HasPayload(request) || HasPaging(request))
                 {
                     throw InvalidFrame("Protocol command contains an unexpected payload.");
@@ -353,10 +385,10 @@ public static class FirewallProtocolCodec
                 if (HasPayload(request)
                     || request.Offset is not >= 0
                     || request.Limit is not > 0 or > MaxPoliciesPerMessage
-                    || (request.ProtocolVersion == CurrentVersion
+                    || (request.ProtocolVersion >= SnapshotPagingVersion
                         && ((request.Offset == 0 && request.SnapshotVersion is not null)
                             || (request.Offset > 0 && !IsSnapshotVersion(request.SnapshotVersion))))
-                    || (request.ProtocolVersion != CurrentVersion && request.SnapshotVersion is not null))
+                    || (request.ProtocolVersion < SnapshotPagingVersion && request.SnapshotVersion is not null))
                 {
                     throw InvalidFrame(
                         $"A list command requires an offset and a limit up to {MaxPoliciesPerMessage}.");
@@ -378,6 +410,14 @@ public static class FirewallProtocolCodec
                 }
                 ValidatePath(request.ExecutablePath);
                 break;
+            case FirewallCommand.AnswerPrompt:
+                if (request.Ticket is not { } ticket || ticket == Guid.Empty
+                    || request.Answer is not { } answer || !Enum.IsDefined(answer)
+                    || HasPayload(request) || HasPaging(request))
+                {
+                    throw InvalidFrame("AnswerPrompt requires exactly one ticket and one answer.");
+                }
+                break;
         }
     }
 
@@ -387,7 +427,7 @@ public static class FirewallProtocolCodec
         ValidateEnvelope(response.ProtocolVersion, response.RequestId);
         if (!Enum.IsDefined(response.Error)
             || (response.Error == FirewallProtocolError.SnapshotChanged
-                && response.ProtocolVersion != CurrentVersion)
+                && response.ProtocolVersion < SnapshotPagingVersion)
             || (response.Success && response.Error != FirewallProtocolError.None)
             || (!response.Success && response.Error == FirewallProtocolError.None)
             || (!response.Success
@@ -396,7 +436,9 @@ public static class FirewallProtocolCodec
                     || response.NextOffset is not null
                     || response.Pending is not null
                     || response.SnapshotVersion is not null
-                    || response.SnapshotCount is not null)))
+                    || response.SnapshotCount is not null
+                    || response.Prompts is not null
+                    || response.Temporary is not null)))
         {
             throw InvalidFrame("Protocol response status is inconsistent.");
         }
@@ -409,10 +451,12 @@ public static class FirewallProtocolCodec
                 || (status.EffectiveState == FirewallEnforcementState.Active
                     && (status.Mode != OutboundFirewallMode.Enforcement
                         || !status.EnforcementEnabled))
-                || status.UnrecordedApps < 0))
+                || status.UnrecordedApps < 0
+                || !AskIsConsistent(status)))
         {
             throw InvalidFrame("Protocol service status is inconsistent.");
         }
+        ValidatePrompts(response);
         if (response.Policies is { Length: > MaxPoliciesPerMessage }
             || response.Pending is { Length: > MaxPoliciesPerMessage })
         {
@@ -429,7 +473,7 @@ public static class FirewallProtocolCodec
             throw InvalidFrame("Protocol response pagination is inconsistent.");
         }
         var hasList = response.Policies is not null || response.Pending is not null;
-        if (response.ProtocolVersion == CurrentVersion)
+        if (response.ProtocolVersion >= SnapshotPagingVersion)
         {
             if (hasList
                 && (!IsSnapshotVersion(response.SnapshotVersion)
@@ -481,6 +525,57 @@ public static class FirewallProtocolCodec
     }
 
     /// <summary>
+    /// A service may not say that it is asking while nothing is filtered, nor pause without a reason.
+    /// </summary>
+    private static bool AskIsConsistent(FirewallServiceStatus status) =>
+        Enum.IsDefined(status.Ask)
+        && Enum.IsDefined(status.AskPause)
+        && (status.Ask == FirewallAskState.Paused) == (status.AskPause != FirewallAskPause.None)
+        && (status.Ask == FirewallAskState.Off || status.Mode == OutboundFirewallMode.Enforcement)
+        && (status.Ask != FirewallAskState.Asking || status.EnforcementEnabled)
+        && status.UnshownBlocks >= 0;
+
+    private static void ValidatePrompts(FirewallCommandResponse response)
+    {
+        var hasPrompts = response.Prompts is not null || response.Temporary is not null;
+        if (hasPrompts
+            && (response.ProtocolVersion != CurrentVersion
+                || response.Policies is not null
+                || response.Pending is not null
+                || response.Prompts is { Length: > AskMonitor.MaxPrompts }
+                || response.Temporary is { Length: > MaxPoliciesPerMessage }))
+        {
+            throw InvalidFrame("Protocol prompts are inconsistent.");
+        }
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var tickets = new HashSet<Guid>();
+        var bytes = 0;
+        foreach (var prompt in response.Prompts ?? [])
+        {
+            if (prompt is null || prompt.Ticket == Guid.Empty || prompt.Attempts <= 0
+                || string.IsNullOrWhiteSpace(prompt.Remote)
+                || !tickets.Add(prompt.Ticket) || !paths.Add(ValidatePath(prompt.ExecutablePath)))
+            {
+                throw InvalidFrame("Protocol response contains an invalid or duplicate prompt.");
+            }
+            bytes += Encoding.UTF8.GetByteCount(prompt.ExecutablePath);
+        }
+        var temporary = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var decision in response.Temporary ?? [])
+        {
+            if (decision is null || !temporary.Add(ValidatePolicy(decision)))
+            {
+                throw InvalidFrame("Protocol response contains an invalid or duplicate temporary answer.");
+            }
+            bytes += Encoding.UTF8.GetByteCount(decision.ExecutablePath);
+        }
+        if (bytes > MaxPathUtf8BytesPerMessage)
+        {
+            throw InvalidFrame("Protocol prompt paths exceed the message budget.");
+        }
+    }
+
+    /// <summary>
     /// A pending app is evidence an operator acts on, so it is held to the same identity rule as a
     /// policy: the path must canonicalize, because that is what any decision will be keyed on.
     /// </summary>
@@ -497,7 +592,7 @@ public static class FirewallProtocolCodec
 
     private static void ValidateEnvelope(int version, Guid requestId)
     {
-        if (version is not LegacyVersion and not RuntimeProofVersion and not CurrentVersion)
+        if (version is < LegacyVersion or > CurrentVersion)
         {
             throw new FirewallProtocolException(
                 FirewallProtocolError.UnsupportedVersion,
@@ -606,6 +701,49 @@ public static class FirewallProtocolCodec
                 response.Policies, response.NextOffset, response.Pending);
     }
 
+    // What versions 2 and 3 know of a status. Ask is absent: an older dashboard refuses members it
+    // does not know, and would otherwise lose the whole status.
+    private sealed record RuntimeProofStatus(
+        OutboundFirewallMode Mode,
+        bool EngineSupported,
+        bool EnforcementEnabled,
+        int UnrecordedApps = 0,
+        FirewallEnforcementState EffectiveState = FirewallEnforcementState.AuditOnly)
+    {
+        public static RuntimeProofStatus? From(FirewallServiceStatus? status) => status is null
+            ? null
+            : new(status.Mode, status.EngineSupported, status.EnforcementEnabled,
+                status.UnrecordedApps, status.EffectiveState);
+
+        public static FirewallServiceStatus? ToCurrent(RuntimeProofStatus? status) => status is null
+            ? null
+            : new(status.Mode, status.EngineSupported, status.EnforcementEnabled,
+                status.UnrecordedApps, status.EffectiveState);
+    }
+
+    private sealed record SnapshotResponse(
+        int ProtocolVersion,
+        Guid RequestId,
+        bool Success,
+        FirewallProtocolError Error = FirewallProtocolError.None,
+        RuntimeProofStatus? Status = null,
+        AppFirewallPolicy[]? Policies = null,
+        int? NextOffset = null,
+        PendingOutboundApp[]? Pending = null,
+        string? SnapshotVersion = null,
+        int? SnapshotCount = null)
+    {
+        public static SnapshotResponse From(FirewallCommandResponse response) =>
+            new(response.ProtocolVersion, response.RequestId, response.Success, response.Error,
+                RuntimeProofStatus.From(response.Status), response.Policies, response.NextOffset,
+                response.Pending, response.SnapshotVersion, response.SnapshotCount);
+
+        public static FirewallCommandResponse ToCurrent(SnapshotResponse response) =>
+            new(response.ProtocolVersion, response.RequestId, response.Success, response.Error,
+                RuntimeProofStatus.ToCurrent(response.Status), response.Policies, response.NextOffset,
+                response.Pending, response.SnapshotVersion, response.SnapshotCount);
+    }
+
     // Protocol v2 carries effective runtime proof but predates snapshot-bound pagination. A
     // dedicated DTO keeps v3 members absent for strict independently upgraded v2 peers.
     private sealed record RuntimeProofResponse(
@@ -613,17 +751,19 @@ public static class FirewallProtocolCodec
         Guid RequestId,
         bool Success,
         FirewallProtocolError Error = FirewallProtocolError.None,
-        FirewallServiceStatus? Status = null,
+        RuntimeProofStatus? Status = null,
         AppFirewallPolicy[]? Policies = null,
         int? NextOffset = null,
         PendingOutboundApp[]? Pending = null)
     {
         public static RuntimeProofResponse From(FirewallCommandResponse response) =>
             new(response.ProtocolVersion, response.RequestId, response.Success, response.Error,
-                response.Status, response.Policies, response.NextOffset, response.Pending);
+                RuntimeProofStatus.From(response.Status), response.Policies, response.NextOffset,
+                response.Pending);
 
         public static FirewallCommandResponse ToCurrent(RuntimeProofResponse response) =>
             new(response.ProtocolVersion, response.RequestId, response.Success, response.Error,
-                response.Status, response.Policies, response.NextOffset, response.Pending);
+                RuntimeProofStatus.ToCurrent(response.Status), response.Policies, response.NextOffset,
+                response.Pending);
     }
 }

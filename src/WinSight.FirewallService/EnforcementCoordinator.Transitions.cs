@@ -18,7 +18,7 @@ public sealed partial class EnforcementCoordinator
         }
     }
 
-    private static async Task RestoreEnforcementOrThrowAsync(
+    private async Task RestoreEnforcementOrThrowAsync(
         IWinSightWfpReconciler reconciler,
         OutboundFirewallConfiguration configuration,
         Exception cause,
@@ -47,6 +47,7 @@ public sealed partial class EnforcementCoordinator
         string rollbackCode)
     {
         var failures = new List<Exception>();
+        ForgetAsk();
         try
         {
             await (reconciler ?? GetReconciler())
@@ -58,8 +59,9 @@ public sealed partial class EnforcementCoordinator
         }
         try
         {
-            await _store.SaveAsync(original with { Mode = OutboundFirewallMode.AuditOnly }, CancellationToken.None)
-                .ConfigureAwait(false);
+            await _store.SaveAsync(
+                original with { Mode = OutboundFirewallMode.AuditOnly, AskUnknown = false },
+                CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception rollbackFailure) when (IsTransitionFailure(rollbackFailure))
         {
@@ -94,16 +96,20 @@ public sealed partial class EnforcementCoordinator
         string rollbackCode) =>
         await RollbackToAuditOnlyAsync(reconciler, original, cause, rollbackCode).ConfigureAwait(false);
 
-    private static async Task ReconcileAndVerifyAsync(
+    private async Task ReconcileAndVerifyAsync(
         IWinSightWfpReconciler reconciler,
         IReadOnlyList<AppFirewallPolicy> policies,
         CancellationToken cancellationToken)
     {
-        await reconciler.ReconcileExactAsync(policies, cancellationToken).ConfigureAwait(false);
-        if (!await reconciler.VerifyExactAsync(policies, cancellationToken).ConfigureAwait(false))
+        var effective = Effective(policies);
+        var blockUnknown = BlocksUnknown;
+        await reconciler.ReconcileExactAsync(effective, blockUnknown, cancellationToken).ConfigureAwait(false);
+        if (!await reconciler.VerifyExactAsync(effective, blockUnknown, cancellationToken).ConfigureAwait(false))
         {
             throw new InvalidOperationException("The reconciled WFP state could not be proven exact.");
         }
+        Volatile.Write(ref _ruled, effective.Where(Rules).Select(policy => policy.ExecutablePath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase));
     }
 
     private async Task<bool> VerifyRuntimeStatusAsync(
@@ -125,6 +131,8 @@ public sealed partial class EnforcementCoordinator
         // This permits a later serialized transition to recover without replaying or timing out
         // any mutation.
         Task<bool> verification;
+        var effective = Effective(policies);
+        var blockUnknown = BlocksUnknown;
         lock (_lifetimeLock)
         {
             // A timed-out native read can be unabortable. Until it completes, fail closed
@@ -156,7 +164,7 @@ public sealed partial class EnforcementCoordinator
             else
             {
                 verification = Task.Run(
-                    () => reconciler.VerifyExactAsync(policies, verificationToken),
+                    () => reconciler.VerifyExactAsync(effective, blockUnknown, verificationToken),
                     CancellationToken.None);
                 _runtimeVerification = verification;
             }
