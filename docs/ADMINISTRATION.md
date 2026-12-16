@@ -136,8 +136,8 @@ recovers to audit-only with a diagnostic rather than being partially honoured.
 
 - **Enforcement survives reboots**, because the desired mode is persisted and the service is
   boot-registered. Verify with `wfp-status` after a reboot rather than assuming.
-- **No telemetry.** The only outbound connection is an explicit, user-initiated VirusTotal hash
-  lookup, rate-limited per user.
+- **No telemetry.** The only outbound connection is the optional VirusTotal hash lookup. It is off
+  until a key is supplied; scans then look up flagged files, rate-limited per user.
 - **Scanners are read-only.** `winsight.exe` exits non-zero when anything notable is found, which
   makes it usable from a scheduled task or monitoring hook.
 - **Unsigned binaries.** Until the project holds a code-signing certificate, Windows will warn on

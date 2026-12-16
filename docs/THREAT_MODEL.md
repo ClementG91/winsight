@@ -284,9 +284,9 @@ needs signing and a separate safety programme.
 
 ## Privacy
 
-No telemetry, no analytics, no automatic network calls. The single outbound connection is a
-VirusTotal hash lookup, which is explicit, user-initiated, rate-limited, and sends a hash - never file
-contents. Executable paths are preserved verbatim in reports as forensic evidence and are not
+No telemetry, no analytics, and no network call in the default configuration. The single outbound
+connection is the VirusTotal hash lookup: off until the user supplies a key, then made by scans for
+flagged files, rate-limited, and sending a hash - never file contents. Executable paths are preserved verbatim in reports as forensic evidence and are not
 transmitted anywhere.
 
 Paths discovered in registry values and service configuration are untrusted. UNC/device paths and

@@ -70,8 +70,8 @@ firewall service. More, in English, French and Spanish: <a href="https://winsigh
 | Tool | Objective-See equivalent | What it tells you |
 |---|---|---|
 | **Persistence scanner** | KnockKnock | 36 autostart surfaces, catalog-aware Authenticode verdicts, command-line triage for signed interpreters handed someone else's payload, optional VirusTotal enrichment |
-| **Outbound firewall** | LuLu | Per-application block/allow enforced through the Windows Filtering Platform; audit-only until you arm it |
-| **Guardian** | BlockBlock | A decision window the moment a new startup item appears - Allow, Block (quarantined, restorable) or decide later - plus reconciliation of what changed while WinSight was not running |
+| **Outbound firewall** | LuLu | Per-application block/allow enforced through the Windows Filtering Platform; audit-only until you arm it. Applications seen connecting without a policy are listed; unlike LuLu, nothing asks before a first connection |
+| **Guardian** | BlockBlock | While the dashboard is running, a decision window when a new startup item appears - Allow, Block (quarantined, restorable) or decide later. What changed while WinSight was not running is reported at its next start |
 | **Ransomware detection** | RansomWhere? | Visible machine-varied decoys, rename/delete bursts, entropy-on-write, and bounded container-signature integrity checks |
 | **Camera & mic monitor** | OverSight | ConsentStore activation history/transitions plus live mic (Core Audio sessions) and camera (Media Foundation activity monitor) capture with the process id, per-store read coverage, readable Store app names, best-effort process naming in alerts and a timeline of past uses |
 | **Connections & DNS** | Netiquette, DNSMonitor | TCP/UDP connection-table snapshots plus live DNS queries, attributed to processes where Windows exposes an owner |
@@ -82,9 +82,9 @@ firewall service. More, in English, French and Spanish: <a href="https://winsigh
 | **Signature verification** | What's Your Sign? | Authenticode, catalog and verified MSIX package verdicts, used by every tool - and for any file from File Explorer's "Check signature with WinSight" (an out-of-process window: verdict, signer, trust caveats, MD5/SHA-1/SHA-256) or `winsight sign` |
 | **Hijack scan** | DHS | Unquoted service paths, writable service directories and PATH entries, and phantom DLL imports - each graded by whether it is exploitable on *this* machine |
 
-Beyond the macOS originals: **write attribution** names the program behind a persistence or
-ransomware alert when running elevated (`written by setup.exe (pid 4242)`) and says why it cannot when
-it is not, rather than staying silent. **Per-process drill-down** (`winsight process <pid>`) and
+As BlockBlock and RansomWhere? do on macOS, **write attribution** names the program behind a
+persistence or ransomware alert (`written by setup.exe (pid 4242)`), here only when running elevated;
+otherwise the alert says why it cannot. **Per-process drill-down** (`winsight process <pid>`) and
 **physical-access evidence** (`winsight presence`) are Windows counterparts to TaskExplorer and
 DoNotDisturb, with narrower live UI and physical-access coverage respectively. And because
 WinSight's decoys *detect* ransomware but cannot *block* it without a driver, the overview also
@@ -196,11 +196,11 @@ service and mutates WFP, which should be an explicit decision. See
 
 ## Security posture
 
-- **No telemetry, no analytics, no account.** The only outbound connection is an explicit,
-  user-initiated VirusTotal hash lookup - a hash, never file contents. It is enabled by the
-  presence of a `WINSIGHT_VT_KEY` environment variable, so a shell or a scheduled task that
-  inherits one makes an otherwise local scan reach the network; pass `--no-network` to refuse
-  regardless.
+- **No telemetry, no analytics, no account.** The only outbound connection is the optional VirusTotal
+  lookup - a SHA-256 hash, never file contents. It is off until you supply your own key, in the dashboard
+  or in the `WINSIGHT_VT_KEY` environment variable. From then on scans look up flagged files without
+  asking each time, so a shell or a scheduled task that inherits the variable makes an otherwise
+  local scan reach the network; pass `--no-network` to refuse regardless.
 - **The privileged boundary is an authenticated named-pipe channel**, not the UI. The dashboard is an
   unprivileged IPC client and cannot change policy on its own; an unelevated administrator is refused
   exactly like a standard user.
