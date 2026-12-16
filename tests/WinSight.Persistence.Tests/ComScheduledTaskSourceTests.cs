@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
 
+using WinSight.Core;
 using WinSight.Persistence;
 
 using Xunit;
@@ -110,5 +111,80 @@ public sealed class ComScheduledTaskSourceTests
             tasks.Count > 0 || source.Unreadable,
             "The source returned no tasks without reporting itself unreadable, which is the exact "
             + "blind spot this component exists to remove.");
+    }
+
+    /// <summary>
+    /// The service leaves out, without an error, the tasks the caller may not read: measured on Windows 11
+    /// build 26300, 210 tasks unelevated and none of the protected ones, with no sign of a gap. Taken for
+    /// the full list, that removed them from Guardian's baseline and announced them all as new at the next
+    /// elevated launch.
+    /// </summary>
+    [Fact]
+    public void AnUnelevatedListIsNeverTakenForEveryTask()
+    {
+        var source = new ComScheduledTaskSource(seesEveryTask: () => false);
+
+        _ = source.Enumerate().ToList();
+
+        Assert.True(source.Unreadable);
+        Assert.Null(source.UnreadableFolders); // the service does not say where the hidden tasks are
+    }
+
+    [Fact]
+    public void ProtectedTasksAreNotAnnouncedAgainByEachElevatedLaunch()
+    {
+        var elevated = true;
+        var tasks = new FilteredSource(() => elevated);
+        var scanner = new PersistenceScanner([new ScheduledTaskEnumerator(tasks)], new NoSignatures());
+        var now = new DateTimeOffset(2026, 12, 16, 12, 0, 0, TimeSpan.Zero);
+        var core = new PersistenceMonitorCore();
+        core.SeedBaseline(scanner.ScanWithCoverage());
+
+        elevated = false;
+        Assert.Empty(core.Reconcile(scanner.ScanWithCoverage(), now));
+        elevated = true;
+        Assert.Empty(core.Reconcile(scanner.ScanWithCoverage(), now.AddMinutes(1)));
+
+        // A protected task planted meanwhile is still announced: the location had been read in full.
+        tasks.Planted = true;
+        Assert.Equal("Planted", Assert.Single(core.Reconcile(scanner.ScanWithCoverage(), now.AddMinutes(2))).Entry.Name);
+    }
+
+    /// <summary>The real source's contract, over tasks that only an elevated caller sees.</summary>
+    private sealed class FilteredSource(Func<bool> elevated) : IScheduledTaskSource
+    {
+        private readonly ComScheduledTaskSource _real = new(elevated);
+
+        public bool Planted { get; set; }
+
+        public bool Unreadable => !elevated() && _real.Unreadable;
+
+        public IReadOnlyCollection<string>? UnreadableFolders => Unreadable ? _real.UnreadableFolders : [];
+
+        public IEnumerable<ScheduledTaskDefinition> Enumerate()
+        {
+            _ = _real.Enumerate().Count();
+            yield return Task("Visible");
+            if (elevated())
+            {
+                yield return Task("Protected");
+                if (Planted)
+                {
+                    yield return Task("Planted");
+                }
+            }
+        }
+
+        private static ScheduledTaskDefinition Task(string name) =>
+            new($@"\{name}", $"<Task><Actions><Exec><Command>C:\\{name}.exe</Command></Exec></Actions></Task>");
+    }
+
+    private sealed class NoSignatures : ISignatureVerifier
+    {
+        public SignatureVerdict Verify(string path, CancellationToken cancellationToken = default) => SignatureVerdict.Missing;
+
+        public IReadOnlyDictionary<string, SignatureVerdict> VerifyMany(
+            IReadOnlyCollection<string> paths, CancellationToken cancellationToken = default) =>
+            new Dictionary<string, SignatureVerdict>();
     }
 }
