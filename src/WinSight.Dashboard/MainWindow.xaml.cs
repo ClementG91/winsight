@@ -283,6 +283,10 @@ public partial class MainWindow : Window, IDisposable
 
     private void ExitApplication()
     {
+        if (!ConfirmExitWithSuspendedPrograms())
+        {
+            return;
+        }
         _scanCancellation?.Cancel();
         _allowClose = true;
         Close();
@@ -331,6 +335,7 @@ public partial class MainWindow : Window, IDisposable
             }
             _openAlertWindows.Clear();
         });
+        exit.Add("decision windows", CloseDecisionWindows);
         exit.Add("protection health", () =>
         {
             _protectionHealthTimer.Stop();

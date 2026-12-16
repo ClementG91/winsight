@@ -718,4 +718,33 @@
   <data name="StartupStateOtherCommand" xml:space="preserve"><value>Un autre programme ou un autre dossier WinSight utilise cette entrée de démarrage. Cochez la case pour la remplacer par celui-ci.</value></data>
   <data name="StartupStateUnknown" xml:space="preserve"><value>La liste de démarrage de Windows n'a pas pu être lue.</value></data>
   <data name="StartupChangeFailed" xml:space="preserve"><value>Windows a refusé la modification. Rien n'a été changé.</value></data>
+  <data name="RansomwareWindowTitle" xml:space="preserve"><value>WinSight — fichiers attaqués ?</value></data>
+  <data name="RansomwareWindowFolder" xml:space="preserve"><value>Où : {0}</value></data>
+  <data name="RansomwareSuspectsLabel" xml:space="preserve"><value>Programmes peut-être responsables</value></data>
+  <data name="RansomwareSuspectItem" xml:space="preserve"><value>{0} (processus {1}) — {2}</value></data>
+  <data name="RansomwareEvidenceWroteTheFile" xml:space="preserve"><value>a écrit dans le fichier</value></data>
+  <data name="RansomwareEvidenceHoldsTheFile" xml:space="preserve"><value>tient le fichier ouvert</value></data>
+  <data name="RansomwareEvidenceOpenInTheFolder" xml:space="preserve"><value>a seulement un autre fichier de ce dossier ouvert ; c'est peut-être un programme normal</value></data>
+  <data name="RansomwareNoSuspect" xml:space="preserve"><value>Aucun programme identifié : il avait déjà refermé le fichier. Seul WinSight lancé en administrateur note qui écrit dans les leurres. Si des fichiers continuent de changer, coupez le réseau et éteignez le PC.</value></data>
+  <data name="RansomwareNoSuspectWatched" xml:space="preserve"><value>Aucun programme identifié, alors que WinSight surveillait les écritures. Si des fichiers continuent de changer, coupez le réseau et éteignez le PC.</value></data>
+  <data name="RansomwareWriterGone" xml:space="preserve"><value>Ce programme a écrit dans le fichier et s'est déjà arrêté : {0}</value></data>
+  <data name="RansomwareSuspendHint" xml:space="preserve"><value>Suspendre gèle le programme sans rien perdre ; vous pouvez le reprendre. WinSight ne fait rien sans votre clic.</value></data>
+  <data name="RansomwareIgnore" xml:space="preserve"><value>Ne rien faire</value></data>
+  <data name="RansomwareClose" xml:space="preserve"><value>Fermer</value></data>
+  <data name="RansomwareSuspend" xml:space="preserve"><value>Suspendre</value></data>
+  <data name="RansomwareResume" xml:space="preserve"><value>Reprendre</value></data>
+  <data name="RansomwareTerminate" xml:space="preserve"><value>Terminer</value></data>
+  <data name="RansomwareTerminateConfirm" xml:space="preserve"><value>Terminer {0} ? Son travail non enregistré sera perdu. C'est irréversible.</value></data>
+  <data name="RansomwareSuspended" xml:space="preserve"><value>{0} est suspendu. Vérifiez vos fichiers, puis reprenez-le ou terminez-le.</value></data>
+  <data name="RansomwareResumed" xml:space="preserve"><value>{0} fonctionne à nouveau.</value></data>
+  <data name="RansomwareTerminated" xml:space="preserve"><value>{0} a été terminé.</value></data>
+  <data name="RansomwareTargetGone" xml:space="preserve"><value>{0} n'est plus lancé, ou n'est plus le même programme. Rien n'a été fait.</value></data>
+  <data name="RansomwareTargetProtected" xml:space="preserve"><value>{0} est un composant de Windows que WinSight n'arrête jamais. Rien n'a été fait.</value></data>
+  <data name="RansomwareActionRefused" xml:space="preserve"><value>Windows a refusé : {0} n'a pas changé. S'il est lancé en administrateur, lancez aussi WinSight en administrateur, ou utilisez le Gestionnaire des tâches.</value></data>
+  <data name="RansomwareActionNotRecorded" xml:space="preserve"><value>Pas fait : WinSight n'a pas pu noter l'action avant de la lancer. {0} n'a pas changé ; utilisez le Gestionnaire des tâches.</value></data>
+  <data name="RansomwareActionPartial" xml:space="preserve"><value>{0} n'est peut-être changé qu'en partie. Vérifiez-le dans le Gestionnaire des tâches.</value></data>
+  <data name="RansomwareStillSuspended" xml:space="preserve"><value>Toujours suspendu : {0}. Fermez encore pour le laisser ainsi. Pour le reprendre plus tard : {1}</value></data>
+  <data name="RansomwareExitSuspended" xml:space="preserve"><value>Un programme est toujours suspendu et restera gelé après la fermeture de WinSight : {0}. Quitter quand même ?</value></data>
+  <data name="RansomwareMoreDetections" xml:space="preserve"><value>Autres fichiers touchés depuis l'ouverture de cette fenêtre : {0}</value></data>
+  <data name="AlertKindSuspects" xml:space="preserve"><value>programmes peut-être responsables</value></data>
 </root>

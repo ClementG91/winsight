@@ -396,6 +396,7 @@ public partial class MainWindow
                 $"{Text[RansomwarePresenter.AlertMessageKey(e.Kind)]}\n"
                 + UntrustedDisplayText.Neutralize(RansomwarePresenter.Detail(e.Kind, e.Path)),
                 RansomwarePresenter.IsCritical(e.Kind) ? Forms.ToolTipIcon.Error : Forms.ToolTipIcon.Warning);
+            OfferRansomwareDecision(e, alert.TimeUtc);
         });
     }
 
