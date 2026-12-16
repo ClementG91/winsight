@@ -47,7 +47,7 @@ disposable Windows VM. It installs and uninstalls software for the current user.
 ```powershell
 ./scripts/Build-Release.ps1 -Version 0.17.1 -Architectures x64 -DisableSignature
 ./scripts/Test-Installer.ps1 `
-  -InstallerPath out/release/winsight-v0.17.1-win-x64-setup.exe `
+  -InstallerPath out/release/winsight-v0.18.0-win-x64-setup.exe `
   -Version 0.17.1 -Architecture x64
 ```
 
