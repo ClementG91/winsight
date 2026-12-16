@@ -11,9 +11,10 @@ namespace WinSight.Persistence;
 /// How the process that loads the command sees the machine, when that is not the scanner's own
 /// view: a 32-bit process, or another account (WS-45, WS-46). Null for the scanner's view.
 /// </param>
+/// <param name="UserServiceTemplate">The per-user service this one is the plain copy of, or null.</param>
 public readonly record struct RawAutostart(
     AutostartVector Vector, string Name, string Location, string Command, bool OverridesMachineClass = false,
-    LoaderContext? Loader = null)
+    LoaderContext? Loader = null, string? UserServiceTemplate = null)
 {
     /// <summary>
     /// The loader for something read from <paramref name="view"/> and loaded in-process: a 32-bit
@@ -238,7 +239,10 @@ public sealed class ServiceEnumerator : IAutostartEnumerator
                     svc.GetValue("Start") is int start && start <= 2)
                 {
                     entries.Add(new RawAutostart(
-                        AutostartVector.Service, name, $"HKLM\\{Root}\\{name}", image));
+                        AutostartVector.Service, name, $"HKLM\\{Root}\\{name}", image,
+                        UserServiceTemplate: ServiceDefinition.Read(svc) is { } definition
+                            ? PerUserServiceCopy.TemplateOf(name, definition, template => Definition(services, template))
+                            : null));
 
                     // svchost payload: the hosted DLL is what actually runs.
                     using var parameters = svc.OpenSubKey("Parameters");
@@ -260,6 +264,20 @@ public sealed class ServiceEnumerator : IAutostartEnumerator
             {
                 yield return e;
             }
+        }
+    }
+
+    /// <summary>Another service's definition; null when it cannot be read, so nothing is taken for its copy.</summary>
+    private static ServiceDefinition? Definition(RegistryKey services, string name)
+    {
+        try
+        {
+            using var key = services.OpenSubKey(name);
+            return ServiceDefinition.Read(key);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return null;
         }
     }
 }

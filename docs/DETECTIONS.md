@@ -239,6 +239,11 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
 - **A COM-handler scheduled task whose CLSID resolves to no file is counted, not reported.** Windows
   ships such tasks; reporting the bare GUID would flag them everywhere. They appear in the
   unreadable-locations count instead.
+- **The copies Windows makes of a per-user service are one service.** At each sign-in Windows copies services
+  such as `cbdhsvc` under a new name (`cbdhsvc_a2ba2`). Guardian, `changes` and `diff` treat such a copy as the
+  service it copies. The scan still lists it under its own name, with `userServiceTemplate`. This applies only to
+  a copy that Windows marks as one, that runs the same command and that holds no value or subkey beyond those
+  Windows writes. Any other service with such a name is announced.
 - **Without administrator rights, the list of scheduled tasks is partial.** The Task Scheduler leaves out
   the tasks the account may not read, without saying so. An unelevated scan therefore always counts
   scheduled tasks as partly unreadable, and Guardian does not take a task missing from it as removed. A

@@ -13,6 +13,10 @@
   rights the Task Scheduler hides some tasks without saying so; Guardian took them for removed and announced
   them all again at the next elevated launch. An unelevated scan now says its list of tasks is partial. The
   first elevated launch after this update can still announce them once.
+- **Guardian no longer announces the same Windows services at each sign-in.** Windows copies its per-user
+  services under a new name each time, such as `cbdhsvc_a2ba2`, and each copy passed for a new service, also in
+  `changes` and `diff`. A copy that differs in any way from what Windows writes is still announced. A reference
+  or report saved by an earlier version can still show them once.
 
 ### Documentation
 
