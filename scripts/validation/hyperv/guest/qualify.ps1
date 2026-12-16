@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Continue'
 $Share = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Evidence = Join-Path $Share 'guest-results'
 New-Item -ItemType Directory -Force $Evidence | Out-Null
-Start-Transcript -Path (Join-Path $Evidence 'transcript.txt') -Force | Out-Null
+Start-Transcript -Path (Join-Path $Evidence 'transcript.txt') -Append | Out-Null
 
 # A stray click in the console enters QuickEdit selection and freezes the run until a key is pressed.
 Add-Type -Name Con -Namespace W -MemberDefinition @'
@@ -64,6 +64,8 @@ function Save-Results { $Results | ConvertTo-Json -Depth 8 | Set-Content (Join-P
 function Invoke-Gate([string]$Name, [scriptblock]$Body) {
     # A re-run lists the gates it repeats in candidate.json; staging (01) always runs.
     if ($Candidate.PSObject.Properties['gates'] -and $Name -notlike '01-*' -and $Candidate.gates -notcontains $Name) { return }
+    # Already recorded before a restart this run asked for.
+    if ($Results.gates.Contains($Name)) { return }
     "===== GATE $Name  $(Get-Date -Format o) ====="
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $status = 'PASS'
@@ -428,6 +430,365 @@ function Assert-AuditOnlyEmpty {
     "AuditOnly, empty WFP state, IPC available"
 }
 
+# Where gate 01 put the candidate. Called again after a restart.
+function Resolve-CandidateFiles {
+    $script:Cli = (Get-ChildItem $Payload -Recurse -Filter 'winsight.exe' | Select-Object -First 1).FullName
+    $script:Dashboard = (Get-ChildItem $Payload -Recurse -Filter 'winsight-dashboard.exe' | Select-Object -First 1).FullName
+    $script:Service = (Get-ChildItem $Payload -Recurse -Filter 'winsight-firewall-service.exe' | Select-Object -First 1).FullName
+    $script:Installer = (Get-ChildItem $Artifacts -Filter '*-setup.exe' | Select-Object -First 1).FullName
+    $script:PackageRoot = Split-Path -Parent $script:Cli
+    if (-not ($script:Cli -and $script:Dashboard -and $script:Service -and $script:Installer)) { throw 'Candidate executables are missing.' }
+    function Resolve-ValidationScript([string]$Name) {
+        $packaged = Join-Path $script:PackageRoot $Name
+        if (Test-Path $packaged) { return $packaged }
+        return (Join-Path $Source "scripts\$Name")
+    }
+    $script:WfpScript = Resolve-ValidationScript 'Test-WfpValidation.ps1'
+    $script:TrustScript = Resolve-ValidationScript 'Test-TrustBoundary.ps1'
+    $script:IpcScript = Resolve-ValidationScript 'Test-IpcBoundary.ps1'
+}
+
+# --- Guest restart ---------------------------------------------------------------------------------
+# A gate that needs Windows to restart calls Request-GuestRestart. The logon task then starts this
+# script again: it reloads the results already recorded, skips those gates, and runs the body of the
+# waiting gate a second time, where Test-AfterRestart is true. The note is read once, and only by a
+# later boot of the same run, so an unexpected restart never passes for a requested one.
+$RestartNote = Join-Path $Root 'restart.json'
+$script:AfterRestart = $null
+
+function Get-BootTime { (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o') }
+
+function Test-AfterRestart([string]$Gate) { $script:AfterRestart -and $script:AfterRestart.gate -ceq $Gate }
+
+function Request-GuestRestart([string]$Gate, [hashtable]$Data = @{}) {
+    Save-Results
+    [ordered]@{
+        gate = $Gate; runId = $Candidate.qualificationRunId; boot = Get-BootTime; data = $Data
+        limitedTasks = @($script:LimitedTasks); manifest = $script:Manifest; results = ($Results | ConvertTo-Json -Depth 8)
+    } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $RestartNote -Encoding UTF8
+    "restart requested by $Gate at $(Get-Date -Format o)" | Add-Content -LiteralPath (Join-Path $Evidence 'restarts.txt')
+    Restart-Computer -Force
+    Start-Sleep -Seconds 900
+    Remove-Item -LiteralPath $RestartNote -Force -ErrorAction SilentlyContinue
+    throw 'Windows did not restart.'
+}
+
+function Resume-AfterRestart {
+    if (-not (Test-Path -LiteralPath $RestartNote)) { return }
+    $note = Get-Content -LiteralPath $RestartNote -Raw | ConvertFrom-Json
+    Remove-Item -LiteralPath $RestartNote -Force
+    if ($note.runId -cne $Candidate.qualificationRunId -or $note.boot -ceq (Get-BootTime)) { return }
+    $saved = $note.results | ConvertFrom-Json
+    $Results.startedUtc = $saved.startedUtc
+    foreach ($gate in $saved.gates.PSObject.Properties) { $Results.gates[$gate.Name] = $gate.Value }
+    $script:LimitedTasks = @($note.limitedTasks)
+    # The note lives in the administrators-only root, so the hashes are still those of gate 01.
+    foreach ($file in $note.manifest.PSObject.Properties) { $script:Manifest[$file.Name] = $file.Value }
+    $script:AfterRestart = $note
+    Resolve-CandidateFiles
+    Assert-CandidateFiles
+    "resumed after a restart requested by $($note.gate)"
+}
+
+# --- Decision gates --------------------------------------------------------------------------------
+$ProbeRoot = Join-Path $Root 'probes'
+$FirewallPipeName = 'WinSight\firewall'
+
+# A small program of our own, copied under one name per case: Windows and WinSight both identify an
+# application by its path. It says what the socket call returned, which tells a filter (AccessDenied)
+# from a missing network (anything else).
+function New-Probe([string]$Leaf) {
+    $original = Join-Path $ProbeRoot 'original.exe'
+    if (-not (Test-Path -LiteralPath $original)) {
+        New-Item -ItemType Directory -Path $ProbeRoot -Force | Out-Null
+        Add-Type -OutputType ConsoleApplication -OutputAssembly $original -TypeDefinition @'
+using System;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+
+static class Probe
+{
+    static int Main(string[] args)
+    {
+        if (args[0] == "connect") { Console.WriteLine(Connect(args[1], int.Parse(args[2]))); return 0; }
+        if (args[0] == "hold") { return Hold(args[1], args[2], args[3]); }
+        if (args[0] == "touch") { return Touch(args[1], args[2], args[3]); }
+        if (args[0] == "count") { return Count(args[1], args[2]); }
+        return 9;
+    }
+
+    static string Connect(string address, int port)
+    {
+        IPAddress ip = IPAddress.Parse(address);
+        using (Socket socket = new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp))
+        {
+            try
+            {
+                IAsyncResult pending = socket.BeginConnect(new IPEndPoint(ip, port), null, null);
+                if (!pending.AsyncWaitHandle.WaitOne(8000)) { return "TimedOut"; }
+                socket.EndConnect(pending);
+                return "Connected";
+            }
+            catch (SocketException failure) { return failure.SocketErrorCode.ToString(); }
+        }
+    }
+
+    // One connection, used again every three seconds: the log shows whether it outlives a change.
+    static int Hold(string address, string log, string stop)
+    {
+        using (TcpClient client = new TcpClient())
+        {
+            client.Connect(IPAddress.Parse(address), 80);
+            NetworkStream stream = client.GetStream();
+            stream.ReadTimeout = 8000;
+            byte[] request = Encoding.ASCII.GetBytes("HEAD / HTTP/1.1\r\nHost: example.com\r\nConnection: keep-alive\r\n\r\n");
+            byte[] buffer = new byte[8192];
+            while (!File.Exists(stop))
+            {
+                string line;
+                try
+                {
+                    stream.Write(request, 0, request.Length);
+                    line = stream.Read(buffer, 0, buffer.Length) > 0 ? "answered" : "closed";
+                }
+                catch (IOException) { line = "failed"; }
+                File.AppendAllText(log, DateTime.UtcNow.ToString("o") + " " + line + Environment.NewLine);
+                if (line != "answered") { return 1; }
+                Thread.Sleep(3000);
+            }
+        }
+        return 0;
+    }
+
+    // Stands in for an encryptor: changes one file it was given, keeps it open, and counts.
+    static int Touch(string file, string counter, string stop)
+    {
+        using (FileStream stream = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+        {
+            byte[] changed = Encoding.ASCII.GetBytes("changed by the qualification probe");
+            stream.Write(changed, 0, changed.Length);
+            stream.Flush(true);
+        }
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { return Count(counter, stop); }
+    }
+
+    static int Count(string counter, string stop)
+    {
+        for (int i = 1; !File.Exists(stop); i++)
+        {
+            try { File.WriteAllText(counter, i.ToString()); } catch (IOException) { }
+            Thread.Sleep(200);
+        }
+        return 0;
+    }
+}
+'@
+    }
+    $copy = Join-Path $ProbeRoot $Leaf
+    Copy-Item -LiteralPath $original -Destination $copy -Force
+    return $copy
+}
+
+function Test-Connect([string]$Probe, [string]$Address = $script:NetAddress, [int]$Port = 443) { (& $Probe connect $Address $Port | Out-String).Trim() }
+
+function Wait-Connect([string]$Probe, [string]$Expected, [int]$TimeoutSeconds, [string]$What) {
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $last = Test-Connect $Probe
+        if ($last -ceq $Expected) { return [math]::Round($watch.Elapsed.TotalSeconds) }
+        Start-Sleep -Seconds 1
+    } while ($watch.Elapsed.TotalSeconds -lt $TimeoutSeconds)
+    throw "$What`: expected $Expected within $TimeoutSeconds s, last result $last"
+}
+
+function Assert-Connect([string]$Probe, [string]$Expected, [string]$What) {
+    $actual = Test-Connect $Probe
+    if ($actual -cne $Expected) { throw "$What`: expected $Expected, got $actual" }
+}
+
+# Nothing about blocking can be concluded on a guest that has no network to begin with.
+function Assert-NetworkBefore([string]$Probe) {
+    $script:NetAddress = $null
+    try { $script:NetAddress = [Net.Dns]::GetHostAddresses('example.com') | Where-Object AddressFamily -eq 'InterNetwork' | Select-Object -First 1 | ForEach-Object IPAddressToString } catch { }
+    if (-not $script:NetAddress) { throw 'NOT_RUN: the guest cannot resolve a name, so blocking would prove nothing.' }
+    foreach ($attempt in 1..3) { if ((Test-Connect $Probe) -ceq 'Connected') { return } ; Start-Sleep -Seconds 3 }
+    throw 'NOT_RUN: the guest has no outbound network, so blocking would prove nothing.'
+}
+
+# One request on the real pipe. GetStatus is not a dashboard's request, so it never keeps Ask alive.
+function Invoke-FirewallPipe([string]$Command, [int]$ProtocolVersion = 4, [hashtable]$Extra = @{}) {
+    $pipe = New-Object IO.Pipes.NamedPipeClientStream('.', $FirewallPipeName, [IO.Pipes.PipeDirection]::InOut,
+        [IO.Pipes.PipeOptions]::None, [Security.Principal.TokenImpersonationLevel]::Impersonation)
+    try {
+        $pipe.Connect(10000)
+        $request = @{ protocolVersion = $ProtocolVersion; requestId = [guid]::NewGuid().ToString(); command = $Command } + $Extra
+        $bytes = [Text.Encoding]::UTF8.GetBytes(($request | ConvertTo-Json -Compress))
+        $pipe.Write([BitConverter]::GetBytes([int]$bytes.Length), 0, 4)
+        $pipe.Write($bytes, 0, $bytes.Length)
+        $pipe.Flush()
+        $read = { param($count) $buffer = New-Object byte[] $count; $at = 0
+            while ($at -lt $count) { $n = $pipe.Read($buffer, $at, $count - $at); if ($n -eq 0) { throw 'The service closed the pipe.' }; $at += $n }
+            , $buffer }
+        $length = [BitConverter]::ToInt32((& $read 4), 0)
+        if ($length -le 0 -or $length -gt 65536) { throw "Invalid frame length $length." }
+        return [Text.Encoding]::UTF8.GetString((& $read $length)) | ConvertFrom-Json
+    }
+    finally { $pipe.Dispose() }
+}
+
+function Set-FirewallRule([string]$Program, [string]$Action) {
+    $rule = @{ policy = @{ executablePath = $Program; action = $Action; enabled = $true } }
+    if (-not (Invoke-FirewallPipe 'UpsertPolicy' 4 $rule).success) { throw "The $Action rule for $Program was refused." }
+}
+
+function Get-AskState {
+    $status = (Invoke-FirewallPipe 'GetStatus').status
+    if ($status.ask -ceq 'Paused') { return [string]$status.askPause }
+    return [string]$status.ask
+}
+
+function Wait-AskState([string]$Expected, [int]$TimeoutSeconds) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        try { $state = Get-AskState } catch { $state = $_.Exception.Message }
+        if ($state -ceq $Expected) { return }
+        Start-Sleep -Seconds 1
+    } while ((Get-Date) -lt $deadline)
+    throw "Ask never reached '$Expected' (last: '$state')."
+}
+
+# An element anywhere in the windows of a process, dialogs owned by another window included.
+function Find-ProcessElement([int]$ProcessId, [string]$AutomationId, [int]$TimeoutSeconds = 60) {
+    $window = Find-ProcessWindowWith $ProcessId $AutomationId $TimeoutSeconds
+    if (-not $window) { throw "'$AutomationId' never appeared in process $ProcessId." }
+    return Find-ById $window $AutomationId
+}
+
+function Set-UiToggle($Element, [bool]$On) {
+    $toggle = $Element.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    if (($toggle.Current.ToggleState -eq 'On') -ne $On) { $toggle.Toggle() }
+    Start-Sleep -Seconds 1
+    if (($toggle.Current.ToggleState -eq 'On') -ne $On) { throw "'$($Element.Current.Name)' did not switch." }
+}
+
+# Runs the dashboard without elevation for one request that ends by itself, and returns its exit code.
+function Invoke-DashboardRequest([string]$Arguments) {
+    Assert-CandidateFiles
+    $name = 'WinSightQualLimited-' + [guid]::NewGuid().ToString('N')
+    $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
+    Register-ScheduledTask -TaskName $name -Principal $principal -Action (New-ScheduledTaskAction -Execute $script:Dashboard -Argument $Arguments) | Out-Null
+    try {
+        Start-ScheduledTask -TaskName $name
+        $deadline = (Get-Date).AddMinutes(4)
+        do {
+            Start-Sleep -Seconds 1
+            $code = (Get-ScheduledTaskInfo -TaskName $name).LastTaskResult
+        } while ($code -in 0x41303, 0x41301 -and (Get-Date) -lt $deadline)
+        if ($code -in 0x41303, 0x41301) { throw "The dashboard request '$Arguments' never ended." }
+        return $code
+    }
+    finally {
+        Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
+    }
+}
+
+function Invoke-ElevatedRequest([string[]]$Arguments) {
+    Assert-CandidateFiles
+    $process = Start-Process -FilePath $script:Dashboard -ArgumentList $Arguments -PassThru
+    $null = $process.Handle
+    if (-not $process.WaitForExit(180000)) { $process.Kill(); throw "The dashboard request '$Arguments' never ended." }
+    return $process.ExitCode
+}
+
+# Stopping a dashboard by force can leave its ETW session; the residue gate must not read this
+# harness's own kill as a leak of the product.
+function Stop-Dashboards {
+    Get-Process -Name 'winsight-dashboard' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 3
+    Get-WinSightEtwSessionNames | ForEach-Object { & (Get-WinSightSystemLogmanPath) stop $_ -ets *> $null }
+}
+
+function Start-AskService {
+    Remove-ServiceIfPresent
+    Assert-CandidateFiles
+    & $script:Service install *> (Join-Path $Evidence 'ask-install.txt')
+    if ($LASTEXITCODE -ne 0) { throw "Service install failed: $(Tail 'ask-install.txt')" }
+    & $ScExe start WinSightFirewall | Out-Null
+    [void](Wait-Service 'Running')
+}
+
+function Start-AskDashboard([switch]$Elevated) {
+    $dashboard = if ($Elevated) { Assert-CandidateFiles; Start-Process -FilePath $script:Dashboard -ArgumentList '--language', 'en' -PassThru }
+        else { Start-Unelevated $script:Dashboard '--language en' }
+    if (-not (Find-ProcessWindowWith $dashboard.Id 'ToolPicker' 240)) { throw 'The dashboard main window did not open.' }
+    return $dashboard
+}
+
+# The administrator's side of arming, through the real window.
+function Enable-Ask([string[]]$Allow = @()) {
+    Assert-CandidateFiles
+    $process = Start-Process -FilePath $script:Dashboard -ArgumentList '--firewall-ask-on', '--language', 'en' -PassThru
+    $null = $process.Handle
+    $window = Find-ProcessWindowWith $process.Id 'StartButton' 120
+    if (-not $window) { throw 'The window that turns Ask on did not open.' }
+    $deadline = (Get-Date).AddSeconds(60)
+    while (-not (Find-ById $window 'StartButton').Current.IsEnabled -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+    $boxes = @($window.FindAll($Scope::Descendants, (New-Condition $UIA::ControlTypeProperty ([System.Windows.Automation.ControlType]::CheckBox))))
+    foreach ($path in $Allow) {
+        $box = $boxes | Where-Object { $_.FindFirst($Scope::Descendants, (New-Condition $UIA::NameProperty $path)) -or $_.Current.Name -eq $path } | Select-Object -First 1
+        if (-not $box) { throw "'$path' is not in the list of applications already seen." }
+        Set-UiToggle $box $true
+    }
+    Invoke-UiButton $window 'StartButton'
+    if (-not $process.WaitForExit(120000)) { $process.Kill(); throw 'Turning Ask on never finished.' }
+    if ($process.ExitCode -ne 100) { throw "Turning Ask on ended with $($process.ExitCode), expected 100." }
+    Wait-AskState 'Asking' 60
+}
+
+# The prompt that names this program, or nothing.
+function Find-Prompt([int]$ProcessId, [string]$Probe, [int]$TimeoutSeconds) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        foreach ($window in $UIA::RootElement.FindAll($Scope::Children, (New-Condition $UIA::ProcessIdProperty $ProcessId))) {
+            $path = $window.FindFirst($Scope::Descendants, (New-Condition $UIA::AutomationIdProperty 'PathText'))
+            if (-not $path -or -not $window.FindFirst($Scope::Descendants, (New-Condition $UIA::AutomationIdProperty 'KeepButton'))) { continue }
+            if ($path.Current.Name -eq $Probe) { return $window }
+            # Windows keeps programs of its own busy; three open windows would hide ours.
+            Add-Content -LiteralPath (Join-Path $Evidence 'ask-prompts-seen.txt') -Value "$(Get-Date -Format o) $($path.Current.Name)"
+            try { Invoke-UiButton $window 'KeepButton' } catch { }
+        }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $deadline)
+    return $null
+}
+
+# Connects, waits for the question, and answers it with the given button.
+function Invoke-PromptAnswer([int]$ProcessId, [string]$Probe, [string]$Button) {
+    Assert-Connect $Probe 'AccessDenied' "unknown application before '$Button'"
+    $prompt = Find-Prompt $ProcessId $Probe 60
+    if (-not $prompt) { throw "No question for $Probe." }
+    $failed = (Find-ById $prompt 'FirstAttemptText').Current.Name
+    if ($failed -notmatch 'already failed') { throw "The question does not say the first attempt failed: '$failed'." }
+    Invoke-UiButton $prompt $Button
+    $expected = if ($Button -like 'Allow*') { '^Allowed\.' } else { '^Blocked\.' }
+    [void](Wait-UiText $prompt 'StatusText' $expected 60)
+    Invoke-UiButton $prompt 'KeepButton'
+}
+
+# Whatever a gate did, the guest leaves it with no filter, no service and no dashboard.
+function Stop-Ask {
+    Stop-Dashboards
+    Remove-ServiceIfPresent
+    $leaf = Join-Path $env:ProgramData 'WinSight\Firewall'
+    if (Test-Path -LiteralPath $leaf) { Get-ChildItem -LiteralPath $leaf -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue }
+}
+
+Resume-AfterRestart
+
 # ================================================================================================
 Invoke-Gate '01-identity-and-protected-root' {
     if (-not $Results.elevated) { throw 'The run is not elevated.' }
@@ -454,20 +815,7 @@ Invoke-Gate '01-identity-and-protected-root' {
     Expand-Archive -LiteralPath $zip.FullName -DestinationPath $Payload -Force
     Get-ChildItem $Payload -Recurse -File | Where-Object { $_.Extension -in '.exe', '.ps1', '.psm1', '.dll' } |
         ForEach-Object { $script:Manifest[$_.FullName] = Get-Sha256 $_.FullName }
-    $script:Cli = (Get-ChildItem $Payload -Recurse -Filter 'winsight.exe' | Select-Object -First 1).FullName
-    $script:Dashboard = (Get-ChildItem $Payload -Recurse -Filter 'winsight-dashboard.exe' | Select-Object -First 1).FullName
-    $script:Service = (Get-ChildItem $Payload -Recurse -Filter 'winsight-firewall-service.exe' | Select-Object -First 1).FullName
-    $script:Installer = (Get-ChildItem $Artifacts -Filter '*-setup.exe' | Select-Object -First 1).FullName
-    $script:PackageRoot = Split-Path -Parent $script:Cli
-    if (-not ($script:Cli -and $script:Dashboard -and $script:Service -and $script:Installer)) { throw 'Candidate executables are missing.' }
-    function Resolve-ValidationScript([string]$Name) {
-        $packaged = Join-Path $script:PackageRoot $Name
-        if (Test-Path $packaged) { return $packaged }
-        return (Join-Path $Source "scripts\$Name")
-    }
-    $script:WfpScript = Resolve-ValidationScript 'Test-WfpValidation.ps1'
-    $script:TrustScript = Resolve-ValidationScript 'Test-TrustBoundary.ps1'
-    $script:IpcScript = Resolve-ValidationScript 'Test-IpcBoundary.ps1'
+    Resolve-CandidateFiles
     Assert-CandidateFiles
     $script:Manifest.GetEnumerator() | Sort-Object Key | ForEach-Object { "$($_.Value)  $($_.Key)" } |
         Set-Content (Join-Path $Evidence 'protected-manifest.txt')
@@ -1856,6 +2204,508 @@ Invoke-Gate '37-wfp-ask-measurement' {
     if ($code -eq 2) { throw "NOT_RUN: $($summary -join '; ')" }
     if ($code -ne 0) { throw "Measurement exit ${code}: $($summary -join '; ')" }
     $summary
+}
+
+# The decision gates drive the windows a user sees. 40 and 46 restart Windows.
+Invoke-Gate '40-sign-in-start' {
+    if (-not (Test-AfterRestart '40-sign-in-start')) {
+        # Cleanup in catch, not in finally: the restart itself must leave the setting in place.
+        try {
+            Remove-ItemProperty -Path $RunKey -Name 'WinSight' -ErrorAction SilentlyContinue
+            $dashboard = Start-AskDashboard
+            Invoke-UiButton (Find-ProcessWindowWith $dashboard.Id 'SettingsButton' 30) 'SettingsButton'
+            Set-UiToggle (Find-ProcessElement $dashboard.Id 'StartWithWindows') $true
+            $value = (Get-ItemProperty -Path $RunKey -Name 'WinSight' -ErrorAction SilentlyContinue).WinSight
+            if ($value -ne "`"$script:Dashboard`" --background") { throw "Wrong sign-in command: '$value'" }
+            Stop-Dashboards
+            Request-GuestRestart '40-sign-in-start'
+        }
+        catch {
+            Remove-ItemProperty -Path $RunKey -Name 'WinSight' -ErrorAction SilentlyContinue
+            Stop-Dashboards
+            throw
+        }
+    }
+    try {
+        $deadline = (Get-Date).AddMinutes(8)
+        do {
+            $running = @(Get-CimInstance Win32_Process -Filter "Name='winsight-dashboard.exe'")
+            if ($running.Count -gt 0) { break }
+            Start-Sleep -Seconds 3
+        } while ((Get-Date) -lt $deadline)
+        if ($running.Count -ne 1) { throw "$($running.Count) dashboards after the sign-in, expected one." }
+        if ($running[0].CommandLine -notmatch '--background' -or $running[0].ExecutablePath -ne $script:Dashboard) { throw "Wrong process: $($running[0].CommandLine)" }
+        $id = [int]$running[0].ProcessId
+        if (Find-ProcessWindowWith $id 'ToolPicker' 30) { throw 'The main window opened at sign-in.' }
+
+        # Watching without a window: something added to startup must still raise its question.
+        $baseline = Join-Path $env:LOCALAPPDATA 'WinSight\guardian-baseline.tsv'
+        $started = (Get-Process -Id $id).StartTime
+        $deadline = (Get-Date).AddMinutes(10)
+        while (-not ((Test-Path $baseline) -and (Get-Item $baseline).LastWriteTime -ge $started)) {
+            if ((Get-Date) -gt $deadline) { throw 'Guardian never saved its baseline in the background.' }
+            Start-Sleep -Seconds 3
+        }
+        Start-Sleep -Seconds 10
+        $target = Join-Path $env:SystemRoot 'System32\notepad.exe'
+        $alert = $null
+        foreach ($attempt in 1..3) {
+            Close-OtherAlertWindows $id $ProbeValue
+            New-ItemProperty -Path $RunKey -Name $ProbeValue -Value "`"$target`"" -PropertyType String -Force | Out-Null
+            $alert = Find-AlertWindowFor $id 'BlockButton' "$ProbeValue|notepad" 420
+            if ($alert) { break }
+            Remove-ItemProperty -Path $RunKey -Name $ProbeValue -ErrorAction SilentlyContinue
+            [void](Wait-GuardianQuiet)
+        }
+        if (-not $alert) { throw 'No alert window from the background dashboard.' }
+        Invoke-UiButton $alert 'LaterButton'
+        Start-Sleep -Seconds 2
+        if (-not (Get-Process -Id $id -ErrorAction SilentlyContinue)) { throw 'Closing the alert ended the background dashboard.' }
+
+        # Opening WinSight again shows the running one. Then the setting is turned off.
+        [void](Invoke-DashboardRequest '--language en')
+        $main = Find-ProcessWindowWith $id 'SettingsButton' 60
+        if (-not $main) { throw 'Opening WinSight again did not show the running dashboard.' }
+        Invoke-UiButton $main 'SettingsButton'
+        Set-UiToggle (Find-ProcessElement $id 'StartWithWindows') $false
+        if (Get-ItemProperty -Path $RunKey -Name 'WinSight' -ErrorAction SilentlyContinue) { throw 'The sign-in value remains after turning it off.' }
+        'one background dashboard after a restart, no window, Guardian alert raised; a second launch showed it; turning it off removed the value'
+    }
+    finally {
+        Remove-ItemProperty -Path $RunKey -Name 'WinSight' -ErrorAction SilentlyContinue
+        Remove-ItemProperty -Path $RunKey -Name $ProbeValue -ErrorAction SilentlyContinue
+        Stop-Dashboards
+    }
+}
+
+Invoke-Gate '41-ransomware-decision' {
+    $probe = New-Probe 'encryptor-probe.exe'
+    $bystander = New-Probe 'bystander-probe.exe'
+    $counter = Join-Path $env:TEMP 'winsight-encryptor-count.txt'
+    $other = Join-Path $env:TEMP 'winsight-bystander-count.txt'
+    $stop = Join-Path $env:TEMP 'winsight-encryptor-stop'
+    Remove-Item $counter, $other, $stop -Force -ErrorAction SilentlyContinue
+    function Read-Count([string]$Path) {
+        foreach ($i in 1..50) { try { return [int][IO.File]::ReadAllText($Path) } catch { Start-Sleep -Milliseconds 100 } }
+        throw "No count in $Path"
+    }
+    function Test-Counting([string]$Path) { $first = Read-Count $Path; Start-Sleep -Seconds 3; return (Read-Count $Path) -gt $first }
+    $start = (Get-Date).ToUniversalTime()
+    $decoys = @()
+    $dashboard = $null
+    try {
+        $dashboard = Start-AskDashboard
+        $documents = [Environment]::GetFolderPath('MyDocuments')
+        $before = @(Get-ChildItem -LiteralPath $documents -File | ForEach-Object Name)
+        Set-UiToggle (Find-ProcessElement $dashboard.Id 'RansomwareProtection') $true
+        $deadline = (Get-Date).AddSeconds(90)
+        do {
+            Start-Sleep -Seconds 2
+            $decoys = @(Get-ChildItem -LiteralPath $documents -File | Where-Object { $_.Name -notin $before -and $_.Extension -in '.xlsx', '.docx' })
+        } while ($decoys.Count -lt 3 -and (Get-Date) -lt $deadline)
+        if ($decoys.Count -lt 3) { throw "Only $($decoys.Count) decoys were planted." }
+        Start-Sleep -Seconds 10
+
+        # As the signed-in user, like the dashboard: it could not suspend an elevated program.
+        $calm = Start-Unelevated $bystander "count `"$other`" `"$stop`""
+        $encryptor = Start-Unelevated $probe "touch `"$($decoys[0].FullName)`" `"$counter`" `"$stop`""
+        $null = $calm.Handle, $encryptor.Handle
+        $window = Find-ProcessWindowWith $dashboard.Id 'SuspectsList' 90
+        if (-not $window) { throw 'No window for the touched decoy.' }
+        $row = $null
+        $deadline = (Get-Date).AddSeconds(60)
+        do {
+            $row = @((Find-ById $window 'SuspectsList').FindAll($Scope::Children, [System.Windows.Automation.Condition]::TrueCondition)) |
+                Where-Object { $_.Current.Name -match 'encryptor-probe' } | Select-Object -First 1
+            if (-not $row) { Start-Sleep -Seconds 1 }
+        } while (-not $row -and (Get-Date) -lt $deadline)
+        if (-not $row) { throw 'The window does not name the program that changed the decoy.' }
+
+        # Nothing happens until somebody clicks.
+        Start-Sleep -Seconds 60
+        if (-not (Test-Counting $counter)) { throw 'The program stopped without a click.' }
+
+        $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        Invoke-UiButton $window 'SuspendButton'
+        Start-Sleep -Seconds 2
+        if (Test-Counting $counter) { throw 'Suspend did not stop the program.' }
+        if (-not (Test-Counting $other)) { throw 'Another program was suspended too.' }
+        Invoke-UiButton $window 'ResumeButton'
+        Start-Sleep -Seconds 2
+        if (-not (Test-Counting $counter)) { throw 'Resume did not restart the program.' }
+        Invoke-UiButton $window 'SuspendButton'
+        Start-Sleep -Seconds 2
+        Invoke-UiButton $window 'TerminateButton'
+        Confirm-Dialog $dashboard.Id
+        if (-not $encryptor.WaitForExit(20000)) { throw 'End did not end the program.' }
+        if ($calm.HasExited -or -not (Test-Counting $other)) { throw 'Another program was ended too.' }
+
+        $mine = @((Invoke-CliJson @('actions')).Report.items | ForEach-Object { $_.fields } | Where-Object {
+            [DateTime]::Parse($_.time).ToUniversalTime() -ge $start.AddSeconds(-2) -and $_.target -match 'encryptor-probe' -and $_.outcome -eq 'Succeeded' })
+        foreach ($kind in 'SuspendProcess', 'ResumeProcess', 'TerminateProcess') {
+            if (-not ($mine | Where-Object action -eq $kind)) { throw "The journal lacks $kind." }
+        }
+        'window named the program; 60 s without a click changed nothing; suspend, resume and end did exactly that, were journalled, and left another program alone'
+    }
+    finally {
+        New-Item -ItemType File -Path $stop -Force | Out-Null
+        if ($dashboard -and -not $dashboard.HasExited) {
+            try { Set-UiToggle (Find-ProcessElement $dashboard.Id 'RansomwareProtection' 5) $false; Start-Sleep -Seconds 5 } catch { "protection not turned off: $($_.Exception.Message)" }
+        }
+        Stop-Dashboards
+        Get-Process -Name 'encryptor-probe', 'bystander-probe' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        # The decoy this gate changed is no longer WinSight's to remove.
+        $decoys | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+        Remove-Item $counter, $other, $stop -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# The guest has no camera: this writes the record Windows writes when one is used. It proves the window,
+# the rule and the close action, not that a real camera is seen.
+Invoke-Gate '42-capture-decision' {
+    $allowed = New-Probe 'camera-allowed.exe'
+    $closed = New-Probe 'camera-closed.exe'
+    $stop = Join-Path $env:TEMP 'winsight-camera-stop'
+    Remove-Item $stop -Force -ErrorAction SilentlyContinue
+    $store = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam\NonPackaged'
+    function Set-CameraUse([string]$Program, [bool]$Active) {
+        $key = Join-Path $store ($Program -replace '\\', '#')
+        $now = [DateTime]::UtcNow.ToFileTimeUtc()
+        try {
+            if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force -ErrorAction Stop | Out-Null }
+            if ($Active) {
+                Set-ItemProperty -LiteralPath $key -Name LastUsedTimeStart -Value $now -Type QWord -ErrorAction Stop
+                Set-ItemProperty -LiteralPath $key -Name LastUsedTimeStop -Value ([long]0) -Type QWord -ErrorAction Stop
+            }
+            else { Set-ItemProperty -LiteralPath $key -Name LastUsedTimeStop -Value $now -Type QWord -ErrorAction Stop }
+        }
+        catch { throw "NOT_RUN: Windows refuses a test entry in its camera record: $($_.Exception.Message)" }
+    }
+    function Find-CaptureWindow([int]$ProcessId, [string]$Leaf, [int]$TimeoutSeconds) {
+        $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+        do {
+            foreach ($window in $UIA::RootElement.FindAll($Scope::Children, (New-Condition $UIA::ProcessIdProperty $ProcessId))) {
+                $path = $window.FindFirst($Scope::Descendants, (New-Condition $UIA::AutomationIdProperty 'PathText'))
+                if ($path -and $path.Current.Name -match [regex]::Escape($Leaf) -and
+                    $window.FindFirst($Scope::Descendants, (New-Condition $UIA::AutomationIdProperty 'PrivacyButton'))) { return $window }
+            }
+            Start-Sleep -Milliseconds 500
+        } while ((Get-Date) -lt $deadline)
+        return $null
+    }
+    # An answered window stays away for five minutes, with or without a rule: wait that out, or its
+    # absence would prove nothing about the rule.
+    function Restart-CameraUse([string]$Program) {
+        Set-CameraUse $Program $false
+        Start-Sleep -Seconds 330
+        Set-CameraUse $Program $true
+    }
+    try {
+        $one = Start-Unelevated $allowed "count `"$(Join-Path $env:TEMP 'winsight-camera-one.txt')`" `"$stop`""
+        $two = Start-Unelevated $closed "count `"$(Join-Path $env:TEMP 'winsight-camera-two.txt')`" `"$stop`""
+        $null = $one.Handle, $two.Handle
+        $dashboard = Start-AskDashboard
+        Start-Sleep -Seconds 20
+
+        Set-CameraUse $allowed $true
+        $window = Find-CaptureWindow $dashboard.Id 'camera-allowed.exe' 60
+        if (-not $window) { throw 'No window for the camera use.' }
+        Invoke-UiButton $window 'AllowButton'
+        $status = Wait-UiText $window 'StatusText' '[0-9a-f]{8}-[0-9a-f-]{27}'
+        $ruleId = [regex]::Match($status, '[0-9a-f]{8}-[0-9a-f-]{27}').Value
+        Invoke-UiButton $window 'LaterButton'
+        if (-not (@((Invoke-CliJson @('rules')).Report.items) | Where-Object { $_.fields.ruleId -eq $ruleId -and $_.fields.decision -eq 'Allow' })) { throw "Rule $ruleId is not listed." }
+
+        Restart-CameraUse $allowed
+        if (Find-CaptureWindow $dashboard.Id 'camera-allowed.exe' 60) { throw 'An allowed program raised a window.' }
+        if (-not (@((Invoke-CliJson @('alerts')).Report.items) | Where-Object { $_.fields.allowedByRule -eq $ruleId })) { throw 'The silenced use is not in the journal with its rule.' }
+        $revoke = Invoke-Cli @('revoke', $ruleId, '--confirm')
+        if ($revoke.Exit -ne 0) { throw "revoke failed: $($revoke.Output)" }
+        Restart-CameraUse $allowed
+        $window = Find-CaptureWindow $dashboard.Id 'camera-allowed.exe' 60
+        if (-not $window) { throw 'No window once the rule was revoked.' }
+        Invoke-UiButton $window 'LaterButton'
+
+        Set-CameraUse $closed $true
+        $window = Find-CaptureWindow $dashboard.Id 'camera-closed.exe' 60
+        if (-not $window) { throw 'No window for the second camera use.' }
+        Invoke-UiButton $window 'EndButton'
+        Confirm-Dialog $dashboard.Id
+        if (-not $two.WaitForExit(20000)) { throw 'The program was not closed.' }
+        if ($one.HasExited) { throw 'Another program was closed too.' }
+        "rule $ruleId silenced the next use and was journalled; revoked, the window came back; the second program was closed, the first was not"
+    }
+    finally {
+        New-Item -ItemType File -Path $stop -Force | Out-Null
+        Stop-Dashboards
+        Get-Process -Name 'camera-allowed', 'camera-closed' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        foreach ($probe in $allowed, $closed) { Remove-Item -LiteralPath (Join-Path $store ($probe -replace '\\', '#')) -Recurse -Force -ErrorAction SilentlyContinue }
+        Remove-Item $stop, (Join-Path $env:TEMP 'winsight-camera-one.txt'), (Join-Path $env:TEMP 'winsight-camera-two.txt') -Force -ErrorAction SilentlyContinue
+    }
+}
+
+Invoke-Gate '43-ask-decision' {
+    $p = @{}
+    foreach ($name in 'known', 'once', 'blockonce', 'always', 'never', 'other', 'open', 'local') { $p[$name] = New-Probe "ask-$name.exe" }
+    Assert-NetworkBefore $p.other
+    $log = Join-Path $Evidence 'ask-open-connection.txt'
+    $stop = Join-Path $env:TEMP 'winsight-hold-stop'
+    Remove-Item $log, $stop -Force -ErrorAction SilentlyContinue
+    $route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1
+    $address6 = 'fd57:5353:4947::1'
+    $neighbour6 = 'fd57:5353:4947::2'
+    $listener = $null
+    $hold = $null
+    try {
+        Start-AskService
+        $dashboard = Start-AskDashboard
+        New-NetIPAddress -InterfaceIndex $route.InterfaceIndex -IPAddress $address6 -PrefixLength 64 -ErrorAction Stop | Out-Null
+
+        # Negative control: the same attempts with Ask off, after the service had time to settle.
+        Start-Sleep -Seconds 25
+        foreach ($name in 'known', 'once', 'blockonce', 'always', 'never', 'other') { Assert-Connect $p[$name] 'Connected' "$name before Ask" }
+        $before6 = Test-Connect $p.other $neighbour6
+        if ($before6 -ceq 'AccessDenied') { throw 'IPv6 was already blocked before Ask.' }
+        $deadline = (Get-Date).AddSeconds(90)
+        do {
+            [void](Test-Connect $p.known)
+            $seen = @((Invoke-FirewallPipe 'ListPending' 4 @{ offset = 0; limit = 100 }).pending | Where-Object { $_.executablePath -eq $p.known })
+        } while ($seen.Count -eq 0 -and (Get-Date) -lt $deadline)
+        if ($seen.Count -eq 0) { throw 'The service never listed an application it should have seen.' }
+
+        $hold = Start-Process -FilePath $p.open -ArgumentList 'hold', $script:NetAddress, "`"$log`"", "`"$stop`"" -WindowStyle Hidden -PassThru
+        Start-Sleep -Seconds 8
+        if ($hold.HasExited) { throw 'NOT_RUN: the server did not keep a connection open even before Ask.' }
+        Enable-Ask @($p.known)
+        $armed = [DateTime]::UtcNow
+
+        Assert-Connect $p.known 'Connected' 'application ticked when Ask was turned on'
+        $after6 = Test-Connect $p.other $neighbour6
+        if ($after6 -cne 'AccessDenied') { throw "IPv6 of an unknown application: expected AccessDenied, got $after6" }
+        $listener = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 0
+        $listener.Start()
+        $local = Test-Connect $p.local '127.0.0.1' $listener.LocalEndpoint.Port
+        if ($local -cne 'Connected') { throw "Local traffic of an unknown application: $local" }
+
+        Invoke-PromptAnswer $dashboard.Id $p.once 'AllowOnceButton'
+        [void](Wait-Connect $p.once 'Connected' 15 'allowed until restart')
+        Assert-Connect $p.other 'AccessDenied' 'another application after one answer'
+        Invoke-PromptAnswer $dashboard.Id $p.blockonce 'BlockOnceButton'
+        Assert-Connect $p.blockonce 'AccessDenied' 'blocked until restart'
+        if (Find-Prompt $dashboard.Id $p.blockonce 15) { throw 'A blocked application was asked about again.' }
+
+        $lines = @(Get-Content -LiteralPath $log | Where-Object { [DateTime]::Parse(($_ -split ' ')[0]).ToUniversalTime() -gt $armed.AddSeconds(2) })
+        $answered = @($lines | Where-Object { $_ -match 'answered$' }).Count
+        if ($answered -lt 3 -or $answered -ne $lines.Count) { throw "The connection already open did not survive: $($lines -join '; ')" }
+        New-Item -ItemType File -Path $stop -Force | Out-Null
+
+        # Permanent answers need an administrator, so from here the dashboard is the elevated one. The
+        # Windows prompt an ordinary user gets is on the secure desktop: a person has to check it.
+        Stop-Dashboards
+        $dashboard = Start-AskDashboard -Elevated
+        Wait-AskState 'Asking' 90
+        Invoke-PromptAnswer $dashboard.Id $p.always 'AllowAlwaysButton'
+        [void](Wait-Connect $p.always 'Connected' 15 'always allowed')
+        Invoke-PromptAnswer $dashboard.Id $p.never 'BlockAlwaysButton'
+        Assert-Connect $p.never 'AccessDenied' 'always blocked'
+        $rules = @((Invoke-FirewallPipe 'ListPolicies' 4 @{ offset = 0; limit = 100 }).policies)
+        $stored = @($rules | ForEach-Object { "$(Split-Path -Leaf $_.executablePath)=$($_.action)" } | Sort-Object) -join ','
+        if ($stored -ne 'ask-always.exe=Allow,ask-known.exe=Allow,ask-never.exe=Block') { throw "Stored rules: $stored" }
+
+        $code = Invoke-ElevatedRequest @('--firewall-ask-off', '--language', 'en')
+        if ($code -ne 100) { throw "Turning Ask off ended with $code." }
+        Wait-AskState 'Off' 10
+        [void](Wait-Connect $p.other 'Connected' 15 'unknown application after Ask was turned off')
+        Assert-Connect $p.never 'AccessDenied' 'blocked application after Ask was turned off'
+        "IPv4 and IPv6 blocked (IPv6 before: $before6), local traffic and $answered requests on an open connection passed; four answers applied to one application each; stored: $stored"
+    }
+    finally {
+        New-Item -ItemType File -Path $stop -Force | Out-Null
+        if ($listener) { $listener.Stop() }
+        Remove-NetIPAddress -IPAddress $address6 -Confirm:$false -ErrorAction SilentlyContinue
+        Stop-Ask
+        if ($hold -and -not $hold.HasExited) { Stop-Process -Id $hold.Id -Force -ErrorAction SilentlyContinue }
+        Remove-Item $stop -Force -ErrorAction SilentlyContinue
+    }
+}
+
+Invoke-Gate '44-ask-windows' {
+    $unknown = New-Probe 'ask-windows.exe'
+    Assert-NetworkBefore $unknown
+    $system = Join-Path $env:SystemRoot 'System32'
+    function Test-WindowsNetwork([string]$When, [string]$Name) {
+        Clear-DnsClientCache
+        $dns = try { [Net.Dns]::GetHostAddresses($Name).Count -gt 0 } catch { $false }
+        $dhcp = $false
+        $lease = Get-CimInstance Win32_NetworkAdapterConfiguration -Filter 'IPEnabled=TRUE AND DHCPEnabled=TRUE' | Select-Object -First 1
+        if ($lease) {
+            Start-Sleep -Seconds 2
+            & (Join-Path $system 'ipconfig.exe') /renew *> $null
+            Start-Sleep -Seconds 5
+            $dhcp = (Get-CimInstance Win32_NetworkAdapterConfiguration -Filter "Index=$($lease.Index)").DHCPLeaseObtained -gt $lease.DHCPLeaseObtained
+        }
+        Start-Service w32time -ErrorAction SilentlyContinue
+        $time = $false
+        foreach ($attempt in 1..3) {
+            & (Join-Path $system 'w32tm.exe') /resync /rediscover *> $null
+            if ($LASTEXITCODE -eq 0) { $time = $true; break }
+            Start-Sleep -Seconds 10
+        }
+        $job = Start-Job { (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher().Search('IsInstalled=0').ResultCode }
+        $update = [bool]((Wait-Job $job -Timeout 900) -and ((Receive-Job $job -ErrorAction SilentlyContinue) -eq 2))
+        Remove-Job $job -Force
+        $result = [ordered]@{ dns = $dns; dhcp = $dhcp; time = $time; update = $update }
+        "$When $($result | ConvertTo-Json -Compress)" | Add-Content -LiteralPath (Join-Path $Evidence 'ask-windows.txt')
+        return $result
+    }
+    $before = Test-WindowsNetwork 'before' 'www.iana.org'
+    try {
+        Start-AskService
+        $dashboard = Start-AskDashboard
+        Enable-Ask
+        Assert-Connect $unknown 'AccessDenied' 'unknown application'
+        $after = Test-WindowsNetwork 'armed' 'www.wikipedia.org'
+        if ((Get-AskState) -cne 'Asking') { throw "Ask stopped during the checks: $(Get-AskState)" }
+        Assert-Connect $unknown 'AccessDenied' 'unknown application at the end'
+    }
+    finally { Stop-Ask }
+    $broken = @($before.Keys | Where-Object { $before[$_] -and -not $after[$_] })
+    if ($broken.Count) { throw "Blocked by Ask: $($broken -join ', ')" }
+    $unproven = @($before.Keys | Where-Object { -not $before[$_] })
+    if ($unproven.Count) { throw "NOT_RUN: already failing before Ask: $($unproven -join ', '); the others still worked." }
+    'name resolution, address renewal, time and Windows Update work with Ask on'
+}
+
+Invoke-Gate '45-ask-safety' {
+    $unknown = New-Probe 'ask-safety.exe'
+    $blocked = New-Probe 'ask-safety-blocked.exe'
+    Assert-NetworkBefore $unknown
+    try {
+        Start-AskService
+        $dashboard = Start-AskDashboard
+        Set-FirewallRule $blocked 'Block'
+        Enable-Ask
+        Assert-Connect $unknown 'AccessDenied' 'unknown application'
+
+        # Nobody to ask: the network comes back, the user's own block stays.
+        Stop-Process -Id $dashboard.Id -Force
+        $silence = Wait-Connect $unknown 'Connected' 45 'dashboard killed'
+        if ((Get-AskState) -cne 'NobodyToAsk') { throw "Wrong reason: $(Get-AskState)" }
+        Assert-Connect $blocked 'AccessDenied' 'blocked application without a dashboard'
+        Stop-Dashboards
+        $dashboard = Start-AskDashboard -Elevated
+        Wait-AskState 'Asking' 90
+        Assert-Connect $unknown 'AccessDenied' 'unknown application once the dashboard is back'
+
+        # The service dies: Windows removes every filter with it.
+        $service = Wait-Service 'Running'
+        Stop-Process -Id $service.ProcessId -Force
+        $killed = Wait-Connect $unknown 'Connected' 15 'service killed'
+        $deadline = (Get-Date).AddSeconds(150)
+        do { Start-Sleep -Seconds 2; $again = Get-CimInstance Win32_Service -Filter "Name='WinSightFirewall'" } while ($again.State -ne 'Running' -and (Get-Date) -lt $deadline)
+        if ($again.State -ne 'Running' -or $again.ProcessId -eq $service.ProcessId) { throw 'Windows did not restart the service.' }
+        Wait-AskState 'Asking' 90
+        Assert-Connect $unknown 'AccessDenied' 'unknown application once the service is back'
+
+        # Emergency disable, with the button a user has.
+        $main = Find-ProcessWindowWith $dashboard.Id 'ToolPicker' 60
+        $tool = Find-PickerTool (Find-ById $main 'ToolPicker') 'Outbound Firewall'
+        if (-not $tool) { throw 'The outbound firewall page is not listed.' }
+        $tool.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        Start-Sleep -Seconds 2
+        Invoke-UiButton $main 'ScanButton'
+        Start-Sleep -Seconds 12
+        Request-OperatorAction 'ROLLBACK' 'In the WinSight dashboard (Outbound Firewall): Emergency disable -> Yes.' | Out-Null
+        [void](Wait-Connect $unknown 'Connected' 15 'emergency disable, unknown application')
+        [void](Wait-Connect $blocked 'Connected' 15 'emergency disable, blocked application')
+        if ((Get-AskState) -cne 'Off') { throw "Ask is still on after the emergency disable: $(Get-AskState)" }
+        "network back $silence s after the dashboard was killed and $killed s after the service was killed; emergency disable removed everything"
+    }
+    finally { Stop-Ask }
+}
+
+Invoke-Gate '47-ask-boundary' {
+    $unknown = New-Probe 'ask-boundary.exe'
+    Assert-NetworkBefore $unknown
+    try {
+        Start-AskService
+        $dashboard = Start-AskDashboard
+        Enable-Ask
+        # An ordinary user can neither turn Ask off, nor on again, nor keep an answer for good.
+        $code = Invoke-DashboardRequest '--firewall-ask-off --language en'
+        if ($code -ne 102 -or (Get-AskState) -cne 'Asking') { throw "Without elevation, turning Ask off ended with $code (expected 102) and left $(Get-AskState)." }
+
+        # An answer names a question of the service, never a program.
+        $code = Invoke-ElevatedRequest @('--firewall-answer', [guid]::NewGuid().ToString(), 'AllowAlways')
+        if ($code -ne 104) { throw "An unknown question ended with $code, expected 104 (rejected)." }
+        $code = Invoke-ElevatedRequest @('--firewall-answer', "`"$unknown`"", 'AllowAlways')
+        if ($code -ne 104) { throw "A path instead of a question ended with $code, expected 104 (rejected)." }
+        if ((Invoke-FirewallPipe 'AnswerPrompt' 4 @{ ticket = [guid]::NewGuid().ToString(); answer = 'AllowUntilRestart' }).success) { throw 'The service accepted an unknown question.' }
+
+        # The real question, answered for good by the ordinary user: refused, and still blocked.
+        Assert-Connect $unknown 'AccessDenied' 'unknown application'
+        $deadline = (Get-Date).AddSeconds(30)
+        do {
+            $question = @((Invoke-FirewallPipe 'ListPrompts').prompts | Where-Object { $_.executablePath -eq $unknown })
+            if (-not $question.Count) { Start-Sleep -Seconds 1 }
+        } while (-not $question.Count -and (Get-Date) -lt $deadline)
+        if (-not $question.Count) { throw 'The service has no question for the blocked application.' }
+        $code = Invoke-DashboardRequest "--firewall-answer $($question[0].ticket) AllowAlways --language en"
+        if ($code -ne 102) { throw "Without elevation, a permanent answer ended with $code, expected 102 (refused)." }
+        if (@((Invoke-FirewallPipe 'ListPolicies' 4 @{ offset = 0; limit = 100 }).policies).Count) { throw 'A refused answer was stored.' }
+
+        # An older dashboard still reads the status, and cannot use what its version does not have.
+        $old = Invoke-FirewallPipe 'GetStatus' 3
+        if (-not $old.success -or $old.status.PSObject.Properties['ask']) { throw "Version 3 reply: $($old | ConvertTo-Json -Compress -Depth 5)" }
+        foreach ($case in @(3, 'DisableAsk'), @(3, 'ListPrompts'), @(99, 'GetStatus')) {
+            $accepted = try { [bool](Invoke-FirewallPipe $case[1] $case[0]).success } catch { $false }
+            if ($accepted) { throw "Version $($case[0]) was allowed to send $($case[1])." }
+        }
+        if ((Get-AskState) -cne 'Asking') { throw "Ask changed during the refusals: $(Get-AskState)" }
+        Assert-Connect $unknown 'AccessDenied' 'unknown application after the refusals'
+        'ordinary user, unknown question, path, older and unknown protocol versions all refused; Ask unchanged. Network callers: gate 36'
+    }
+    finally { Stop-Ask }
+}
+
+Invoke-Gate '46-ask-restart' {
+    $p = @{}
+    foreach ($name in 'allowed', 'blocked', 'temporary', 'unknown') { $p[$name] = New-Probe "ask-restart-$name.exe" }
+    if (-not (Test-AfterRestart '46-ask-restart')) {
+        # Cleanup in catch, not in finally: the restart itself must leave the service armed.
+        try {
+            Assert-NetworkBefore $p.unknown
+            Start-AskService
+            $dashboard = Start-AskDashboard
+            Set-FirewallRule $p.allowed 'Allow'
+            Set-FirewallRule $p.blocked 'Block'
+            Enable-Ask
+            Invoke-PromptAnswer $dashboard.Id $p.temporary 'AllowOnceButton'
+            [void](Wait-Connect $p.temporary 'Connected' 15 'temporary answer before the restart')
+            Request-GuestRestart '46-ask-restart'
+        }
+        catch { Stop-Ask; throw }
+    }
+    try {
+        $deadline = (Get-Date).AddMinutes(5)
+        do { Start-Sleep -Seconds 3; $service = Get-CimInstance Win32_Service -Filter "Name='WinSightFirewall'" } while ($service.State -ne 'Running' -and (Get-Date) -lt $deadline)
+        if ($service.State -ne 'Running') { throw "The service did not start with Windows: $($service.State), $($service.StartMode)." }
+        $deadline = (Get-Date).AddMinutes(3)
+        while ($true) {
+            try { Assert-NetworkBefore $p.unknown; break }
+            catch { if ((Get-Date) -gt $deadline) { throw 'No network after the restart, with no dashboard to answer.' }; Start-Sleep -Seconds 5 }
+        }
+        if ((Get-AskState) -cne 'NobodyToAsk') { throw "Unexpected state without a dashboard: $(Get-AskState)" }
+        Assert-Connect $p.blocked 'AccessDenied' 'blocked application after the restart'
+        $dashboard = Start-AskDashboard
+        Wait-AskState 'Asking' 90
+        Assert-Connect $p.allowed 'Connected' 'allowed application after the restart'
+        Assert-Connect $p.blocked 'AccessDenied' 'blocked application with the dashboard'
+        Assert-Connect $p.unknown 'AccessDenied' 'unknown application after the restart'
+        Assert-Connect $p.temporary 'AccessDenied' 'temporary answer after the restart'
+        'after a restart: network usable without a dashboard, stored answers kept, temporary one forgotten, unknown applications blocked again once the dashboard runs'
+    }
+    finally { Stop-Ask }
 }
 
 Invoke-Gate '99-residue' {

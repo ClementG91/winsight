@@ -321,7 +321,13 @@ Failed gates can close safely but cannot produce a successful qualification verd
 Network success requires gates01/36/99 and the paired control to PASS with real UTC completion.
 Full qualification always includes01/99 and all explicitly requested gates; its default runs
 every protected guest gate except36, which needs the separate paired private-network campaign,
-and37, a measurement of Windows for a future firewall mode that runs only when a request names it.
+and37, a measurement of Windows that runs only when a request names it.
+Gates 40 to 47 cover starting with Windows, the decision windows and asking about unknown applications.
+They use a small program compiled in the guest, whose socket error tells a WinSight block from a missing
+network, and each has a control before the feature is on. Gates 40 and 46 restart the guest: the script
+leaves a note in its administrators-only root and the logon task resumes it once, after a later boot of the
+same run. Gate 42 writes the camera record itself, as the guest has no camera. The Windows approval prompt is on the secure desktop
+and is not automated: an administrator's answers are checked from an elevated dashboard.
 NOT_RUN, unknown/missing mandatory results, refusals, timeouts and uncertain completion fail
 qualification. Collection refuses reparse points in every source ancestor before descendant
 reads and bounds examined entries, directory depth, bytes/files, traversal and refusal output.
