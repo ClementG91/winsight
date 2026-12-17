@@ -1,4 +1,4 @@
-﻿# WinSight v0.13.0 candidate qualification - runs INSIDE WinSight-Qualification-Fresh, elevated, as the
+# WinSight v0.13.0 candidate qualification - runs INSIDE WinSight-Qualification-Fresh, elevated, as the
 # auto-logged-on WinSightAdmin, started by the bootstrap logon task. Unattended: every gate records
 # PASS / FAIL / NOT_RUN into guest-results\results.json on the shared folder (outside the snapshot),
 # with its evidence file next to it. Never reports PASS for a step it did not execute.
@@ -231,10 +231,15 @@ function Find-ById($Parent, [string]$AutomationId) {
     return $element
 }
 
-# The dashboard's tool list virtualizes: only the rows on screen exist in the UI Automation tree, so a
-# tool further down is invisible to a plain search. Scroll from the top until its row is realized.
+# The dashboard folds its checks into groups, and a folded group has no children in the UI Automation
+# tree: open them all first. Rows can also be virtualized, so scroll from the top until it is realized.
 function Find-PickerTool($Picker, [string]$Pattern) {
     $selection = [System.Windows.Automation.SelectionItemPattern]::Pattern
+    foreach ($group in $Picker.FindAll($Scope::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+        $fold = $null
+        if ($group.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$fold) -and
+            $fold.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed) { $fold.Expand() }
+    }
     $scroll = $null
     $canScroll = $Picker.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$scroll) -and
         $scroll.Current.VerticallyScrollable
@@ -1199,19 +1204,19 @@ function Find-Rb02LiveWindow([int]$ProcessId, [int]$TimeoutSeconds) {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $nextSample = Get-Date
     $deferred = 0
-    $name = "RunKey/$($Rb02.Live)"
+    $name = "*/$($Rb02.Live)" # after the translated kind of startup item
     do {
         $alerts = @(Get-Rb02DecisionWindows $ProcessId)
         $other = $null
         foreach ($alert in $alerts) {
-            if ($alert.Item -eq $name) {
+            if ($alert.Item -like $name) {
                 if ($alert.Location -eq 'HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run [Registry64]') {
                     Write-Rb02Counters $ProcessId 'found' $alerts.Count $deferred
                     return $alert.Window
                 }
                 continue
             }
-            if (-not $other -and $alert.Item -match '^[A-Za-z]+/.+' -and $alert.Item -notlike "*/$($Rb02.Live)") {
+            if (-not $other -and $alert.Item -match '^[^/]+/.+') {
                 $other = $alert.Window
             }
         }
@@ -1588,7 +1593,7 @@ exit 0
     Start-Sleep -Seconds 10
     $watcherSession = Get-AttributionSession $watcher
 
-    $main = Find-ProcessWindowWith $first.Id 'LanguagePicker' 30
+    $main = Find-ProcessWindowWith $first.Id 'ToolPicker' 30
     if (-not $main) { throw 'Main window of the dashboard not found.' }
     Close-UiWindow $main
     Start-Sleep -Seconds 3
