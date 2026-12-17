@@ -176,6 +176,32 @@ public sealed class DashboardWindowTests(DashboardUi ui)
         window.ExitForSmokeTest();
     });
 
+    /// <summary>Going from the end of one long list to another shifted the second one to the left.</summary>
+    [Fact]
+    public void GoingFromOneLongListToAnotherKeepsTheColumnsInPlace() => ui.Run(() =>
+    {
+        using var window = Open(960, 620);
+        var problems = new List<string>();
+        foreach (var (command, count) in new Dictionary<string, int> { ["extensions"] = 26, ["net"] = 192, ["certs"] = 71 })
+        {
+            var tool = DashboardTools.ForCommand(command)!;
+            window.SelectTool(tool);
+            window.ReportCache.Store(
+                [new ToolReport(tool.ReportName, "sample", [.. Enumerable.Range(0, count)
+                    .Select(index => new ReportItem(Severity.Notable, $"item {index}", "detail", new Dictionary<string, string?>()))])],
+                flaggedOnly: true);
+            Refresh(window);
+            foreach (var index in new HashSet<int> { 0, count / 2, count - 1 })
+            {
+                window.ResultsGrid.SelectedIndex = index;
+                window.ResultsGrid.ScrollIntoView(window.ResultsGrid.SelectedItem);
+                Audit(window, $"long-{tool.Command}-{index}", problems);
+            }
+        }
+        window.ExitForSmokeTest();
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    });
+
     [Fact]
     public void ActionsOnAResultShowOnlyWhenTheyApply() => ui.Run(() =>
     {

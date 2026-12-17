@@ -76,7 +76,8 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1" Margin="16,16,4,16">
+        <!-- The menu is declared last, to open over the page. Tab still visits it first. -->
+        <Grid Grid.Row="1" Margin="16,16,4,16" KeyboardNavigation.TabNavigation="Local">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="NavigationColumn" Width="280" />
                 <ColumnDefinition Width="*" />
@@ -241,10 +242,10 @@
                         <Border x:Name="ResultsPanel" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SurfaceEdgeBrush}"
                                 BorderThickness="1" CornerRadius="12">
                             <DockPanel>
-                                <DockPanel DockPanel.Dock="Top" Margin="12,8,10,8">
+                                <DockPanel DockPanel.Dock="Top" Margin="12,8,10,8" KeyboardNavigation.TabNavigation="Local">
                                     <Button x:Name="ExportButton" DockPanel.Dock="Right" IsEnabled="False" VerticalAlignment="Center"
                                             Content="{Binding [ExportReport], Source={x:Static local:LocalizationManager.Instance}}" Click="ExportButton_Click" />
-                                    <CheckBox x:Name="FlaggedOnly" IsChecked="True" Margin="0,0,12,0" VerticalAlignment="Center"
+                                    <CheckBox x:Name="FlaggedOnly" TabIndex="0" IsChecked="True" Margin="0,0,12,0" VerticalAlignment="Center"
                                               VerticalContentAlignment="Center" HorizontalAlignment="Left"
                                               Foreground="{DynamicResource TextBrush}" ToolTip="{Binding [FlaggedOnlyTooltip], Source={x:Static local:LocalizationManager.Instance}}"
                                               automation:AutomationProperties.Name="{Binding [FlaggedOnly], Source={x:Static local:LocalizationManager.Instance}}"
@@ -255,6 +256,7 @@
                                 <Grid>
                                     <DataGrid x:Name="ResultsGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
                                               SelectionChanged="ResultsGrid_SelectionChanged"
+                                              PreviewKeyDown="ResultsGrid_PreviewKeyDown" GotKeyboardFocus="ResultsGrid_GotKeyboardFocus"
                                               automation:AutomationProperties.Name="{Binding [ResultsAutomation], Source={x:Static local:LocalizationManager.Instance}}">
                                         <DataGrid.Columns>
                                             <DataGridTemplateColumn Header="{Binding [PriorityHeader], Source={x:Static local:LocalizationManager.Instance}}" Width="Auto" MinWidth="130"
@@ -315,7 +317,7 @@
             </ScrollViewer>
 
             <!-- Declared after the page: in a narrow window it is drawn over it. -->
-            <Border x:Name="NavigationPanel" Grid.ColumnSpan="2" Width="266" HorizontalAlignment="Left" Padding="10,12,6,10"
+            <Border x:Name="NavigationPanel" KeyboardNavigation.TabIndex="0" KeyboardNavigation.TabNavigation="Local" Grid.ColumnSpan="2" Width="266" HorizontalAlignment="Left" Padding="10,12,6,10"
                     Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SurfaceEdgeBrush}"
                     BorderThickness="1" CornerRadius="12">
                 <DockPanel>

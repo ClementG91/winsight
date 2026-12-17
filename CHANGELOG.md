@@ -26,10 +26,15 @@
 - **The language is now in Settings**, next to starting with Windows and the VirusTotal key.
 - The state of the real-time protections, the startup item in a Guardian alert and the ransomware notification
   are now translated. Every dialog follows the high contrast theme of Windows.
+- Recorded alerts, connection states and startup locations are now shown in the language of the dashboard. The
+  alert journal itself stays in English. The explanations on each page are shorter and use plainer words.
 
 ### Fixed
 
 - A long list, such as loaded modules, no longer pushes the actions for the selected result out of view.
+- **The results table no longer traps the keyboard.** Tab went through every cell and moved the selection, so
+  the buttons under the table could only act on its last row. It now leaves the table at once and keeps the
+  selected row. Tab also visits the window in reading order.
 - **A camera that was removed could stay "in use".** When a camera disappeared while an app streamed from it,
   `av --watch` and the dashboard kept showing that use, often until the app was closed. WinSight now asks
   Windows whether the camera still exists.

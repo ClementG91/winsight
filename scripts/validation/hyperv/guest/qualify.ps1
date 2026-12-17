@@ -1933,7 +1933,7 @@ Invoke-Gate '33-wfp-full' {
         # automation for a file picker plus a modal confirmation. The run asks for them by file and
         # waits for the same file to say they are done, so what is measured is the product's behaviour
         # under a real operator, not an automation trick.
-        Request-OperatorAction 'ARM' "In the WinSight dashboard (Outbound Firewall): Block an app... -> $CurlExe -> Open, then Enable enforcement -> Yes."
+        Request-OperatorAction 'ARM' "In the WinSight dashboard (Outbound Firewall): Block an app... -> $CurlExe -> Open, then Turn on filtering -> Yes."
         Invoke-UiButton $main 'ScanButton'
         Start-Sleep -Seconds 10
         $process.StandardInput.WriteLine()

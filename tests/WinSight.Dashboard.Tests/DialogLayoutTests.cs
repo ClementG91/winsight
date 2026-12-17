@@ -66,7 +66,7 @@ public sealed class DialogLayoutTests(DashboardUi ui)
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems.Distinct()));
     });
 
-    private static IEnumerable<(string Name, Func<Window> Open)> Dialogs(string root)
+    internal static IEnumerable<(string Name, Func<Window> Open)> Dialogs(string root)
     {
         yield return ("settings", () => new SettingsWindow(new VirusTotalSettingsStore(Path.Combine(root, "key.bin"))));
         yield return ("guardian", () => Guardian(root));

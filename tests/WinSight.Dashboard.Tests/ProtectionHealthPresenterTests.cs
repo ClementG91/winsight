@@ -22,7 +22,7 @@ public sealed class ProtectionHealthPresenterTests
         Assert.Equal("Guardian: active - 40/40", Line("Guardian", armed: 40, requested: 40));
         Assert.Equal("Ransomware: partial - 2/6", Line("Ransomware", armed: 2, requested: 6));
         Assert.Equal("Ransomware: partial - 6/6, events were dropped", Line("Ransomware", armed: 6, requested: 6, lost: true));
-        Assert.Equal("Guardian: FAILED - watching none of 40", Line("Guardian", armed: 0, requested: 40));
+        Assert.Equal("Guardian: failed - watching none of 40", Line("Guardian", armed: 0, requested: 40));
         Assert.Equal("Camera/Mic: off", Line("Camera/Mic", armed: 0, requested: 1, enabled: false));
     });
 

@@ -32,7 +32,7 @@ internal static class SampleReports
             "modules" => [("process", "contoso"), ("pid", "1204"), ("module", "helper.dll"), ("path", App), ("signature", "Unsigned")],
             "connections" => [("process", "contoso-updater-service"), ("pid", "1204"), ("image", App), ("state", "Established"),
                 ("local", "192.168.1.20:51000"), ("remote", "203.0.113.7:443"), ("signature", "SignedTrusted")],
-            "alerts" => [("source", "Guardian"), ("kind", "Added"), ("time", when), ("detail", App)],
+            "alerts" => [("source", "Guardian"), ("kind", "RunKey"), ("time", when), ("detail", App)],
             "extensions" => [("name", "Contoso Helper"), ("highRisk", "True"), ("fromStore", "False"), ("hostPermissions", "<all_urls>")],
             "hosts" => [("hostname", "example.test"), ("address", "0.0.0.0"), ("isSink", "True")],
             "outbound-firewall" => index == 1

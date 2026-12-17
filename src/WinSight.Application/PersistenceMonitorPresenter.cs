@@ -99,7 +99,8 @@ public static class PersistenceMonitorPresenter
         return detection.IsNotable ? "GuardianDetectedNotable" : "GuardianDetectedSigned";
     }
 
-    private static string StatusLabel(PersistenceStatus status) => status switch
+    /// <summary>The words the journal uses for a status. A recorded line keeps them, so they must not change.</summary>
+    public static string StatusLabel(PersistenceStatus status) => status switch
     {
         PersistenceStatus.FileMissing => "file missing, signature not checked",
         PersistenceStatus.SignatureValid => "signature valid",

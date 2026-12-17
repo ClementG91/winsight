@@ -84,7 +84,7 @@ no command-line path, and the direct mutation verbs are permanently disabled:
 That is the security property, not a missing feature. A command line that could arm the machine would
 be a command line an attacker could use.
 
-Arming order: Outbound firewall → Start analysis → Block an app → Enable enforcement → confirm.
+Arming order: Outbound firewall → Start analysis → Block an app → Turn on filtering → confirm.
 
 ### Asking about unknown applications
 

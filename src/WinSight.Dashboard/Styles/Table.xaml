@@ -9,8 +9,12 @@
         <Setter Property="HeadersVisibility" Value="Column" />
         <Setter Property="GridLinesVisibility" Value="Horizontal" />
         <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource SurfaceEdgeBrush}" />
+        <Setter Property="RowHeaderWidth" Value="0" />
         <Setter Property="SelectionUnit" Value="FullRow" />
         <Setter Property="SelectionMode" Value="Single" />
+        <!-- The stop for Tab, which the window forwards to a row: see MainWindow.Table.cs. -->
+        <Setter Property="IsTabStop" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
     </Style>
 
     <Style TargetType="DataGridColumnHeader">
@@ -33,6 +37,8 @@
     </Style>
 
     <Style TargetType="DataGridCell">
+        <!-- The table is one stop for Tab, which the window handles; the arrows go from cell to cell. -->
+        <Setter Property="IsTabStop" Value="False" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="2" />
         <Setter Property="BorderBrush" Value="Transparent" />
