@@ -1,6 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Shapes;
 using WinSight.Application;
 using WinSight.Attribution;
 using WinSight.AvMonitor;
@@ -285,20 +286,10 @@ public partial class MainWindow
         }
 
         var health = new RealTimeProtectionHealth(monitors);
-        ProtectionHealthDot.Fill = new System.Windows.Media.SolidColorBrush(
-            health.Overall switch
-            {
-                ProtectionState.Active => System.Windows.Media.Color.FromRgb(0x4A, 0xDE, 0x80),
-                ProtectionState.Partial => System.Windows.Media.Color.FromRgb(0xFB, 0xBF, 0x24),
-                ProtectionState.Failed => System.Windows.Media.Color.FromRgb(0xF8, 0x71, 0x71),
-                _ => System.Windows.Media.Color.FromRgb(0x94, 0xA3, 0xB8),
-            });
-        ProtectionHealthText.Text = string.Format(
-            System.Globalization.CultureInfo.CurrentCulture,
-            Text["ProtectionHealthSummary"],
-            health.HealthyCount,
-            health.RunningCount);
-        var tooltip = health.Lines().ToList();
+        ProtectionHealthDot.SetResourceReference(Shape.FillProperty, ProtectionHealthPresenter.DotBrushKey(health.Overall));
+        ProtectionHealthText.Text = ProtectionHealthPresenter.Heading(health.Overall);
+        // A translated line per monitor, then the counters a fault report needs, the same in every language.
+        var tooltip = health.Monitors.Select(ProtectionHealthPresenter.Line).ToList();
         if (GuardianHost.DiagnosticsLine(guardianDiagnostics) is { } guardianLine)
         {
             tooltip.Add(guardianLine);
@@ -397,7 +388,7 @@ public partial class MainWindow
                 10000,
                 Text["RansomwareBalloonTitle"],
                 $"{Text[RansomwarePresenter.AlertMessageKey(e.Kind)]}\n"
-                + UntrustedDisplayText.Neutralize(RansomwarePresenter.Detail(e.Kind, e.Path)),
+                + UntrustedDisplayText.Neutralize(RansomwarePresenter.BalloonFile(e.Path)),
                 RansomwarePresenter.IsCritical(e.Kind) ? Forms.ToolTipIcon.Error : Forms.ToolTipIcon.Warning);
             OfferRansomwareDecision(e, alert.TimeUtc);
         });
@@ -540,8 +531,8 @@ public partial class MainWindow
         }
 
         var body = batch.IsSingle
-            ? $"{batch.Single!.Entry.Vector}/"
-                + UntrustedDisplayText.Neutralize(batch.Single.Entry.Name) + " — "
+            ? UntrustedDisplayText.Neutralize(DashboardFindingPresenter.StartupItem(
+                batch.Single!.Entry.Vector.ToString(), batch.Single.Entry.Name, Text)) + " — "
                 + Text[GuardianAlertBatcher.BalloonMessageKey(batch)]
             : string.Format(
                 System.Globalization.CultureInfo.CurrentCulture,

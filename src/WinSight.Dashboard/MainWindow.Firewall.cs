@@ -171,9 +171,9 @@ public partial class MainWindow
         var view = await _firewallGateway.GetViewAsync(CancellationToken.None);
         _latestFirewallView = view;
         StoreFirewallReports(view);
-        if (ToolPicker.SelectedItem is DashboardTool tool && tool.Command == FirewallServiceAdapter.ReportTool)
+        if (CurrentTool.Command == FirewallServiceAdapter.ReportTool)
         {
-            ShowToolContext(tool);
+            ShowToolContext(CurrentTool);
         }
         return view;
     }
@@ -182,8 +182,8 @@ public partial class MainWindow
     {
         // One authenticated IPC read supplies both presentations. Toggling the display filter must
         // neither perform a hidden network-control operation nor make the controls disappear.
-        _reportCache.Store(FirewallServiceAdapter.BuildReport(view, flaggedOnly: false, _latestAsk), flaggedOnly: false);
-        _reportCache.Store(FirewallServiceAdapter.BuildReport(view, flaggedOnly: true, _latestAsk), flaggedOnly: true);
+        ReportCache.Store(FirewallServiceAdapter.BuildReport(view, flaggedOnly: false, _latestAsk), flaggedOnly: false);
+        ReportCache.Store(FirewallServiceAdapter.BuildReport(view, flaggedOnly: true, _latestAsk), flaggedOnly: true);
     }
 
     private void UpdateFirewallEnableControl(FirewallServiceView? view)

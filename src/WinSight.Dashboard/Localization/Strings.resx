@@ -6,11 +6,9 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="WindowTitle" xml:space="preserve"><value>WinSight, Windows security</value></data>
   <data name="AppTagline" xml:space="preserve"><value>Understand what is happening on your PC, without telemetry</value></data>
-  <data name="LocalAnalysis" xml:space="preserve"><value>Local analysis</value></data>
-  <data name="LanguageLabel" xml:space="preserve"><value>Language</value></data>
   <data name="LanguagePickerAutomation" xml:space="preserve"><value>Interface language</value></data>
   <data name="SettingsButton" xml:space="preserve"><value>⚙ Settings</value></data>
-  <data name="SettingsAutomation" xml:space="preserve"><value>Open optional service settings</value></data>
+  <data name="SettingsAutomation" xml:space="preserve"><value>Open the settings</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>WinSight settings</value></data>
   <data name="VtSettingsHeading" xml:space="preserve"><value>VirusTotal reputation</value></data>
   <data name="VtSettingsDescription" xml:space="preserve"><value>Optional. WinSight sends only the SHA-256 hash of a noteworthy existing file to VirusTotal. No file is uploaded. MCP access never enables these requests.</value></data>
@@ -31,7 +29,6 @@
   <data name="VtDisabledEnvironment" xml:space="preserve"><value>Encrypted key removed. VirusTotal remains enabled by WINSIGHT_VT_KEY; remove that variable to disable it.</value></data>
   <data name="VtSettingsError" xml:space="preserve"><value>The setting could not be changed: {0}</value></data>
   <data name="ChooseCheckTitle" xml:space="preserve"><value>What would you like to check?</value></data>
-  <data name="ChooseCheckSubtitle" xml:space="preserve"><value>Choose a check. The overview is recommended to get started.</value></data>
   <data name="ToolPickerAutomation" xml:space="preserve"><value>Analysis type</value></data>
   <data name="FlaggedOnly" xml:space="preserve"><value>Show only items that need attention</value></data>
   <data name="FlaggedOnlyTooltip" xml:space="preserve"><value>Hides normal items to reduce noise.</value></data>
@@ -51,12 +48,11 @@
   <data name="StopAnalysis" xml:space="preserve"><value>Stop</value></data>
   <data name="StopAfterStep" xml:space="preserve"><value>Stop after this step</value></data>
   <data name="ProgressAutomation" xml:space="preserve"><value>Analysis progress</value></data>
-  <data name="ReadySummary" xml:space="preserve"><value>Ready. Select an analysis, then click Start.</value></data>
+  <data name="ReadySummary" xml:space="preserve"><value>Ready. Choose a check on the left, then start the analysis.</value></data>
   <data name="RunThisAnalysis" xml:space="preserve"><value>Run “{0}” to display its own results.</value></data>
   <data name="NoAnalysisForTool" xml:space="preserve"><value>No result from another category is shown here. Start this check or run the overview.</value></data>
   <data name="NoOverviewResults" xml:space="preserve"><value>Run the overview once to reuse its results in every included category.</value></data>
   <data name="NotIncludedInOverview" xml:space="preserve"><value>This specialized check is not included in the overview. Run it once to display and retain its results.</value></data>
-  <data name="ReportPickerAutomation" xml:space="preserve"><value>Displayed report</value></data>
   <data name="ResultsAutomation" xml:space="preserve"><value>Security results</value></data>
   <data name="PriorityHeader" xml:space="preserve"><value>Priority</value></data>
   <data name="ObservedItemHeader" xml:space="preserve"><value>Observed item</value></data>
@@ -67,8 +63,7 @@
   <data name="CopyDetails" xml:space="preserve"><value>Copy details</value></data>
   <data name="ExportReport" xml:space="preserve"><value>Export…</value></data>
   <data name="ReadOnlyFooter" xml:space="preserve"><value>WinSight never deletes or blocks automatically; firewall changes are always your explicit choice. VirusTotal is optional in Settings.</value></data>
-  <data name="FirewallControlsTitle" xml:space="preserve"><value>Firewall controls</value></data>
-  <data name="FirewallControlsHint" xml:space="preserve"><value>Block an app, or select a policy row below to allow, block, or remove it. Uncheck "Show only what needs attention" to see every policy.</value></data>
+  <data name="FirewallControlsHint" xml:space="preserve"><value>Block an app, or select a policy row below to allow, block, or remove it. Uncheck "Show only items that need attention" to see every policy.</value></data>
   <data name="FirewallBlockApp" xml:space="preserve"><value>Block an app…</value></data>
   <data name="FirewallAllowSelected" xml:space="preserve"><value>Allow</value></data>
   <data name="FirewallBlockSelected" xml:space="preserve"><value>Block</value></data>
@@ -339,8 +334,6 @@
   <data name="PersistenceVectorBrowserHelperObject" xml:space="preserve"><value>Browser helper object</value></data>
   <data name="PersistenceVectorWindowsLoadRun" xml:space="preserve"><value>Windows Load/Run value</value></data>
   <data name="PersistenceVectorPrintProvider" xml:space="preserve"><value>Print provider</value></data>
-  <data name="GuardianLiveTitle" xml:space="preserve"><value>Live persistence monitoring</value></data>
-  <data name="GuardianWatching" xml:space="preserve"><value>Watching for new startup items…</value></data>
   <data name="AlertPendingDecisions" xml:space="preserve"><value>Pending decisions ({0}). Close this window to see the next alert.</value></data>
   <data name="GuardianBalloonTitle" xml:space="preserve"><value>New startup item</value></data>
   <data name="GuardianDetectedNotable" xml:space="preserve"><value>A new startup item was added and is not trusted (unsigned, untrusted, or its file is missing). Review it.</value></data>
@@ -371,7 +364,7 @@
   <data name="AvMicrophoneActivated" xml:space="preserve"><value>turned your microphone on</value></data>
   <data name="AvWebcamInUse" xml:space="preserve"><value>is using your webcam</value></data>
   <data name="AvMicrophoneInUse" xml:space="preserve"><value>is using your microphone</value></data>
-  <data name="RansomwareProtectionShort" xml:space="preserve"><value>Protection</value></data>
+  <data name="RansomwareProtectionShort" xml:space="preserve"><value>Anti-ransomware</value></data>
   <data name="RansomwareProtectionTooltip" xml:space="preserve"><value>Places visible decoy files in Documents, Desktop, Pictures, Downloads, Videos and Music when those folders are available, and alerts you when one changes. Nothing is written until you turn this on, and unchanged decoys are removed when you turn it off or close WinSight.</value></data>
   <data name="RansomwareBalloonTitle" xml:space="preserve"><value>Possible ransomware activity</value></data>
   <data name="RansomwareCanaryTouched" xml:space="preserve"><value>A protected decoy file was just modified. Nothing legitimate changes it, so this is how ransomware behaves. Disconnect this PC from the network and check what is running.</value></data>
@@ -405,7 +398,6 @@
   <data name="CfaDefenderNotRunningSignaturesOutOfDate" xml:space="preserve"><value>Microsoft Defender reports that it is not running. {0} reports On with out-of-date signatures. Update that product; Controlled Folder Access protection is not established.</value></data>
   <data name="CfaDefenderNotRunningInconsistent" xml:space="preserve"><value>Microsoft Defender runtime and Windows Security Center returned inconsistent Defender evidence. No cause is inferred; Controlled Folder Access protection is not established.</value></data>
   <data name="CfaDefenderNotRunningNoOnAntivirus" xml:space="preserve"><value>Microsoft Defender reports that it is not running, and Windows Security Center reports no antivirus On. Controlled Folder Access protection is not established.</value></data>
-  <data name="ProtectionHealthSummary" xml:space="preserve"><value>Real-time {0}/{1}</value></data>
   <data name="ProtectionHealthAutomation" xml:space="preserve"><value>Real-time protection status</value></data>
   <data name="SignatureStateSignedTrusted" xml:space="preserve"><value>Signed and trusted</value></data>
   <data name="SignatureStateSignedUntrusted" xml:space="preserve"><value>Signed, chain not trusted</value></data>
@@ -801,4 +793,27 @@
   <data name="FirewallPromptGone" xml:space="preserve"><value>Nothing was changed: the firewall service no longer has this question, or refused the answer.</value></data>
   <data name="FirewallTemporaryAllowRow" xml:space="preserve"><value>Allowed until the firewall service restarts</value></data>
   <data name="FirewallTemporaryBlockRow" xml:space="preserve"><value>Blocked until the firewall service restarts</value></data>
+  <data name="ToolGroupEssentials" xml:space="preserve"><value>Essentials</value></data>
+  <data name="ToolGroupPrograms" xml:space="preserve"><value>Programs and startup</value></data>
+  <data name="ToolGroupPrivacy" xml:space="preserve"><value>Privacy</value></data>
+  <data name="ToolGroupNetwork" xml:space="preserve"><value>Network and firewall</value></data>
+  <data name="ToolGroupWindows" xml:space="preserve"><value>Windows protection</value></data>
+  <data name="NavigationAttention" xml:space="preserve"><value>{0}, {1} to check</value></data>
+  <data name="NavigationOpen" xml:space="preserve"><value>List of checks</value></data>
+  <data name="FirewallFilteringTitle" xml:space="preserve"><value>Filtering</value></data>
+  <data name="FirewallRulesTitle" xml:space="preserve"><value>Rules by application</value></data>
+  <data name="ProtectionHealthOff" xml:space="preserve"><value>Protection off</value></data>
+  <data name="ProtectionHealthActive" xml:space="preserve"><value>Protection active</value></data>
+  <data name="ProtectionHealthPartial" xml:space="preserve"><value>Protection partial</value></data>
+  <data name="ProtectionHealthFailed" xml:space="preserve"><value>Protection failed</value></data>
+  <data name="MonitorGuardian" xml:space="preserve"><value>Guardian</value></data>
+  <data name="MonitorCameraMic" xml:space="preserve"><value>Camera/Mic</value></data>
+  <data name="MonitorRansomware" xml:space="preserve"><value>Ransomware</value></data>
+  <data name="MonitorNetworkApps" xml:space="preserve"><value>Network apps</value></data>
+  <data name="MonitorAttribution" xml:space="preserve"><value>Attribution</value></data>
+  <data name="MonitorLineOff" xml:space="preserve"><value>{0}: off</value></data>
+  <data name="MonitorLineActive" xml:space="preserve"><value>{0}: active - {1}/{2}</value></data>
+  <data name="MonitorLinePartial" xml:space="preserve"><value>{0}: partial - {1}/{2}</value></data>
+  <data name="MonitorLinePartialLost" xml:space="preserve"><value>{0}: partial - {1}/{2}, events were dropped</value></data>
+  <data name="MonitorLineFailed" xml:space="preserve"><value>{0}: FAILED - watching none of {2}</value></data>
 </root>

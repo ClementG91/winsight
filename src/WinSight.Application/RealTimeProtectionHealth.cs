@@ -96,25 +96,4 @@ public sealed record RealTimeProtectionHealth(IReadOnlyList<MonitorHealth> Monit
                 : ProtectionState.Active;
         }
     }
-
-    /// <summary>Monitors that are running and watching everything they were asked to.</summary>
-    public int HealthyCount => Monitors.Count(monitor => monitor.State == ProtectionState.Active);
-
-    /// <summary>Monitors that are meant to be running.</summary>
-    public int RunningCount => Monitors.Count(monitor => monitor.State != ProtectionState.Off);
-
-    /// <summary>
-    /// One line per monitor, naming its state and what it covers. Culture-independent detail the UI
-    /// pairs with a localised heading.
-    /// </summary>
-    public IReadOnlyList<string> Lines() =>
-        [.. Monitors.Select(monitor => monitor.State switch
-        {
-            ProtectionState.Off => $"{monitor.Name}: off",
-            ProtectionState.Failed => $"{monitor.Name}: FAILED - watching none of {monitor.Requested}",
-            ProtectionState.Partial when monitor.LostObservations =>
-                $"{monitor.Name}: partial - {monitor.Armed}/{monitor.Requested}, events were dropped",
-            ProtectionState.Partial => $"{monitor.Name}: partial - {monitor.Armed}/{monitor.Requested}",
-            _ => $"{monitor.Name}: active - {monitor.Armed}/{monitor.Requested}",
-        })];
 }

@@ -19,7 +19,7 @@ public partial class MainWindow : Window, IDisposable
     private readonly Forms.ToolStripItem _openTrayItem;
     private readonly Forms.ToolStripItem _exitTrayItem;
     private readonly Forms.ToolStripItem _retryGuardianTrayItem;
-    private readonly DashboardReportCache _reportCache = new();
+    internal DashboardReportCache ReportCache { get; } = new();
     private readonly SystemReference _reference = SystemReference.CreateDefault();
     private IReadOnlyList<ToolReport> _visibleReports = [];
     private DateTimeOffset _visibleReportsTakenAt;
@@ -103,8 +103,10 @@ public partial class MainWindow : Window, IDisposable
     {
         InitializeComponent();
         DashboardTools.Reload();
-        ToolPicker.ItemsSource = DashboardTools.All;
-        ToolPicker.SelectedIndex = 0;
+        // A laptop at 150 % offers less than the preferred size, and a window larger than the screen hides its edges.
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        InitializeNavigation();
 
         var menu = new Forms.ContextMenuStrip();
         _openTrayItem = menu.Items.Add(Text["TrayOpen"], null, (_, _) => Dispatcher.Invoke(ShowFromTray));
@@ -137,8 +139,7 @@ public partial class MainWindow : Window, IDisposable
         _guardianBalloonTimer.Tick += FlushGuardianBalloon;
         _protectionHealthTimer.Tick += RefreshProtectionHealthOnTick;
 
-        LanguagePicker.ItemsSource = Text.SupportedLanguages;
-        LanguagePicker.SelectedValue = Text.CurrentCode;
+        RefreshProtectionHealth();
         _initializing = false;
     }
 
@@ -234,11 +235,11 @@ public partial class MainWindow : Window, IDisposable
         TryUserAction(
             () =>
             {
-                _reportCache.Store(Adapters.Run(AlertsCommand, flaggedOnly: false), flaggedOnly: false);
+                ReportCache.Store(Adapters.Run(AlertsCommand, flaggedOnly: false), flaggedOnly: false);
                 FlaggedOnly.IsChecked = false;
                 // Assigning the selection only refreshes the grid when it actually changes, so the
                 // context is shown explicitly for the case where Alerts was already the open tool.
-                ToolPicker.SelectedItem = alertsTool;
+                SelectTool(alertsTool);
                 ShowToolContext(alertsTool);
                 SelectJournalledAlert(alert);
             },
@@ -317,6 +318,7 @@ public partial class MainWindow : Window, IDisposable
 
         _disposed = true;
         CrashReporter.Recovered -= OnRecoveredFromUiError;
+        Text.PropertyChanged -= OnLanguageChanged;
         // Every step runs whatever the one before it did: a monitor that throws while it is released
         // must not leave decoys, the kernel trace session or the tray icon behind (v0.16.4 did).
         var exit = new ShutdownSequence();

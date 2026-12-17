@@ -115,7 +115,7 @@ public partial class MainWindow
     private bool IsFirewallPageIdle() =>
         _scanCancellation is null
         && _latestFirewallView is not null
-        && ToolPicker.SelectedItem is DashboardTool { Command: FirewallServiceAdapter.ReportTool };
+        && CurrentTool.Command == FirewallServiceAdapter.ReportTool;
 
     private async void FirewallAskButton_Click(object sender, RoutedEventArgs e)
     {

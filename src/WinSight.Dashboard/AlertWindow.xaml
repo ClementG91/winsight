@@ -5,7 +5,7 @@
         Title="{Binding [AlertWindowTitle], Source={x:Static local:LocalizationManager.Instance}}"
         Icon="Assets/winsight-logo.png" Width="560" SizeToContent="Height"
         MinWidth="520" ResizeMode="NoResize"
-        WindowStartupLocation="CenterScreen" Background="#F8FAFC"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBrush}"
         Topmost="True" ShowInTaskbar="True">
     <Grid Margin="24">
         <Grid.RowDefinitions>
@@ -18,10 +18,10 @@
         </Grid.RowDefinitions>
 
         <TextBlock Text="{Binding [AlertHeading], Source={x:Static local:LocalizationManager.Instance}}"
-                   FontSize="20" FontWeight="SemiBold" Foreground="#0F172A" TextWrapping="Wrap" />
+                   FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
 
         <Border Grid.Row="1" Margin="0,14,0,0" Padding="12,10" CornerRadius="8"
-                Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1">
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SurfaceEdgeBrush}" BorderThickness="1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -34,26 +34,26 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <TextBlock Text="{Binding [AlertItemLabel], Source={x:Static local:LocalizationManager.Instance}}"
-                           FontWeight="SemiBold" Foreground="#475569" />
-                <TextBlock x:Name="ItemText" Grid.Column="2" TextWrapping="Wrap" Foreground="#0F172A" />
+                           FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" />
+                <TextBlock x:Name="ItemText" Grid.Column="2" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" />
                 <TextBlock Grid.Row="1" Margin="0,6,0,0"
                            Text="{Binding [AlertLocationLabel], Source={x:Static local:LocalizationManager.Instance}}"
-                           FontWeight="SemiBold" Foreground="#475569" />
+                           FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" />
                 <TextBlock x:Name="LocationText" Grid.Row="1" Grid.Column="2" Margin="0,6,0,0"
-                           TextWrapping="Wrap" Foreground="#0F172A" />
+                           TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" />
                 <TextBlock Grid.Row="2" Margin="0,6,0,0"
                            Text="{Binding [AlertProgramLabel], Source={x:Static local:LocalizationManager.Instance}}"
-                           FontWeight="SemiBold" Foreground="#475569" />
+                           FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" />
                 <TextBlock x:Name="ProgramText" Grid.Row="2" Grid.Column="2" Margin="0,6,0,0"
-                           TextWrapping="Wrap" Foreground="#0F172A" />
+                           TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" />
             </Grid>
         </Border>
 
-        <TextBlock x:Name="HintText" Grid.Row="2" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="#64748B" />
+        <TextBlock x:Name="HintText" Grid.Row="2" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" />
 
         <Border x:Name="StatusPanel" Grid.Row="3" Margin="0,12,0,0" Padding="12,9" CornerRadius="8"
-                Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" Visibility="Collapsed">
-            <TextBlock x:Name="StatusText" Foreground="#1E3A8A" FontWeight="SemiBold" TextWrapping="Wrap" />
+                Background="{DynamicResource NoticeBrush}" BorderBrush="{DynamicResource NoticeEdgeBrush}" BorderThickness="1" Visibility="Collapsed">
+            <TextBlock x:Name="StatusText" Foreground="{DynamicResource NoticeTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
         </Border>
 
         <!--
@@ -80,6 +80,6 @@
         </Grid>
         <!-- Keep the decision buttons stationary when another arrival is queued. -->
         <TextBlock x:Name="PendingText" Grid.Row="5" AutomationProperties.LiveSetting="Polite"
-                   Margin="0,12,0,0" TextWrapping="Wrap" Foreground="#92400E" Visibility="Collapsed" />
+                   Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}" Visibility="Collapsed" />
     </Grid>
 </Window>

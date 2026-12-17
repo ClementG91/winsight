@@ -4,421 +4,332 @@
         xmlns:local="clr-namespace:WinSight.Dashboard"
         xmlns:automation="clr-namespace:System.Windows.Automation;assembly=PresentationCore"
         Title="{Binding [WindowTitle], Source={x:Static local:LocalizationManager.Instance}}"
-        Icon="Assets/winsight-logo.png" Height="860" Width="1220"
-        MinHeight="620" MinWidth="960" Background="#F1F5F9"
+        Icon="Assets/winsight-logo.png" Height="820" Width="1200"
+        MinHeight="440" MinWidth="660" Background="{DynamicResource PageBrush}"
         WindowStartupLocation="CenterScreen">
     <!--
-        The content pane scrolls as a whole when Windows' working area, DPI or text scaling leaves
-        less room than its controls need. The minimum therefore protects the header and navigation
-        without pretending every translated page has one fixed minimum content height.
+        Three parts: what WinSight protects (header), the checks (left), and the page of one check.
+        Below CompactWidth the list of checks leaves the page and opens over it from the header button:
+        see MainWindow.Navigation.cs. The page scrolls when it cannot be shown whole, so no size, language
+        or DPI setting puts a control out of reach.
     -->
-    <Window.Resources>
-        <local:RemainingWidthConverter x:Key="RemainingWidth" />
-    </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="78" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="34" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="#0F172A" Padding="26,12">
+        <Border Background="{DynamicResource HeaderBrush}" Padding="20,11">
             <Grid x:Name="HeaderLayout">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <!--
-                    The logo stays a fixed anchor on the left; the title block lives in the flexible
-                    middle column and the tagline ellipsizes there. That is what keeps the whole
-                    right-hand cluster (settings, language, the protection toggle, the status badge)
-                    fully visible as the window narrows: the tagline gives up width first, rather
-                    than the header overflowing and clipping the badge off the right edge.
-                -->
-                <Image Grid.Column="0" Width="50" Height="50" Margin="0,0,14,0" VerticalAlignment="Center"
+                <Button x:Name="NavigationButton" Style="{StaticResource OnDarkButton}" MinWidth="0" Margin="0,0,14,0"
+                        Padding="11,0" VerticalAlignment="Center" Visibility="Collapsed" Click="NavigationButton_Click"
+                        ToolTip="{Binding [NavigationOpen], Source={x:Static local:LocalizationManager.Instance}}"
+                        automation:AutomationProperties.Name="{Binding [NavigationOpen], Source={x:Static local:LocalizationManager.Instance}}">
+                    <Path Width="16" Height="12" Stretch="Uniform" Data="M0,1 H16 M0,6 H16 M0,11 H16"
+                          Stroke="{DynamicResource HeaderTextBrush}" StrokeThickness="2" />
+                </Button>
+                <Image Grid.Column="1" Width="42" Height="42" Margin="0,0,12,0" VerticalAlignment="Center"
                        Source="Assets/winsight-logo.png" Stretch="Uniform"
                        automation:AutomationProperties.Name="WinSight" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                    <TextBlock Text="WinSight" Foreground="White" FontSize="24" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding [AppTagline], Source={x:Static local:LocalizationManager.Instance}}"
-                               Foreground="#CBD5E1" FontSize="13"
-                               TextTrimming="CharacterEllipsis"
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock x:Name="ProductName" Text="WinSight" Foreground="{DynamicResource HeaderTextBrush}" FontSize="21" FontWeight="SemiBold" />
+                    <TextBlock x:Name="Tagline" Text="{Binding [AppTagline], Source={x:Static local:LocalizationManager.Instance}}"
+                               Foreground="{DynamicResource HeaderSubtleTextBrush}" FontSize="12.5" TextTrimming="CharacterEllipsis"
                                ToolTip="{Binding [AppTagline], Source={x:Static local:LocalizationManager.Instance}}" />
                 </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="SettingsButton" Style="{StaticResource OnDarkButton}" Margin="0,0,14,0"
-                            Content="{Binding [SettingsButton], Source={x:Static local:LocalizationManager.Instance}}"
-                            Click="SettingsButton_Click"
-                            automation:AutomationProperties.Name="{Binding [SettingsAutomation], Source={x:Static local:LocalizationManager.Instance}}" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                     <!--
-                        The language dropdown carries no "Langue" caption any more: it shows the
-                        current language by name and lists the others, which reads as a language
-                        picker on its own. Dropping the word frees the header room the protection
-                        toggle needs at the minimum window width. Screen readers still announce it
-                        through AutomationProperties.Name.
+                        What the real-time protections are doing, not what was switched on: every monitor
+                        starts best-effort, and one that never came up must not look like one that works.
+                        The dot and the words carry the weakest state; the tooltip names each monitor.
                     -->
-                    <ComboBox x:Name="LanguagePicker" Width="108" Height="34" Margin="0,0,14,0"
-                              VerticalContentAlignment="Center" Padding="7,0"
-                              DisplayMemberPath="NativeName" SelectedValuePath="Code"
-                              SelectionChanged="LanguagePicker_SelectionChanged"
-                              automation:AutomationProperties.Name="{Binding [LanguagePickerAutomation], Source={x:Static local:LocalizationManager.Instance}}" />
-                    <!--
-                        Real-time ransomware protection. Moved out of the "run a scan" sidebar, where
-                        it read as a minor scan option, into the header beside the "Analyse locale"
-                        status badge: it is a persistent protection an operator should see the state
-                        of from any screen, and the one feature that writes to disk. Same x:Name and
-                        handlers as before, so the behaviour is unchanged — only the placement.
-                    -->
-                    <CheckBox x:Name="RansomwareProtection" Style="{StaticResource HeaderProtectionToggle}"
-                              Margin="0,0,14,0"
-                              Content="{Binding [RansomwareProtectionShort], Source={x:Static local:LocalizationManager.Instance}}"
-                              ToolTip="{Binding [RansomwareProtectionTooltip], Source={x:Static local:LocalizationManager.Instance}}"
-                              automation:AutomationProperties.Name="{Binding [RansomwareProtectionToggle], Source={x:Static local:LocalizationManager.Instance}}"
-                              Checked="RansomwareProtection_Checked" Unchecked="RansomwareProtection_Unchecked" />
-                    <!--
-                        What the real-time protections are actually doing, as opposed to which
-                        checkbox is ticked. Guardian, the camera/mic watch and the ransomware watcher
-                        all start best-effort and swallow their failures, so a protection that never
-                        came up used to render identically to a working one. The dot carries the
-                        weakest state among the running monitors and the tooltip names each one.
-                    -->
-                    <Border x:Name="ProtectionHealthBadge" Height="34" Background="#1E293B" CornerRadius="17"
-                            Padding="12,0" Margin="0,0,10,0"
-                            VerticalAlignment="Center" SnapsToDevicePixels="True">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Ellipse x:Name="ProtectionHealthDot" Width="6" Height="6" Margin="0,0,6,0"
-                                     VerticalAlignment="Center" Fill="#94A3B8" SnapsToDevicePixels="True" />
-                            <TextBlock x:Name="ProtectionHealthText" Foreground="#CBD5E1"
+                    <Border x:Name="ProtectionHealthBadge" MinHeight="34" CornerRadius="17" Padding="12,0" Margin="0,0,10,0"
+                            Background="{DynamicResource HeaderControlBrush}" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="ProtectionHealthDot" Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center"
+                                     Fill="{DynamicResource HeaderSubtleTextBrush}" />
+                            <TextBlock x:Name="ProtectionHealthText" Foreground="{DynamicResource HeaderTextBrush}"
                                        FontWeight="SemiBold" VerticalAlignment="Center"
                                        automation:AutomationProperties.Name="{Binding [ProtectionHealthAutomation], Source={x:Static local:LocalizationManager.Instance}}" />
                         </StackPanel>
                     </Border>
-                    <Border x:Name="LocalAnalysisBadge" Height="34" Background="#163A2D" CornerRadius="17" Padding="12,0"
-                            VerticalAlignment="Center" SnapsToDevicePixels="True">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Ellipse Width="6" Height="6" Margin="0,0,6,0" VerticalAlignment="Center"
-                                     Fill="#4ADE80" SnapsToDevicePixels="True" />
-                            <TextBlock Text="{Binding [LocalAnalysis], Source={x:Static local:LocalizationManager.Instance}}"
-                                       Foreground="#86EFAC" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Border>
+                    <!--
+                        In the header rather than in a page: it is the one protection that writes to disk,
+                        so its state shows from everywhere.
+                    -->
+                    <CheckBox x:Name="RansomwareProtection" Style="{StaticResource HeaderProtectionToggle}" Margin="0,0,10,0"
+                              Content="{Binding [RansomwareProtectionShort], Source={x:Static local:LocalizationManager.Instance}}"
+                              ToolTip="{Binding [RansomwareProtectionTooltip], Source={x:Static local:LocalizationManager.Instance}}"
+                              automation:AutomationProperties.Name="{Binding [RansomwareProtectionToggle], Source={x:Static local:LocalizationManager.Instance}}"
+                              Checked="RansomwareProtection_Checked" Unchecked="RansomwareProtection_Unchecked" />
+                    <Button x:Name="SettingsButton" Style="{StaticResource OnDarkButton}" VerticalAlignment="Center"
+                            Content="{Binding [SettingsButton], Source={x:Static local:LocalizationManager.Instance}}" Click="SettingsButton_Click"
+                            automation:AutomationProperties.Name="{Binding [SettingsAutomation], Source={x:Static local:LocalizationManager.Instance}}" />
                 </StackPanel>
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1" Margin="20">
+        <Grid Grid.Row="1" Margin="16,16,4,16">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="300" />
-                <ColumnDefinition Width="18" />
+                <ColumnDefinition x:Name="NavigationColumn" Width="280" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="14">
-                <Grid>
+            <ScrollViewer x:Name="RightContentScroller" Grid.Column="1" Focusable="False" PanningMode="VerticalOnly"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid Margin="0,0,12,0" MinHeight="{Binding ViewportHeight, ElementName=RightContentScroller}">
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <StackPanel Margin="6,2,6,12">
-                        <TextBlock Text="{Binding [ChooseCheckTitle], Source={x:Static local:LocalizationManager.Instance}}"
-                                   FontSize="17" FontWeight="SemiBold" Foreground="#0F172A" />
-                        <TextBlock Text="{Binding [ChooseCheckSubtitle], Source={x:Static local:LocalizationManager.Instance}}"
-                                   Margin="0,5,0,0" TextWrapping="Wrap" Foreground="#64748B" FontSize="12" />
-                    </StackPanel>
 
-                    <ListBox x:Name="ToolPicker" Grid.Row="1" BorderThickness="0" Background="Transparent"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             SelectionChanged="ToolPicker_SelectionChanged"
-                             automation:AutomationProperties.Name="{Binding [ToolPickerAutomation], Source={x:Static local:LocalizationManager.Instance}}">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="5,7" ToolTip="{Binding Description}">
-                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Foreground="#0F172A" />
-                                    <TextBlock Text="{Binding ShortDescription}" Margin="0,2,0,0" FontSize="11"
-                                               Foreground="#64748B" TextWrapping="Wrap" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SurfaceEdgeBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="18,14">
+                        <StackPanel>
+                            <TextBlock x:Name="SelectedToolTitle" FontSize="21" FontWeight="SemiBold" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock x:Name="SelectedToolDescription" Margin="0,4,0,12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SubtleTextBrush}" />
+                            <WrapPanel Margin="{StaticResource ButtonGutterCompensation}">
+                                <Button x:Name="ScanButton" Style="{StaticResource PrimaryButton}" MinHeight="38" MinWidth="170"
+                                        Margin="{StaticResource ButtonGutterMargin}" FontSize="14"
+                                        Content="{Binding [StartAnalysis], Source={x:Static local:LocalizationManager.Instance}}" Click="ScanButton_Click"
+                                        automation:AutomationProperties.Name="{Binding [StartAnalysisAutomation], Source={x:Static local:LocalizationManager.Instance}}" />
+                                <Button x:Name="WindowsToolButton" Margin="{StaticResource ButtonGutterMargin}" MinHeight="38"
+                                        Content="{Binding [OpenWindowsTool], Source={x:Static local:LocalizationManager.Instance}}" Visibility="Collapsed" Click="WindowsToolButton_Click" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Grid.Row="1">
+                        <Border x:Name="ProgressPanel" Margin="0,12,0,0" Background="{DynamicResource NoticeBrush}"
+                                BorderBrush="{DynamicResource NoticeEdgeBrush}" BorderThickness="1" CornerRadius="10" Padding="14,10"
+                                Visibility="Collapsed">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button x:Name="CancelButton" DockPanel.Dock="Right" Margin="12,0,0,0" MinWidth="0"
+                                            Content="{Binding [StopAnalysis], Source={x:Static local:LocalizationManager.Instance}}" ToolTip="{Binding [StopAfterStep], Source={x:Static local:LocalizationManager.Instance}}"
+                                            Visibility="Collapsed" Click="CancelButton_Click" />
+                                    <TextBlock x:Name="ProgressText" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource NoticeTextBrush}"
+                                               automation:AutomationProperties.LiveSetting="Polite" />
+                                </DockPanel>
+                                <ProgressBar x:Name="ScanProgressBar" Height="8" Margin="0,8,0,0" Minimum="0" Maximum="100"
+                                             Foreground="{DynamicResource AccentBrush}"
+                                             automation:AutomationProperties.Name="{Binding [ProgressAutomation], Source={x:Static local:LocalizationManager.Instance}}" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock x:Name="SummaryText" Margin="2,14,2,8" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextBrush}" Text="{Binding [ReadySummary], Source={x:Static local:LocalizationManager.Instance}}"
+                                   automation:AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
 
                     <!--
-                        Scan controls only. Real-time ransomware protection used to sit here as a
-                        lone checkbox under the button, which framed a persistent, disk-writing
-                        protection as one more scan option; it now lives in the header. What stays
-                        here belongs to the on-demand scan: the flagged-only filter and the run
-                        button.
+                        Two questions, two groups: is anything filtered at all, and what happens to one
+                        application. Seven buttons in a row answered both at once.
                     -->
-                    <StackPanel Grid.Row="2" Margin="4,12,4,2">
-                        <CheckBox x:Name="FlaggedOnly" IsChecked="True" Margin="2,0,2,10"
-                                  Content="{Binding [FlaggedOnly], Source={x:Static local:LocalizationManager.Instance}}"
-                                  ToolTip="{Binding [FlaggedOnlyTooltip], Source={x:Static local:LocalizationManager.Instance}}"
-                                  Checked="FlaggedOnly_Changed" Unchecked="FlaggedOnly_Changed" />
-                        <Button x:Name="ScanButton" Style="{StaticResource PrimaryButton}" Height="42" FontSize="14"
-                                Content="{Binding [StartAnalysis], Source={x:Static local:LocalizationManager.Instance}}"
-                                Click="ScanButton_Click"
-                                automation:AutomationProperties.Name="{Binding [StartAnalysisAutomation], Source={x:Static local:LocalizationManager.Instance}}" />
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <ScrollViewer x:Name="RightContentScroller" Grid.Column="2"
-                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                          PanningMode="VerticalOnly" Focusable="False">
-            <Grid MinHeight="{Binding ViewportHeight, ElementName=RightContentScroller}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <Border Grid.Row="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="18">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock x:Name="SelectedToolTitle" FontSize="21" FontWeight="SemiBold" Foreground="#0F172A"
-                                       TextWrapping="Wrap" />
-                            <TextBlock x:Name="SelectedToolDescription" Margin="0,5,0,0" Foreground="#475569"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                        <Button x:Name="WindowsToolButton" Grid.Column="1" Margin="14,0,0,0" Padding="12,6"
-                                Content="{Binding [OpenWindowsTool], Source={x:Static local:LocalizationManager.Instance}}"
-                                VerticalAlignment="Center" Visibility="Collapsed" Click="WindowsToolButton_Click" />
-                    </Grid>
-                </Border>
-
-                <Border x:Name="ProgressPanel" Grid.Row="1" Margin="0,12,0,0" Background="#EFF6FF"
-                        BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="10" Padding="14" Visibility="Collapsed">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="ProgressText" VerticalAlignment="Center"
-                                       Foreground="#1E3A8A" FontWeight="SemiBold" />
-                            <Button x:Name="CancelButton" Grid.Column="1" Margin="12,0,0,0"
-                                    Content="{Binding [StopAnalysis], Source={x:Static local:LocalizationManager.Instance}}"
-                                    ToolTip="{Binding [StopAfterStep], Source={x:Static local:LocalizationManager.Instance}}"
-                                    Padding="12,4" MinWidth="0" HorizontalAlignment="Right"
-                                    Visibility="Collapsed" Click="CancelButton_Click" />
-                        </Grid>
-                        <ProgressBar x:Name="ScanProgressBar" Grid.Row="1" Height="8" Margin="0,10,0,0"
-                                     Minimum="0" Maximum="100" Foreground="#2563EB"
-                                     automation:AutomationProperties.Name="{Binding [ProgressAutomation], Source={x:Static local:LocalizationManager.Instance}}" />
-                    </Grid>
-                </Border>
-
-                <DockPanel Grid.Row="2" Margin="2,14,2,9">
-                    <TextBlock x:Name="SummaryText" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold"
-                               Foreground="#334155"
-                               Text="{Binding [ReadySummary], Source={x:Static local:LocalizationManager.Instance}}" />
-                </DockPanel>
-
-                <Border x:Name="FirewallActionsPanel" Grid.Row="3" Margin="0,0,0,12" Visibility="Collapsed"
-                        Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="14,12">
-                    <StackPanel>
-                        <TextBlock FontWeight="SemiBold" Foreground="#0F172A"
-                                   Text="{Binding [FirewallControlsTitle], Source={x:Static local:LocalizationManager.Instance}}" />
-                        <TextBlock x:Name="FirewallControlsHint" Margin="0,3,0,0" FontSize="12" Foreground="#64748B"
-                                   TextWrapping="Wrap"
-                                   Text="{Binding [FirewallControlsHint], Source={x:Static local:LocalizationManager.Instance}}" />
-                        <!--
-                            The negative right/bottom margin cancels the gutter the last button in
-                            each row carries, so the group ends flush with the panel edge no matter
-                            where it wraps. Sizing and padding come from the shared button style;
-                            the per-button MinWidths this panel used to carry (90, 120, 150) made
-                            the row look hand-assembled at every width.
-                        -->
-                        <WrapPanel Margin="0,12,-8,-8">
-                            <Button x:Name="FirewallBlockAppButton" Margin="{StaticResource ButtonGutterMargin}"
-                                    Content="{Binding [FirewallBlockApp], Source={x:Static local:LocalizationManager.Instance}}"
-                                    Click="FirewallBlockAppButton_Click" />
-                            <Button x:Name="FirewallAllowSelectedButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
-                                    Content="{Binding [FirewallAllowSelected], Source={x:Static local:LocalizationManager.Instance}}"
-                                    Click="FirewallAllowSelectedButton_Click" />
-                            <Button x:Name="FirewallBlockSelectedButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
-                                    Content="{Binding [FirewallBlockSelected], Source={x:Static local:LocalizationManager.Instance}}"
-                                    Click="FirewallBlockSelectedButton_Click" />
-                            <Button x:Name="FirewallRemoveSelectedButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
-                                    Content="{Binding [FirewallRemoveSelected], Source={x:Static local:LocalizationManager.Instance}}"
-                                    Click="FirewallRemoveSelectedButton_Click" />
-                            <Button x:Name="FirewallEnableEnforcementButton" Style="{StaticResource SuccessButton}"
-                                    Margin="{StaticResource ButtonGutterMargin}"
-                                    Content="{Binding [FirewallEnableEnforcement], Source={x:Static local:LocalizationManager.Instance}}"
-                                    Click="FirewallEnableEnforcementButton_Click" />
-                            <Button x:Name="FirewallAskButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
-                                    Content="{Binding [FirewallAskStart], Source={x:Static local:LocalizationManager.Instance}}"
-                                    Click="FirewallAskButton_Click" />
-                            <Button x:Name="FirewallEmergencyButton" Style="{StaticResource DangerButton}"
-                                    Margin="{StaticResource ButtonGutterMargin}"
-                                    Content="{Binding [FirewallEmergencyDisable], Source={x:Static local:LocalizationManager.Instance}}"
-                                    Click="FirewallEmergencyButton_Click" />
-                        </WrapPanel>
-                    </StackPanel>
-                </Border>
-
-                <!--
-                    The period and the traffic chart. The day and hour rows of the grid below are the
-                    same values as a table. Colours come from the shared palette through
-                    DynamicResource, so they follow high contrast while the window is open.
-                -->
-                <Border x:Name="UsagePanel" Grid.Row="3" Margin="0,0,0,12" Visibility="Collapsed"
-                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SurfaceEdgeBrush}"
-                        BorderThickness="1" CornerRadius="12" Padding="14,12">
-                    <StackPanel TextElement.Foreground="{DynamicResource TextBrush}">
-                        <WrapPanel Margin="{StaticResource ButtonGutterCompensation}">
-                            <TextBlock x:Name="UsagePeriodLabel" Margin="0,0,8,8" VerticalAlignment="Center"
-                                       Text="{Binding [UsagePeriod], Source={x:Static local:LocalizationManager.Instance}}" />
-                            <ComboBox x:Name="UsagePeriodPicker" Height="34" MinWidth="150" VerticalContentAlignment="Center"
-                                      Margin="{StaticResource ButtonGutterMargin}" SelectedValuePath="Key" DisplayMemberPath="Value"
-                                      ToolTip="{Binding [UsagePeriodTooltip], Source={x:Static local:LocalizationManager.Instance}}"
-                                      automation:AutomationProperties.LabeledBy="{Binding ElementName=UsagePeriodLabel}"
-                                      automation:AutomationProperties.HelpText="{Binding [UsagePeriodTooltip], Source={x:Static local:LocalizationManager.Instance}}" />
-                            <Button x:Name="UsageFollowButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
-                                    Content="{Binding [UsageFollowApp], Source={x:Static local:LocalizationManager.Instance}}"
-                                    ToolTip="{Binding [UsageFollowAppTooltip], Source={x:Static local:LocalizationManager.Instance}}"
-                                    ToolTipService.ShowOnDisabled="True"
-                                    Click="UsageFollowButton_Click" />
-                            <Button x:Name="UsageAllAppsButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
-                                    Content="{Binding [UsageAllApps], Source={x:Static local:LocalizationManager.Instance}}"
-                                    Click="UsageAllAppsButton_Click" />
-                        </WrapPanel>
-                        <CheckBox x:Name="NetworkAppAlertsToggle" VerticalContentAlignment="Center"
-                                  Foreground="{DynamicResource TextBrush}"
-                                  Checked="NetworkAppAlertsToggle_Checked" Unchecked="NetworkAppAlertsToggle_Unchecked"
-                                  ToolTip="{Binding [NetworkAppAlertsTooltip], Source={x:Static local:LocalizationManager.Instance}}"
-                                  automation:AutomationProperties.HelpText="{Binding [NetworkAppAlertsTooltip], Source={x:Static local:LocalizationManager.Instance}}">
-                            <TextBlock TextWrapping="Wrap"
-                                       Text="{Binding [NetworkAppAlertsToggle], Source={x:Static local:LocalizationManager.Instance}}" />
-                        </CheckBox>
-                        <StackPanel x:Name="UsageChartPanel" Margin="0,10,0,0" Visibility="Collapsed">
-                            <TextBlock x:Name="UsageTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <StackPanel Orientation="Horizontal" Margin="0,6,0,4">
-                                <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="{DynamicResource AccentBrush}" />
-                                <TextBlock Margin="6,0,16,0" FontSize="12" Text="{Binding [UsageReceived], Source={x:Static local:LocalizationManager.Instance}}" />
-                                <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="{DynamicResource SentTrafficBrush}" />
-                                <TextBlock Margin="6,0,16,0" FontSize="12" Text="{Binding [UsageSent], Source={x:Static local:LocalizationManager.Instance}}" />
-                            </StackPanel>
-                            <local:UsageChart x:Name="UsageTrafficChart" Height="150"
-                                              ReceivedBrush="{DynamicResource AccentBrush}" SentBrush="{DynamicResource SentTrafficBrush}"
-                                              LineBrush="{DynamicResource SurfaceEdgeBrush}" TextBrush="{DynamicResource TextBrush}"
-                                              CurrentChanged="UsageTrafficChart_CurrentChanged" />
-                            <TextBlock x:Name="UsageReadout" Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap"
-                                       automation:AutomationProperties.LiveSetting="Polite" />
-                            <TextBlock x:Name="UsageNote" Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <Border x:Name="ReferencePanel" Grid.Row="3" Margin="0,0,0,12" Visibility="Collapsed"
-                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SurfaceEdgeBrush}"
-                        BorderThickness="1" CornerRadius="12" Padding="14,12">
-                    <WrapPanel Margin="{StaticResource ButtonGutterCompensation}" TextElement.Foreground="{DynamicResource TextBrush}">
-                        <Button x:Name="ReferenceSaveButton" Margin="{StaticResource ButtonGutterMargin}"
-                                Content="{Binding [ReferenceSave], Source={x:Static local:LocalizationManager.Instance}}"
-                                ToolTip="{Binding [ReferenceSaveTooltip], Source={x:Static local:LocalizationManager.Instance}}"
-                                automation:AutomationProperties.HelpText="{Binding [ReferenceSaveTooltip], Source={x:Static local:LocalizationManager.Instance}}"
-                                Click="ReferenceSaveButton_Click" />
-                        <TextBlock x:Name="ReferenceStatus" Margin="4,0,0,8" VerticalAlignment="Center" TextWrapping="Wrap" />
-                    </WrapPanel>
-                </Border>
-
-                <Border x:Name="ResultsPanel" Grid.Row="4" MinHeight="220" Background="White" BorderBrush="#E2E8F0"
-                        BorderThickness="1" CornerRadius="12">
-                    <DataGrid x:Name="ResultsGrid" AutoGenerateColumns="False" IsReadOnly="True"
-                              CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                              BorderThickness="0" AlternatingRowBackground="#F8FAFC" SelectionMode="Single"
-                              SelectionChanged="ResultsGrid_SelectionChanged"
-                              automation:AutomationProperties.Name="{Binding [ResultsAutomation], Source={x:Static local:LocalizationManager.Instance}}">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="{Binding [PriorityHeader], Source={x:Static local:LocalizationManager.Instance}}"
-                                                Binding="{Binding SeverityLabel}" Width="125" />
-                            <DataGridTextColumn Header="{Binding [ObservedItemHeader], Source={x:Static local:LocalizationManager.Instance}}"
-                                                Binding="{Binding Title}" Width="2*">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                                        <Setter Property="ToolTip" Value="{Binding Title}" />
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-                            <DataGridTextColumn Header="{Binding [FindingHeader], Source={x:Static local:LocalizationManager.Instance}}"
-                                                Binding="{Binding Detail}" Width="3*">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                                        <Setter Property="ToolTip" Value="{Binding Detail}" />
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </Border>
-
-                <Border Grid.Row="5" Margin="0,12,0,0" Background="White" BorderBrush="#E2E8F0"
-                        BorderThickness="1" CornerRadius="12" Padding="14">
-                    <Grid x:Name="GuidanceLayout">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                    <Border x:Name="FirewallActionsPanel" Grid.Row="2" Margin="0,0,0,12" Padding="16,12" Visibility="Collapsed"
+                            Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SurfaceEdgeBrush}"
+                            BorderThickness="1" CornerRadius="12">
                         <StackPanel>
-                            <TextBlock Text="{Binding [WhatToDo], Source={x:Static local:LocalizationManager.Instance}}"
-                                       FontWeight="SemiBold" Foreground="#0F172A" />
-                            <TextBlock x:Name="GuidanceText" Margin="0,4,16,0" TextWrapping="Wrap"
-                                       Foreground="#475569"
-                                       Text="{Binding [DefaultGuidance], Source={x:Static local:LocalizationManager.Instance}}" />
-                            <TextBlock x:Name="SelectedFindingText" Margin="0,6,16,0" TextWrapping="Wrap"
-                                       Foreground="#64748B" FontSize="12" />
+                            <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"
+                                       Text="{Binding [FirewallFilteringTitle], Source={x:Static local:LocalizationManager.Instance}}" />
+                            <WrapPanel Margin="0,8,-8,-8">
+                                <Button x:Name="FirewallEnableEnforcementButton" Style="{StaticResource SuccessButton}"
+                                        Margin="{StaticResource ButtonGutterMargin}"
+                                        Content="{Binding [FirewallEnableEnforcement], Source={x:Static local:LocalizationManager.Instance}}" Click="FirewallEnableEnforcementButton_Click" />
+                                <Button x:Name="FirewallAskButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
+                                        Content="{Binding [FirewallAskStart], Source={x:Static local:LocalizationManager.Instance}}" Click="FirewallAskButton_Click" />
+                                <Button x:Name="FirewallEmergencyButton" Style="{StaticResource DangerButton}"
+                                        Margin="{StaticResource ButtonGutterMargin}"
+                                        Content="{Binding [FirewallEmergencyDisable], Source={x:Static local:LocalizationManager.Instance}}" Click="FirewallEmergencyButton_Click" />
+                            </WrapPanel>
+                            <TextBlock Margin="0,14,0,0" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"
+                                       Text="{Binding [FirewallRulesTitle], Source={x:Static local:LocalizationManager.Instance}}" />
+                            <TextBlock x:Name="FirewallControlsHint" Margin="0,2,0,0" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SubtleTextBrush}" Text="{Binding [FirewallControlsHint], Source={x:Static local:LocalizationManager.Instance}}" />
+                            <WrapPanel Margin="0,8,-8,-8">
+                                <Button x:Name="FirewallBlockAppButton" Margin="{StaticResource ButtonGutterMargin}"
+                                        Content="{Binding [FirewallBlockApp], Source={x:Static local:LocalizationManager.Instance}}" Click="FirewallBlockAppButton_Click" />
+                                <Button x:Name="FirewallAllowSelectedButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
+                                        Content="{Binding [FirewallAllowSelected], Source={x:Static local:LocalizationManager.Instance}}" Click="FirewallAllowSelectedButton_Click" />
+                                <Button x:Name="FirewallBlockSelectedButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
+                                        Content="{Binding [FirewallBlockSelected], Source={x:Static local:LocalizationManager.Instance}}" Click="FirewallBlockSelectedButton_Click" />
+                                <Button x:Name="FirewallRemoveSelectedButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
+                                        Content="{Binding [FirewallRemoveSelected], Source={x:Static local:LocalizationManager.Instance}}" Click="FirewallRemoveSelectedButton_Click" />
+                            </WrapPanel>
                         </StackPanel>
-                        <!--
-                            The cap is "the panel minus the width the guidance text needs", so these
-                            keep their single row for as long as the window leaves room for one and
-                            wrap only when it does not. Without it a narrow window handed this Auto
-                            column the full width it asked for, left the text a sliver wrapping one
-                            character per line, and pushed the last buttons past the edge where they
-                            could not be clicked at all.
-                        -->
-                        <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right"
-                                   Margin="0,0,-8,-8"
-                                   MaxWidth="{Binding ActualWidth, ElementName=GuidanceLayout,
-                                              Converter={StaticResource RemainingWidth}, ConverterParameter=240}">
-                            <Button x:Name="BlockOutboundButton" Style="{StaticResource DangerButton}"
-                                    Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
-                                    Content="{Binding [BlockOutbound], Source={x:Static local:LocalizationManager.Instance}}"
-                                    ToolTip="{Binding [BlockOutboundTooltip], Source={x:Static local:LocalizationManager.Instance}}"
-                                    Click="BlockOutboundButton_Click" />
-                            <Button x:Name="OpenLocationButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
-                                    Content="{Binding [OpenFile], Source={x:Static local:LocalizationManager.Instance}}"
-                                    Click="OpenLocationButton_Click" />
-                            <Button x:Name="CopyButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
-                                    Content="{Binding [CopyDetails], Source={x:Static local:LocalizationManager.Instance}}"
-                                    Click="CopyButton_Click" />
-                            <Button x:Name="ExportButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
-                                    Content="{Binding [ExportReport], Source={x:Static local:LocalizationManager.Instance}}"
-                                    Click="ExportButton_Click" />
+                    </Border>
+
+                    <!--
+                        The period and the traffic chart. The day and hour rows of the table below are the
+                        same values.
+                    -->
+                    <Border x:Name="UsagePanel" Grid.Row="2" Margin="0,0,0,12" Visibility="Collapsed"
+                            Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SurfaceEdgeBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="14,12">
+                        <StackPanel TextElement.Foreground="{DynamicResource TextBrush}">
+                            <WrapPanel Margin="{StaticResource ButtonGutterCompensation}">
+                                <TextBlock x:Name="UsagePeriodLabel" Margin="0,0,8,8" VerticalAlignment="Center"
+                                           Text="{Binding [UsagePeriod], Source={x:Static local:LocalizationManager.Instance}}" />
+                                <ComboBox x:Name="UsagePeriodPicker" MinWidth="150"
+                                          Margin="{StaticResource ButtonGutterMargin}" SelectedValuePath="Key" DisplayMemberPath="Value"
+                                          ToolTip="{Binding [UsagePeriodTooltip], Source={x:Static local:LocalizationManager.Instance}}"
+                                          automation:AutomationProperties.LabeledBy="{Binding ElementName=UsagePeriodLabel}"
+                                          automation:AutomationProperties.HelpText="{Binding [UsagePeriodTooltip], Source={x:Static local:LocalizationManager.Instance}}" />
+                                <Button x:Name="UsageFollowButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
+                                        Content="{Binding [UsageFollowApp], Source={x:Static local:LocalizationManager.Instance}}"
+                                        ToolTip="{Binding [UsageFollowAppTooltip], Source={x:Static local:LocalizationManager.Instance}}"
+                                        ToolTipService.ShowOnDisabled="True"
+                                        Click="UsageFollowButton_Click" />
+                                <Button x:Name="UsageAllAppsButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
+                                        Content="{Binding [UsageAllApps], Source={x:Static local:LocalizationManager.Instance}}"
+                                        Click="UsageAllAppsButton_Click" />
+                            </WrapPanel>
+                            <CheckBox x:Name="NetworkAppAlertsToggle" VerticalContentAlignment="Center"
+                                      Foreground="{DynamicResource TextBrush}"
+                                      Checked="NetworkAppAlertsToggle_Checked" Unchecked="NetworkAppAlertsToggle_Unchecked"
+                                      ToolTip="{Binding [NetworkAppAlertsTooltip], Source={x:Static local:LocalizationManager.Instance}}"
+                                      automation:AutomationProperties.HelpText="{Binding [NetworkAppAlertsTooltip], Source={x:Static local:LocalizationManager.Instance}}">
+                                <TextBlock TextWrapping="Wrap"
+                                           Text="{Binding [NetworkAppAlertsToggle], Source={x:Static local:LocalizationManager.Instance}}" />
+                            </CheckBox>
+                            <StackPanel x:Name="UsageChartPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                                <TextBlock x:Name="UsageTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,4">
+                                    <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="{DynamicResource AccentBrush}" />
+                                    <TextBlock Margin="6,0,16,0" FontSize="12" Text="{Binding [UsageReceived], Source={x:Static local:LocalizationManager.Instance}}" />
+                                    <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="{DynamicResource SentTrafficBrush}" />
+                                    <TextBlock Margin="6,0,16,0" FontSize="12" Text="{Binding [UsageSent], Source={x:Static local:LocalizationManager.Instance}}" />
+                                </StackPanel>
+                                <local:UsageChart x:Name="UsageTrafficChart" Height="150"
+                                                  ReceivedBrush="{DynamicResource AccentBrush}" SentBrush="{DynamicResource SentTrafficBrush}"
+                                                  LineBrush="{DynamicResource SurfaceEdgeBrush}" TextBrush="{DynamicResource TextBrush}"
+                                                  CurrentChanged="UsageTrafficChart_CurrentChanged" />
+                                <TextBlock x:Name="UsageReadout" Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap"
+                                           automation:AutomationProperties.LiveSetting="Polite" />
+                                <TextBlock x:Name="UsageNote" Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="ReferencePanel" Grid.Row="2" Margin="0,0,0,12" Visibility="Collapsed"
+                            Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SurfaceEdgeBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="14,12">
+                        <WrapPanel Margin="{StaticResource ButtonGutterCompensation}" TextElement.Foreground="{DynamicResource TextBrush}">
+                            <Button x:Name="ReferenceSaveButton" Margin="{StaticResource ButtonGutterMargin}"
+                                    Content="{Binding [ReferenceSave], Source={x:Static local:LocalizationManager.Instance}}"
+                                    ToolTip="{Binding [ReferenceSaveTooltip], Source={x:Static local:LocalizationManager.Instance}}"
+                                    automation:AutomationProperties.HelpText="{Binding [ReferenceSaveTooltip], Source={x:Static local:LocalizationManager.Instance}}"
+                                    Click="ReferenceSaveButton_Click" />
+                            <TextBlock x:Name="ReferenceStatus" Margin="4,0,0,8" VerticalAlignment="Center" TextWrapping="Wrap" />
                         </WrapPanel>
-                    </Grid>
-                </Border>
-            </Grid>
+                    </Border>
+
+                    <local:ResultsArea Grid.Row="3" MinHeight="210">
+                        <Border x:Name="ResultsPanel" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SurfaceEdgeBrush}"
+                                BorderThickness="1" CornerRadius="12">
+                            <DockPanel>
+                                <DockPanel DockPanel.Dock="Top" Margin="12,8,10,8">
+                                    <Button x:Name="ExportButton" DockPanel.Dock="Right" IsEnabled="False" VerticalAlignment="Center"
+                                            Content="{Binding [ExportReport], Source={x:Static local:LocalizationManager.Instance}}" Click="ExportButton_Click" />
+                                    <CheckBox x:Name="FlaggedOnly" IsChecked="True" Margin="0,0,12,0" VerticalAlignment="Center"
+                                              VerticalContentAlignment="Center" HorizontalAlignment="Left"
+                                              Foreground="{DynamicResource TextBrush}" ToolTip="{Binding [FlaggedOnlyTooltip], Source={x:Static local:LocalizationManager.Instance}}"
+                                              automation:AutomationProperties.Name="{Binding [FlaggedOnly], Source={x:Static local:LocalizationManager.Instance}}"
+                                              Checked="FlaggedOnly_Changed" Unchecked="FlaggedOnly_Changed">
+                                        <TextBlock TextWrapping="Wrap" Text="{Binding [FlaggedOnly], Source={x:Static local:LocalizationManager.Instance}}" />
+                                    </CheckBox>
+                                </DockPanel>
+                                <Grid>
+                                    <DataGrid x:Name="ResultsGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                                              SelectionChanged="ResultsGrid_SelectionChanged"
+                                              automation:AutomationProperties.Name="{Binding [ResultsAutomation], Source={x:Static local:LocalizationManager.Instance}}">
+                                        <DataGrid.Columns>
+                                            <DataGridTemplateColumn Header="{Binding [PriorityHeader], Source={x:Static local:LocalizationManager.Instance}}" Width="Auto" MinWidth="130"
+                                                                    SortMemberPath="Item.Severity">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Ellipse x:Name="Mark" Width="8" Height="8" Margin="0,0,8,0"
+                                                                     Stroke="{DynamicResource SubtleTextBrush}" StrokeThickness="1.5" />
+                                                            <TextBlock x:Name="Severity" Text="{Binding SeverityLabel}" />
+                                                        </StackPanel>
+                                                        <DataTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding Item.Severity}" Value="Notable">
+                                                                <Setter TargetName="Mark" Property="Fill" Value="{DynamicResource SentTrafficBrush}" />
+                                                                <Setter TargetName="Mark" Property="Stroke" Value="{DynamicResource SentTrafficBrush}" />
+                                                                <Setter TargetName="Severity" Property="FontWeight" Value="SemiBold" />
+                                                            </DataTrigger>
+                                                        </DataTemplate.Triggers>
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                            <DataGridTextColumn Header="{Binding [ObservedItemHeader], Source={x:Static local:LocalizationManager.Instance}}" Binding="{Binding Title}"
+                                                                Width="2*" MinWidth="120" ElementStyle="{StaticResource TableText}" />
+                                            <DataGridTextColumn Header="{Binding [FindingHeader], Source={x:Static local:LocalizationManager.Instance}}" Binding="{Binding Detail}"
+                                                                Width="3*" MinWidth="140" ElementStyle="{StaticResource TableText}" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                    <TextBlock x:Name="EmptyText" Margin="28,44,28,16" MaxWidth="560" VerticalAlignment="Center"
+                                               TextAlignment="Center" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource SubtleTextBrush}" />
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+                    </local:ResultsArea>
+
+                    <Border Grid.Row="4" Margin="0,12,0,0" Padding="16,12"
+                            Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SurfaceEdgeBrush}"
+                            BorderThickness="1" CornerRadius="12">
+                        <StackPanel>
+                            <TextBlock x:Name="SelectedFindingText" Margin="0,0,0,8" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextBrush}" Visibility="Collapsed" />
+                            <WrapPanel x:Name="FindingActionsPanel" Margin="0,0,-8,4" Visibility="Collapsed">
+                                <Button x:Name="OpenLocationButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
+                                        Content="{Binding [OpenFile], Source={x:Static local:LocalizationManager.Instance}}" Click="OpenLocationButton_Click" />
+                                <Button x:Name="CopyButton" Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False"
+                                        Content="{Binding [CopyDetails], Source={x:Static local:LocalizationManager.Instance}}" Click="CopyButton_Click" />
+                                <Button x:Name="BlockOutboundButton" Style="{StaticResource DangerButton}"
+                                        Margin="{StaticResource ButtonGutterMargin}" IsEnabled="False" Visibility="Collapsed"
+                                        Content="{Binding [BlockOutbound], Source={x:Static local:LocalizationManager.Instance}}" ToolTip="{Binding [BlockOutboundTooltip], Source={x:Static local:LocalizationManager.Instance}}"
+                                        Click="BlockOutboundButton_Click" />
+                            </WrapPanel>
+                            <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="{Binding [WhatToDo], Source={x:Static local:LocalizationManager.Instance}}" />
+                            <TextBlock x:Name="GuidanceText" Margin="0,3,0,0" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SubtleTextBrush}" Text="{Binding [DefaultGuidance], Source={x:Static local:LocalizationManager.Instance}}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
             </ScrollViewer>
+
+            <!-- Declared after the page: in a narrow window it is drawn over it. -->
+            <Border x:Name="NavigationPanel" Grid.ColumnSpan="2" Width="266" HorizontalAlignment="Left" Padding="10,12,6,10"
+                    Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SurfaceEdgeBrush}"
+                    BorderThickness="1" CornerRadius="12">
+                <DockPanel>
+                    <TextBlock x:Name="NavigationTitle" DockPanel.Dock="Top" Margin="11,0,8,10" FontSize="16" FontWeight="SemiBold"
+                               TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" Text="{Binding [ChooseCheckTitle], Source={x:Static local:LocalizationManager.Instance}}" />
+                    <TreeView x:Name="ToolPicker" Style="{StaticResource NavigationTree}"
+                              SelectedItemChanged="ToolPicker_SelectedItemChanged" PreviewKeyDown="ToolPicker_PreviewKeyDown"
+                              PreviewMouseLeftButtonUp="ToolPicker_PreviewMouseLeftButtonUp"
+                              automation:AutomationProperties.Name="{Binding [ToolPickerAutomation], Source={x:Static local:LocalizationManager.Instance}}" />
+                </DockPanel>
+            </Border>
         </Grid>
 
-        <Border Grid.Row="2" Background="#E2E8F0" Padding="20,7">
-            <TextBlock Foreground="#475569" FontSize="11"
-                       Text="{Binding [ReadOnlyFooter], Source={x:Static local:LocalizationManager.Instance}}" />
-        </Border>
+        <TextBlock Grid.Row="2" Margin="20,0,20,9" FontSize="11.5" TextWrapping="Wrap"
+                   Foreground="{DynamicResource SubtleTextBrush}" Text="{Binding [ReadOnlyFooter], Source={x:Static local:LocalizationManager.Instance}}" />
     </Grid>
 </Window>

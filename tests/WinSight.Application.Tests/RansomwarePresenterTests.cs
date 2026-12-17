@@ -22,23 +22,11 @@ public sealed class RansomwarePresenterTests
     public void IsCritical_OnlyATouchedCanaryIsTheLoudestCase(RansomwareSignalKind kind, bool expected) =>
         Assert.Equal(expected, RansomwarePresenter.IsCritical(kind));
 
-    [Fact]
-    public void Detail_ShowsTheFileNameOnly_NeverTheDirectoryTree()
-    {
-        var detail = RansomwarePresenter.Detail(
-            RansomwareSignalKind.CanaryTouched, @"C:\Users\someone\Documents\Private\payroll.xlsx");
-
-        Assert.Contains("payroll.xlsx", detail, StringComparison.Ordinal);
-        Assert.DoesNotContain(@"C:\Users", detail, StringComparison.Ordinal);
-        Assert.DoesNotContain("Private", detail, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Detail_MissingPath_StillProducesSomethingUsable()
-    {
-        var detail = RansomwarePresenter.Detail(RansomwareSignalKind.Rename, null);
-        Assert.False(string.IsNullOrWhiteSpace(detail));
-    }
+    [Theory]
+    [InlineData(@"C:\Users\someone\Documents\Private\payroll.xlsx", "payroll.xlsx")]
+    [InlineData(null, "")]
+    public void TheBalloonShowsTheFileNameOnly_NeverTheDirectoryTree(string? path, string expected) =>
+        Assert.Equal(expected, RansomwarePresenter.BalloonFile(path));
 
     [Fact]
     public void RansomwareHost_CreateDefault_DoesNoWorkUntilStarted()

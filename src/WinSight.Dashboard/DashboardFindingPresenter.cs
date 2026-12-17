@@ -259,14 +259,15 @@ public static class DashboardFindingPresenter
         }
         var vector = Field(item, "vector");
         var name = Field(item, "name");
-        var localizedVector = string.IsNullOrWhiteSpace(vector)
-            ? string.Empty
-            : text.GetOrFallback($"PersistenceVector{vector}", vector);
-        var title = !string.IsNullOrWhiteSpace(localizedVector) && !string.IsNullOrWhiteSpace(name)
-            ? $"{localizedVector}/{name}"
+        var title = !string.IsNullOrWhiteSpace(vector) && !string.IsNullOrWhiteSpace(name)
+            ? StartupItem(vector, name, text)
             : item.Title;
         return new FindingPresentation(title, $"{evidence}  [{suffix}]");
     }
+
+    /// <summary>A startup item named the same way in the results, the decision window and the notification.</summary>
+    internal static string StartupItem(string vector, string name, LocalizationManager text) =>
+        $"{text.GetOrFallback($"PersistenceVector{vector}", vector)}/{name}";
 
     private static FindingPresentation CameraMic(ReportItem item, LocalizationManager text)
     {

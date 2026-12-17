@@ -5,21 +5,21 @@
         Title="{Binding [FirewallPromptTitle], Source={x:Static local:LocalizationManager.Instance}}"
         Icon="Assets/winsight-logo.png" Width="620" SizeToContent="Height"
         MinWidth="560" ResizeMode="NoResize"
-        WindowStartupLocation="CenterScreen" Background="#F8FAFC"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBrush}"
         Topmost="True" ShowInTaskbar="True" ShowActivated="False">
     <StackPanel Margin="24">
-        <TextBlock x:Name="HeadingText" FontSize="20" FontWeight="SemiBold" Foreground="#0F172A" TextWrapping="Wrap" />
-        <TextBlock x:Name="PathText" Margin="0,10,0,0" FontSize="12" TextWrapping="Wrap" Foreground="#475569" />
-        <TextBlock x:Name="RemoteText" Margin="0,2,0,0" FontSize="12" TextWrapping="Wrap" Foreground="#475569" />
+        <TextBlock x:Name="HeadingText" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
+        <TextBlock x:Name="PathText" Margin="0,10,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" />
+        <TextBlock x:Name="RemoteText" Margin="0,2,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" />
 
-        <TextBlock x:Name="FirstAttemptText" Margin="0,14,0,0" TextWrapping="Wrap" Foreground="#92400E" FontWeight="SemiBold"
+        <TextBlock x:Name="FirstAttemptText" Margin="0,14,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}" FontWeight="SemiBold"
                    Text="{Binding [FirewallPromptFirstAttempt], Source={x:Static local:LocalizationManager.Instance}}" />
-        <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#475569"
+        <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}"
                    Text="{Binding [FirewallPromptHint], Source={x:Static local:LocalizationManager.Instance}}" />
 
         <Border x:Name="StatusPanel" Margin="0,12,0,0" Padding="12,9" CornerRadius="8"
-                Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" Visibility="Collapsed">
-            <TextBlock x:Name="StatusText" Foreground="#1E3A8A" FontWeight="SemiBold" TextWrapping="Wrap"
+                Background="{DynamicResource NoticeBrush}" BorderBrush="{DynamicResource NoticeEdgeBrush}" BorderThickness="1" Visibility="Collapsed">
+            <TextBlock x:Name="StatusText" Foreground="{DynamicResource NoticeTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap"
                        AutomationProperties.LiveSetting="Assertive" />
         </Border>
 

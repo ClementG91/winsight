@@ -4,21 +4,21 @@
         xmlns:local="clr-namespace:WinSight.Dashboard"
         Title="{Binding [FirewallAskTitle], Source={x:Static local:LocalizationManager.Instance}}"
         Icon="Assets/winsight-logo.png" Width="680" Height="620" MinWidth="560" MinHeight="460"
-        WindowStartupLocation="CenterScreen" Background="#F8FAFC">
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBrush}">
     <DockPanel Margin="24">
         <StackPanel DockPanel.Dock="Top">
-            <TextBlock FontSize="20" FontWeight="SemiBold" Foreground="#0F172A" TextWrapping="Wrap"
+            <TextBlock FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"
                        Text="{Binding [FirewallAskTitle], Source={x:Static local:LocalizationManager.Instance}}" />
-            <TextBlock Margin="0,10,0,0" TextWrapping="Wrap" Foreground="#334155"
+            <TextBlock Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}"
                        Text="{Binding [FirewallAskExplain], Source={x:Static local:LocalizationManager.Instance}}" />
-            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="#92400E"
+            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}"
                        Text="{Binding [FirewallAskLimits], Source={x:Static local:LocalizationManager.Instance}}" />
-            <TextBlock x:Name="ListText" Margin="0,14,0,6" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#0F172A" />
+            <TextBlock x:Name="ListText" Margin="0,14,0,6" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
             <CheckBox x:Name="AllCheck" Margin="0,0,0,6" Click="AllCheck_Click"
                       Content="{Binding [FirewallAskAll], Source={x:Static local:LocalizationManager.Instance}}" />
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom">
-            <TextBlock x:Name="StatusText" Margin="0,10,0,0" Foreground="#1E3A8A" FontWeight="SemiBold" TextWrapping="Wrap"
+            <TextBlock x:Name="StatusText" Margin="0,10,0,0" Foreground="{DynamicResource NoticeTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap"
                        AutomationProperties.LiveSetting="Assertive" />
             <UniformGrid Rows="1" Margin="-4,12,-4,0">
                 <Button x:Name="CancelButton" Margin="4,0" IsCancel="True" IsDefault="True" Click="CancelButton_Click"

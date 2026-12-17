@@ -101,7 +101,7 @@ public sealed class CaptureWindowTests
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
-    private sealed class State(string root)
+    internal sealed class State(string root)
     {
         public RuleStore Rules { get; } = new(Path.Combine(root, "rules.json"));
         public ActionJournal Journal { get; } = new(Path.Combine(root, "journal.jsonl"));
@@ -125,7 +125,7 @@ public sealed class CaptureWindowTests
         }
     }
 
-    private sealed class FakeProcesses : IProcessInspector, IProcessController
+    internal sealed class FakeProcesses : IProcessInspector, IProcessController
     {
         public List<int> Ended { get; } = [];
         public static ProcessIdentity Identity(int pid) => new(pid, pid, @"C:\Apps\meet.exe", null);

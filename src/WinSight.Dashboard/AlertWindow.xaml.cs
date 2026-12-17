@@ -32,7 +32,7 @@ public partial class AlertWindow : Window
         _entry = entry;
         _presenter = presenter;
 
-        ItemText.Text = UntrustedDisplayText.Neutralize($"{entry.Vector}/{entry.Name}");
+        ItemText.Text = UntrustedDisplayText.Neutralize(DashboardFindingPresenter.StartupItem(entry.Vector.ToString(), entry.Name, Text));
         LocationText.Text = UntrustedDisplayText.Neutralize(entry.Location);
         ProgramText.Text = UntrustedDisplayText.Neutralize(entry.ImagePath ?? entry.Command);
 

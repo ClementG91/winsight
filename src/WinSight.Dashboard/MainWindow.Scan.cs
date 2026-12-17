@@ -13,20 +13,11 @@ public partial class MainWindow
 {
     private async void ScanButton_Click(object sender, RoutedEventArgs e)
     {
-        if (ToolPicker.SelectedItem is not DashboardTool tool)
-        {
-            return;
-        }
-
+        var tool = CurrentTool;
         var cancellation = new CancellationTokenSource();
         _scanCancellation = cancellation;
         SetScanningState(tool, scanning: true);
-        ResultsGrid.ItemsSource = null;
-        _visibleReports = [];
-        ExportButton.IsEnabled = false;
-        CopyButton.IsEnabled = false;
-        OpenLocationButton.IsEnabled = false;
-        SelectedFindingText.Text = string.Empty;
+        ShowNoResults(string.Empty);
         var flaggedOnly = FlaggedOnly.IsChecked == true;
 
         try
@@ -45,7 +36,7 @@ public partial class MainWindow
                 var reports = await Task.Run(
                     () => Adapters.RunOverview(flaggedOnly, progress, cancellationToken: cancellation.Token),
                     cancellation.Token);
-                _reportCache.StoreOverview(reports, flaggedOnly);
+                ReportCache.StoreOverview(reports, flaggedOnly);
             }
             else if (IsUsage(tool))
             {
@@ -63,7 +54,7 @@ public partial class MainWindow
                         flaggedOnly,
                         cancellationToken: cancellation.Token),
                     cancellation.Token);
-                _reportCache.Store(report, flaggedOnly);
+                ReportCache.Store(report, flaggedOnly);
             }
 
             ShowToolContext(tool);
@@ -107,14 +98,14 @@ public partial class MainWindow
     /// <summary>Drops the result a failed or stopped scan would otherwise leave looking current.</summary>
     private void ForgetResult(DashboardTool tool, bool flaggedOnly)
     {
-        _reportCache.Remove(tool, flaggedOnly);
+        ReportCache.Remove(tool, flaggedOnly);
         if (tool.Command == FirewallServiceAdapter.ReportTool)
         {
             _latestFirewallView = null;
         }
         if (IsUsage(tool) || IsChanges(tool))
         {
-            _reportCache.Remove(tool, !flaggedOnly);
+            ReportCache.Remove(tool, !flaggedOnly);
         }
         if (IsUsage(tool))
         {
@@ -130,7 +121,6 @@ public partial class MainWindow
         ScanButton.IsEnabled = !scanning;
         ToolPicker.IsEnabled = !scanning;
         FlaggedOnly.IsEnabled = !scanning;
-        LanguagePicker.IsEnabled = !scanning;
         SettingsButton.IsEnabled = !scanning;
         if (scanning)
         {
@@ -177,39 +167,11 @@ public partial class MainWindow
         ProgressText.Text = Text["StopRequested"];
     }
 
-    private void ToolPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (ToolPicker.SelectedItem is DashboardTool tool)
-        {
-            ShowToolContext(tool);
-        }
-    }
-
     private void FlaggedOnly_Changed(object sender, RoutedEventArgs e)
     {
-        if (!_initializing && ToolPicker.SelectedItem is DashboardTool tool)
+        if (!_initializing)
         {
-            ShowToolContext(tool);
-        }
-    }
-
-    private void LanguagePicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_initializing || LanguagePicker.SelectedItem is not UiLanguage language)
-        {
-            return;
-        }
-
-        var selectedCommand = (ToolPicker.SelectedItem as DashboardTool)?.Command ?? "all";
-        Text.SetCulture(language.Code, remember: true);
-        DashboardTools.Reload();
-        ToolPicker.ItemsSource = DashboardTools.All;
-        ToolPicker.SelectedItem = DashboardTools.ForCommand(selectedCommand) ?? DashboardTools.All[0];
-        RefreshTrayText();
-
-        if (ToolPicker.SelectedItem is DashboardTool selectedTool)
-        {
-            ShowToolContext(selectedTool);
+            ShowToolContext(CurrentTool);
         }
     }
 
@@ -224,7 +186,7 @@ public partial class MainWindow
     private void ShowToolContext(DashboardTool tool)
     {
         ShowToolExplanation(tool);
-        var selection = _reportCache.Select(tool, FlaggedOnly.IsChecked == true);
+        var selection = ReportCache.Select(tool, FlaggedOnly.IsChecked == true);
         ProgressPanel.Visibility = string.Equals(_progressCommand, tool.Command, StringComparison.OrdinalIgnoreCase)
                                    && (_scanCancellation is not null || selection.Available)
             ? Visibility.Visible
@@ -247,26 +209,32 @@ public partial class MainWindow
 
         ShowUsagePanel(tool);
         ShowReferencePanel(tool);
+        _navigation.ShowAttention(ReportCache.NotableCount);
 
         if (!selection.Available)
         {
-            _visibleReports = [];
-            ResultsGrid.ItemsSource = null;
             SummaryText.Text = Text.Format("RunThisAnalysis", tool.Label);
-            SelectedFindingText.Text = tool.Command switch
+            ShowNoResults(tool.Command switch
             {
                 "all" => Text["NoOverviewResults"],
                 _ when Adapters.OverviewCommands.Contains(tool.Command, StringComparer.OrdinalIgnoreCase) =>
                     Text["NoAnalysisForTool"],
                 _ => Text["NotIncludedInOverview"],
-            };
-            CopyButton.IsEnabled = false;
-            OpenLocationButton.IsEnabled = false;
-            ExportButton.IsEnabled = false;
+            });
             return;
         }
 
         ShowReports(selection.Reports, selection.Categorize, selection.CapturedAt!.Value);
+    }
+
+    /// <summary>An empty list, and why it is empty.</summary>
+    private void ShowNoResults(string reason)
+    {
+        _visibleReports = [];
+        ResultsGrid.ItemsSource = null;
+        EmptyText.Text = reason;
+        ExportButton.IsEnabled = false;
+        ShowSelectedFinding(null);
     }
 
     private void ShowReports(
@@ -302,15 +270,14 @@ public partial class MainWindow
                 findings.Count,
                 reports.Sum(report => report.NotableCount)),
             capturedAt.ToLocalTime());
-        SelectedFindingText.Text = findings.Count == 0
-            ? Text["NoItems"]
-            : Text["SelectFinding"];
+        EmptyText.Text = findings.Count == 0 ? Text["NoItems"] : string.Empty;
         ExportButton.IsEnabled = true;
+        ShowSelectedFinding(null);
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new VirusTotalSettingsWindow(VirusTotalSettingsStore.Default, _signInStartup) { Owner = this };
+        var dialog = new SettingsWindow(VirusTotalSettingsStore.Default, _signInStartup) { Owner = this };
         if (dialog.ShowDialog() == true && dialog.SavedMessage is { Length: > 0 } message)
         {
             SummaryText.Text = message;
@@ -332,27 +299,25 @@ public partial class MainWindow
     private void ResultsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         FollowSelectedUsage(ResultsGrid.SelectedItem as FindingView);
-        if (ResultsGrid.SelectedItem is not FindingView finding)
-        {
-            CopyButton.IsEnabled = false;
-            OpenLocationButton.IsEnabled = false;
-            BlockOutboundButton.IsEnabled = false;
-            SetFirewallRowButtonsEnabled(canRule: false, canRemove: false);
-            SelectedFindingText.Text = string.Empty;
-            return;
-        }
+        ShowSelectedFinding(ResultsGrid.SelectedItem as FindingView);
+    }
 
-        CopyButton.IsEnabled = true;
-        OpenLocationButton.IsEnabled = FindingActions.ExistingAbsolutePath(finding.Item) is not null;
-        BlockOutboundButton.IsEnabled = finding.BlockablePath is not null;
+    /// <summary>The whole text of the selected row, and only the actions that apply to it.</summary>
+    private void ShowSelectedFinding(FindingView? finding)
+    {
+        SelectedFindingText.Text = finding is not null
+            ? Text.Format("FindingSelectionFormat", finding.SeverityLabel, finding.Title, finding.Detail)
+            : ResultsGrid.HasItems ? Text["SelectFinding"] : string.Empty;
+        SelectedFindingText.Visibility = SelectedFindingText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        FindingActionsPanel.Visibility = finding is null ? Visibility.Collapsed : Visibility.Visible;
+
+        CopyButton.IsEnabled = finding is not null;
+        OpenLocationButton.IsEnabled = finding is not null && FindingActions.ExistingAbsolutePath(finding.Item) is not null;
+        BlockOutboundButton.IsEnabled = finding?.BlockablePath is not null;
+        BlockOutboundButton.Visibility = BlockOutboundButton.IsEnabled ? Visibility.Visible : Visibility.Collapsed;
         SetFirewallRowButtonsEnabled(
-            canRule: FirewallControlPresenter.ActionablePath(finding.Item) is not null,
-            canRemove: FirewallControlPresenter.IsPolicyRow(finding.Item));
-        SelectedFindingText.Text = Text.Format(
-            "FindingSelectionFormat",
-            finding.SeverityLabel,
-            finding.Title,
-            finding.Detail);
+            canRule: finding is not null && FirewallControlPresenter.ActionablePath(finding.Item) is not null,
+            canRemove: finding is not null && FirewallControlPresenter.IsPolicyRow(finding.Item));
     }
 
     /// <param name="canRule">

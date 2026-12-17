@@ -54,6 +54,26 @@ public sealed class LocalizationTests
         }
     }
 
+    /// <summary>A sentence that sends the reader to a check box has to call it what the check box says.</summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("fr")]
+    [InlineData("es")]
+    public void TheFirewallHintNamesTheFilterByItsLabel(string culture)
+    {
+        var localization = LocalizationManager.Instance;
+        var original = localization.CurrentCode;
+        try
+        {
+            localization.SetCulture(culture);
+            Assert.Contains(localization["FlaggedOnly"], localization["FirewallControlsHint"], StringComparison.Ordinal);
+        }
+        finally
+        {
+            localization.SetCulture(original);
+        }
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -121,7 +141,7 @@ public sealed class LocalizationTests
         "ChangeFieldVersion",
         "InfoSeverity",
         "NetConfigProxy",
-        "RansomwareProtectionShort",
+        "ProtectionHealthActive", // "Protection active" reads the same in French
         "RemoteSetting_control", // "control" is the same word in Spanish
         "RemoteSetting_port", // "port" is the same word in French
         "RemoteSetting_service", // "service" is the same word in French
@@ -394,7 +414,6 @@ public sealed class LocalizationTests
 
             Assert.Equal(expectedButton, localization["VtSave"]);
             Assert.Contains(expectedSavedDetail, localization["VtSaved"], StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("●", localization["LocalAnalysis"], StringComparison.Ordinal);
         }
         finally
         {

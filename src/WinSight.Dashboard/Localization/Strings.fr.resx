@@ -6,11 +6,9 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="WindowTitle" xml:space="preserve"><value>WinSight, sécurité Windows</value></data>
   <data name="AppTagline" xml:space="preserve"><value>Comprendre ce qui se passe sur votre PC, sans télémétrie</value></data>
-  <data name="LocalAnalysis" xml:space="preserve"><value>Analyse locale</value></data>
-  <data name="LanguageLabel" xml:space="preserve"><value>Langue</value></data>
   <data name="LanguagePickerAutomation" xml:space="preserve"><value>Langue de l’interface</value></data>
   <data name="SettingsButton" xml:space="preserve"><value>⚙ Paramètres</value></data>
-  <data name="SettingsAutomation" xml:space="preserve"><value>Ouvrir les paramètres des services facultatifs</value></data>
+  <data name="SettingsAutomation" xml:space="preserve"><value>Ouvrir les paramètres</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>Paramètres WinSight</value></data>
   <data name="VtSettingsHeading" xml:space="preserve"><value>Réputation VirusTotal</value></data>
   <data name="VtSettingsDescription" xml:space="preserve"><value>Facultatif. WinSight envoie uniquement le hash SHA-256 d’un fichier existant notable à VirusTotal. Aucun fichier n’est téléversé. L’accès MCP n’active jamais ces requêtes.</value></data>
@@ -31,7 +29,6 @@
   <data name="VtDisabledEnvironment" xml:space="preserve"><value>Clé chiffrée supprimée. VirusTotal reste activé par WINSIGHT_VT_KEY ; supprimez cette variable pour le désactiver.</value></data>
   <data name="VtSettingsError" xml:space="preserve"><value>Le paramètre n’a pas pu être modifié : {0}</value></data>
   <data name="ChooseCheckTitle" xml:space="preserve"><value>Que voulez-vous vérifier ?</value></data>
-  <data name="ChooseCheckSubtitle" xml:space="preserve"><value>Choisissez une analyse. La vue d’ensemble est recommandée pour commencer.</value></data>
   <data name="ToolPickerAutomation" xml:space="preserve"><value>Type d’analyse</value></data>
   <data name="FlaggedOnly" xml:space="preserve"><value>Afficher seulement ce qui mérite attention</value></data>
   <data name="FlaggedOnlyTooltip" xml:space="preserve"><value>Masque les éléments normaux pour réduire le bruit.</value></data>
@@ -51,12 +48,11 @@
   <data name="StopAnalysis" xml:space="preserve"><value>Arrêter</value></data>
   <data name="StopAfterStep" xml:space="preserve"><value>Arrêter après cette étape</value></data>
   <data name="ProgressAutomation" xml:space="preserve"><value>Progression de l’analyse</value></data>
-  <data name="ReadySummary" xml:space="preserve"><value>Prêt. Sélectionnez une analyse puis cliquez sur Démarrer.</value></data>
+  <data name="ReadySummary" xml:space="preserve"><value>Prêt. Choisissez une analyse à gauche, puis démarrez-la.</value></data>
   <data name="RunThisAnalysis" xml:space="preserve"><value>Lancez « {0} » pour afficher ses propres résultats.</value></data>
   <data name="NoAnalysisForTool" xml:space="preserve"><value>Aucun résultat d’une autre catégorie n’est affiché ici. Lancez ce contrôle ou la vue d’ensemble.</value></data>
   <data name="NoOverviewResults" xml:space="preserve"><value>Lancez une fois la vue d’ensemble pour réutiliser ses résultats dans chaque catégorie incluse.</value></data>
   <data name="NotIncludedInOverview" xml:space="preserve"><value>Cette analyse spécialisée n’est pas incluse dans la vue d’ensemble. Lancez-la une fois pour afficher et conserver ses résultats.</value></data>
-  <data name="ReportPickerAutomation" xml:space="preserve"><value>Rapport affiché</value></data>
   <data name="ResultsAutomation" xml:space="preserve"><value>Résultats de sécurité</value></data>
   <data name="PriorityHeader" xml:space="preserve"><value>Priorité</value></data>
   <data name="ObservedItemHeader" xml:space="preserve"><value>Élément observé</value></data>
@@ -67,7 +63,6 @@
   <data name="CopyDetails" xml:space="preserve"><value>Copier les détails</value></data>
   <data name="ExportReport" xml:space="preserve"><value>Exporter…</value></data>
   <data name="ReadOnlyFooter" xml:space="preserve"><value>WinSight ne supprime ni ne bloque automatiquement ; les changements de pare-feu sont toujours votre choix explicite. VirusTotal est facultatif dans Paramètres.</value></data>
-  <data name="FirewallControlsTitle" xml:space="preserve"><value>Contrôles du pare-feu</value></data>
   <data name="FirewallControlsHint" xml:space="preserve"><value>Bloquez une app, ou sélectionnez une ligne de politique ci-dessous pour l'autoriser, la bloquer ou la retirer. Décochez « Afficher seulement ce qui mérite attention » pour voir toutes les politiques.</value></data>
   <data name="FirewallBlockApp" xml:space="preserve"><value>Bloquer une app…</value></data>
   <data name="FirewallAllowSelected" xml:space="preserve"><value>Autoriser</value></data>
@@ -336,8 +331,6 @@
   <data name="PersistenceVectorBrowserHelperObject" xml:space="preserve"><value>Browser Helper Object (BHO)</value></data>
   <data name="PersistenceVectorWindowsLoadRun" xml:space="preserve"><value>Valeur Windows Load/Run</value></data>
   <data name="PersistenceVectorPrintProvider" xml:space="preserve"><value>Fournisseur d'impression</value></data>
-  <data name="GuardianLiveTitle" xml:space="preserve"><value>Surveillance de la persistance en temps réel</value></data>
-  <data name="GuardianWatching" xml:space="preserve"><value>Surveillance des nouveaux éléments de démarrage…</value></data>
   <data name="AlertPendingDecisions" xml:space="preserve"><value>Décisions en attente ({0}). Fermez cette fenêtre pour voir l’alerte suivante.</value></data>
   <data name="GuardianBalloonTitle" xml:space="preserve"><value>Nouvel élément de démarrage</value></data>
   <data name="GuardianDetectedNotable" xml:space="preserve"><value>Un nouvel élément de démarrage a été ajouté et n'est pas de confiance (non signé, non approuvé ou fichier absent). À vérifier.</value></data>
@@ -368,7 +361,7 @@
   <data name="AvMicrophoneActivated" xml:space="preserve"><value>vient d'activer votre micro</value></data>
   <data name="AvWebcamInUse" xml:space="preserve"><value>utilise votre caméra</value></data>
   <data name="AvMicrophoneInUse" xml:space="preserve"><value>utilise votre micro</value></data>
-  <data name="RansomwareProtectionShort" xml:space="preserve"><value>Protection</value></data>
+  <data name="RansomwareProtectionShort" xml:space="preserve"><value>Anti-rançongiciel</value></data>
   <data name="RansomwareProtectionTooltip" xml:space="preserve"><value>Place des fichiers leurres visibles dans Documents, Bureau, Images, Téléchargements, Vidéos et Musique lorsque ces dossiers existent, puis vous alerte si l'un change. Rien n'est écrit avant l'activation et les leurres inchangés sont retirés à la désactivation ou à la fermeture de WinSight.</value></data>
   <data name="RansomwareBalloonTitle" xml:space="preserve"><value>Activité possible de rançongiciel</value></data>
   <data name="RansomwareCanaryTouched" xml:space="preserve"><value>Un fichier-appât protégé vient d'être modifié. Rien de légitime n'y touche : c'est le comportement d'un rançongiciel. Déconnectez ce PC du réseau et vérifiez ce qui s'exécute.</value></data>
@@ -402,7 +395,6 @@
   <data name="CfaDefenderNotRunningSignaturesOutOfDate" xml:space="preserve"><value>Microsoft Defender indique qu'il ne fonctionne pas. {0} est indiqué actif avec des signatures obsolètes. Mettez ce produit à jour ; la protection par l'Accès contrôlé aux dossiers n'est pas établie.</value></data>
   <data name="CfaDefenderNotRunningInconsistent" xml:space="preserve"><value>Les preuves d'exécution de Microsoft Defender et du Centre de sécurité Windows sont incohérentes. Aucune cause n'est déduite ; la protection par l'Accès contrôlé aux dossiers n'est pas établie.</value></data>
   <data name="CfaDefenderNotRunningNoOnAntivirus" xml:space="preserve"><value>Microsoft Defender indique qu'il ne fonctionne pas et le Centre de sécurité Windows n'indique aucun antivirus actif. La protection par l'Accès contrôlé aux dossiers n'est pas établie.</value></data>
-  <data name="ProtectionHealthSummary" xml:space="preserve"><value>Temps réel {0}/{1}</value></data>
   <data name="ProtectionHealthAutomation" xml:space="preserve"><value>État de la protection en temps réel</value></data>
   <data name="SignatureStateSignedTrusted" xml:space="preserve"><value>Signé et approuvé</value></data>
   <data name="SignatureStateSignedUntrusted" xml:space="preserve"><value>Signé, chaîne non approuvée</value></data>
@@ -798,4 +790,27 @@
   <data name="FirewallPromptGone" xml:space="preserve"><value>Rien n’a été modifié : le service pare-feu n’a plus cette question, ou a refusé la réponse.</value></data>
   <data name="FirewallTemporaryAllowRow" xml:space="preserve"><value>Autorisée jusqu’au redémarrage du service pare-feu</value></data>
   <data name="FirewallTemporaryBlockRow" xml:space="preserve"><value>Bloquée jusqu’au redémarrage du service pare-feu</value></data>
+  <data name="ToolGroupEssentials" xml:space="preserve"><value>L’essentiel</value></data>
+  <data name="ToolGroupPrograms" xml:space="preserve"><value>Programmes et démarrage</value></data>
+  <data name="ToolGroupPrivacy" xml:space="preserve"><value>Vie privée</value></data>
+  <data name="ToolGroupNetwork" xml:space="preserve"><value>Réseau et pare-feu</value></data>
+  <data name="ToolGroupWindows" xml:space="preserve"><value>Protection de Windows</value></data>
+  <data name="NavigationAttention" xml:space="preserve"><value>{0}, {1} à vérifier</value></data>
+  <data name="NavigationOpen" xml:space="preserve"><value>Liste des analyses</value></data>
+  <data name="FirewallFilteringTitle" xml:space="preserve"><value>Filtrage</value></data>
+  <data name="FirewallRulesTitle" xml:space="preserve"><value>Règles par application</value></data>
+  <data name="ProtectionHealthOff" xml:space="preserve"><value>Protection inactive</value></data>
+  <data name="ProtectionHealthActive" xml:space="preserve"><value>Protection active</value></data>
+  <data name="ProtectionHealthPartial" xml:space="preserve"><value>Protection partielle</value></data>
+  <data name="ProtectionHealthFailed" xml:space="preserve"><value>Protection en panne</value></data>
+  <data name="MonitorGuardian" xml:space="preserve"><value>Démarrage automatique (Guardian)</value></data>
+  <data name="MonitorCameraMic" xml:space="preserve"><value>Caméra et micro</value></data>
+  <data name="MonitorRansomware" xml:space="preserve"><value>Rançongiciel</value></data>
+  <data name="MonitorNetworkApps" xml:space="preserve"><value>Nouvelles applications réseau</value></data>
+  <data name="MonitorAttribution" xml:space="preserve"><value>Identification du programme</value></data>
+  <data name="MonitorLineOff" xml:space="preserve"><value>{0} : désactivé</value></data>
+  <data name="MonitorLineActive" xml:space="preserve"><value>{0} : actif - {1}/{2}</value></data>
+  <data name="MonitorLinePartial" xml:space="preserve"><value>{0} : partiel - {1}/{2}</value></data>
+  <data name="MonitorLinePartialLost" xml:space="preserve"><value>{0} : partiel - {1}/{2}, des événements ont été perdus</value></data>
+  <data name="MonitorLineFailed" xml:space="preserve"><value>{0} : EN PANNE - rien de surveillé sur {2}</value></data>
 </root>

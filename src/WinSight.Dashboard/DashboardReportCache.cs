@@ -78,6 +78,16 @@ internal sealed class DashboardReportCache
             : DashboardReportSelection.Unavailable;
     }
 
+    /// <summary>How many results of the last reading of a check deserve a look. The overview counts as none.</summary>
+    public int NotableCount(DashboardTool tool)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        var flagged = _reports.GetValueOrDefault(Key(tool.ReportName, flaggedOnly: true));
+        var full = _reports.GetValueOrDefault(Key(tool.ReportName, flaggedOnly: false));
+        var latest = flagged is null || (full is not null && full.CapturedAt > flagged.CapturedAt) ? full : flagged;
+        return latest?.Reports.Sum(report => report.NotableCount) ?? 0;
+    }
+
     private static (string Tool, bool FlaggedOnly) Key(string tool, bool flaggedOnly) =>
         (tool.ToUpperInvariant(), flaggedOnly);
 

@@ -14,7 +14,7 @@ namespace WinSight.Dashboard.Tests;
 public sealed class FirewallPromptWindowTests
 {
     private static readonly string[] Cultures = ["en", "fr", "es"];
-    private static readonly FirewallPrompt Prompt = new(
+    internal static readonly FirewallPrompt Prompt = new(
         Guid.NewGuid(), @"C:\apps\my_app.exe", "203.0.113.7:443", DateTimeOffset.UtcNow, 1);
 
     [Fact]
@@ -178,7 +178,7 @@ public sealed class FirewallPromptWindowTests
     private static FirewallPromptWindow Open(Func<FirewallAnswer, FirewallMutationResult> answer) =>
         new(Prompt, given => Task.FromResult(answer(given)));
 
-    private sealed class Client : IFirewallServiceClient
+    internal sealed class Client : IFirewallServiceClient
     {
         public List<FirewallCommandRequest> Requests { get; } = [];
         public bool RefuseRules { get; init; }

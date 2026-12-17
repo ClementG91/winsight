@@ -141,10 +141,10 @@ public sealed class RansomwareWindowTests
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
-    private static RansomwareSuspect Suspect(int pid) => new(
+    internal static RansomwareSuspect Suspect(int pid) => new(
         new ProcessIdentity(pid, pid, $@"C:\Temp\enc{pid}.exe", null), $"enc{pid}.exe", SuspectEvidence.HoldsTheFile);
 
-    private sealed class State(string root)
+    internal sealed class State(string root)
     {
         public FakeController Controller { get; } = new();
         public ActionJournal Journal { get; } = new(Path.Combine(root, "journal.jsonl"));
@@ -167,13 +167,13 @@ public sealed class RansomwareWindowTests
         }
     }
 
-    private sealed class FakeInspector(RansomwareSuspect[] suspects) : IProcessInspector
+    internal sealed class FakeInspector(RansomwareSuspect[] suspects) : IProcessInspector
     {
         public ProcessIdentity? Capture(int pid, bool hashImage = false) =>
             suspects.FirstOrDefault(s => s.Identity.Pid == pid)?.Identity;
     }
 
-    private sealed class FakeController : IProcessController
+    internal sealed class FakeController : IProcessController
     {
         public List<string> Calls { get; } = [];
         public ProcessControlOutcome Outcome { get; set; } = ProcessControlOutcome.Succeeded;

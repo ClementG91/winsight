@@ -5,16 +5,16 @@
         Title="{Binding [RansomwareWindowTitle], Source={x:Static local:LocalizationManager.Instance}}"
         Icon="Assets/winsight-logo.png" Width="620" SizeToContent="Height"
         MinWidth="560" ResizeMode="NoResize"
-        WindowStartupLocation="CenterScreen" Background="#F8FAFC"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBrush}"
         Topmost="True" ShowInTaskbar="True" ShowActivated="False">
     <StackPanel Margin="24">
-        <TextBlock x:Name="HeadingText" FontSize="20" FontWeight="SemiBold" Foreground="#991B1B" TextWrapping="Wrap" />
-        <TextBlock x:Name="FolderText" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="#0F172A" />
+        <TextBlock x:Name="HeadingText" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" TextWrapping="Wrap" />
+        <TextBlock x:Name="FolderText" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" />
 
         <StackPanel x:Name="SuspectsPanel" Margin="0,14,0,0">
             <TextBlock Text="{Binding [RansomwareSuspectsLabel], Source={x:Static local:LocalizationManager.Instance}}"
-                       FontWeight="SemiBold" Foreground="#475569" />
-            <ListBox x:Name="SuspectsList" Margin="0,6,0,0" MaxHeight="180" BorderBrush="#E2E8F0"
+                       FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" />
+            <ListBox x:Name="SuspectsList" Margin="0,6,0,0" MaxHeight="180" BorderBrush="{DynamicResource SurfaceEdgeBrush}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      SelectionChanged="SuspectsList_SelectionChanged"
                      AutomationProperties.Name="{Binding [RansomwareSuspectsLabel], Source={x:Static local:LocalizationManager.Instance}}">
@@ -29,11 +29,11 @@
             </ListBox>
         </StackPanel>
 
-        <TextBlock x:Name="HintText" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="#475569" />
+        <TextBlock x:Name="HintText" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" />
 
         <Border x:Name="StatusPanel" Margin="0,12,0,0" Padding="12,9" CornerRadius="8"
-                Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" Visibility="Collapsed">
-            <TextBlock x:Name="StatusText" Foreground="#1E3A8A" FontWeight="SemiBold" TextWrapping="Wrap"
+                Background="{DynamicResource NoticeBrush}" BorderBrush="{DynamicResource NoticeEdgeBrush}" BorderThickness="1" Visibility="Collapsed">
+            <TextBlock x:Name="StatusText" Foreground="{DynamicResource NoticeTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap"
                        AutomationProperties.LiveSetting="Assertive" />
         </Border>
 
@@ -48,7 +48,7 @@
                     Content="{Binding [RansomwareTerminate], Source={x:Static local:LocalizationManager.Instance}}" />
         </UniformGrid>
 
-        <TextBlock x:Name="MoreText" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="#92400E" Visibility="Collapsed"
+        <TextBlock x:Name="MoreText" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}" Visibility="Collapsed"
                    AutomationProperties.LiveSetting="Polite" />
     </StackPanel>
 </Window>
