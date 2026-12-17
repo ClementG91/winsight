@@ -389,6 +389,37 @@ public sealed class QualificationHarnessContractTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The decoys are measured in a synchronised folder: no alert and no download when they are
+    /// synchronised, and a window when one is really changed there.
+    /// </summary>
+    /// <remarks>
+    /// The silence alone would also pass with a watcher that sees nothing in that folder, so the change
+    /// must come after it and in the same folder.
+    /// </remarks>
+    [Fact]
+    public void TheCloudDecoyGateProvesItsSilenceWithARealChange()
+    {
+        var gate = Code(Path.Combine(Harness, "guest", "qualify.ps1"));
+        gate = gate[gate.IndexOf("Invoke-Gate '48-cloud-decoys'", StringComparison.Ordinal)..];
+        gate = gate[..gate.IndexOf("\nInvoke-Gate ", StringComparison.Ordinal)];
+
+        var quiet = gate.IndexOf("throw 'Synchronising the decoys opened the ransomware window.'", StringComparison.Ordinal);
+        var change = gate.IndexOf("Start-Unelevated $probe \"touch", StringComparison.Ordinal);
+        var noticed = gate.IndexOf("throw 'A synchronised decoy was changed and no window opened.'", StringComparison.Ordinal);
+        Assert.True(quiet > 0 && change > quiet && noticed > change, $"{quiet}, {change}, {noticed}");
+        Assert.Contains(
+            "[int]$measured.fetchRequestsByWinSight -ne 0 -or [int]$measured.fetchRequestsUnattributed -ne 0",
+            gate,
+            StringComparison.Ordinal);
+
+        // The folder belongs to the user: whatever happens, it stops being a sync root.
+        var probe = Code(Path.Combine(Harness, "..", "..", "Measure-CloudFilesAccess.ps1"));
+        var provider = Block(probe, probe.IndexOf("function Invoke-DecoyProvider", StringComparison.Ordinal));
+        var cleanup = provider[provider.LastIndexOf("finally {", StringComparison.Ordinal)..];
+        Assert.Contains("CfUnregisterSyncRoot($Folder)", cleanup, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The files people read while a campaign runs are written with read sharing and retried: the
     /// runner's log, status and processed list, and the host operations log.
     /// </summary>

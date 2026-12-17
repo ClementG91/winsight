@@ -2713,6 +2713,92 @@ Invoke-Gate '46-ask-restart' {
     finally { Stop-Ask }
 }
 
+# OneDrive keeps Documents, Desktop and Pictures on most computers, so it also synchronises the decoys.
+# Synchronising one, or freeing its space, is not an attack: neither may raise an alert nor download a
+# file. A decoy really changed in the same folder must still raise one, or the silence proves nothing.
+Invoke-Gate '48-cloud-decoys' {
+    $folder = [Environment]::GetFolderPath('MyVideos')
+    $exchange = Join-Path $env:TEMP 'winsight-cloud-decoys'
+    $counter = Join-Path $exchange 'count.txt'
+    $touched = Join-Path $exchange 'touch-stop'
+    $evidenceFile = Join-Path $Evidence 'cloud-decoys.json'
+    $journal = Join-Path $env:LOCALAPPDATA 'WinSight\alerts.log'
+    function Get-RansomwareAlerts { @(Get-Content -LiteralPath $journal -ErrorAction SilentlyContinue | Where-Object { $_ -match '\bRansomware\b' }) }
+    function Wait-Provider([string]$Name) {
+        $deadline = (Get-Date).AddMinutes(3)
+        while (-not (Test-Path -LiteralPath (Join-Path $exchange $Name))) {
+            if ($provider.HasExited -or (Get-Date) -gt $deadline) { throw "The sync root never reported '$Name': $(Tail 'cloud-decoys.txt' 15)" }
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    Remove-Item -LiteralPath $exchange -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Path $exchange | Out-Null
+    $probe = New-Probe 'decoy-probe.exe'
+    $decoys = @()
+    $provider = $null
+    $dashboard = $null
+    try {
+        $tool = Join-Path $Source 'scripts\Measure-CloudFilesAccess.ps1'
+        Assert-CandidateFiles
+        $provider = Start-Process -FilePath $NativePowerShell -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $Evidence 'cloud-decoys-output.txt') -RedirectStandardError (Join-Path $Evidence 'cloud-decoys.txt') `
+            -ArgumentList "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$tool`" -DecoyFolder `"$folder`" -ExchangeFolder `"$exchange`" -EvidencePath `"$evidenceFile`""
+        $null = $provider.Handle
+        Wait-Provider 'ready'
+
+        $before = @(Get-ChildItem -LiteralPath $folder -File | ForEach-Object Name)
+        $dashboard = Start-AskDashboard
+        Set-UiToggle (Find-ProcessElement $dashboard.Id 'RansomwareProtection') $true
+        $deadline = (Get-Date).AddSeconds(90)
+        do {
+            Start-Sleep -Seconds 2
+            $decoys = @(Get-ChildItem -LiteralPath $folder -File | Where-Object { $_.Name -notin $before -and $_.Extension -in '.xlsx', '.docx' })
+        } while ($decoys.Count -lt 3 -and (Get-Date) -lt $deadline)
+        if ($decoys.Count -lt 3) { throw "Only $($decoys.Count) decoys were planted in the synchronised folder." }
+        Start-Sleep -Seconds 10
+        $alerts = (Get-RansomwareAlerts).Count
+
+        $cloudOnly, $synced = $decoys[0].FullName, @($decoys | Select-Object -Skip 1 | ForEach-Object FullName)
+        @{ synced = $synced; cloudOnly = @($cloudOnly) } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $exchange 'request.tmp') -Encoding UTF8
+        Rename-Item -LiteralPath (Join-Path $exchange 'request.tmp') -NewName 'convert.json'
+        Wait-Provider 'converted'
+        if (Find-ProcessWindowWith $dashboard.Id 'SuspectsList' 60) { throw 'Synchronising the decoys opened the ransomware window.' }
+        $raised = @(Get-RansomwareAlerts | Select-Object -Skip $alerts)
+        if ($raised.Count) { throw "Synchronising the decoys raised: $($raised -join ' | ')" }
+
+        $writer = Start-Unelevated $probe "touch `"$($synced[0])`" `"$counter`" `"$touched`""
+        $null = $writer.Handle
+        if (-not (Find-ProcessWindowWith $dashboard.Id 'SuspectsList' 90)) { throw 'A synchronised decoy was changed and no window opened.' }
+        New-Item -ItemType File -Path $touched | Out-Null
+
+        Set-UiToggle (Find-ProcessElement $dashboard.Id 'RansomwareProtection' 5) $false
+        $deadline = (Get-Date).AddSeconds(30)
+        while ((Test-Path -LiteralPath $synced[1]) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+        if (Test-Path -LiteralPath $synced[1]) { throw 'An unchanged synchronised decoy was left behind.' }
+        $kept = Test-Path -LiteralPath $cloudOnly
+
+        New-Item -ItemType File -Path (Join-Path $exchange 'stop') | Out-Null
+        if (-not $provider.WaitForExit(60000) -or $provider.ExitCode -ne 0) { throw "The sync root did not end cleanly: $(Tail 'cloud-decoys.txt' 15)" }
+        $measured = Get-Content -LiteralPath $evidenceFile -Raw | ConvertFrom-Json
+        if ([int]$measured.fetchRequestsByWinSight -ne 0 -or [int]$measured.fetchRequestsUnattributed -ne 0) {
+            throw "A decoy was downloaded: $($measured.fetchRequesters | ConvertTo-Json -Compress)"
+        }
+        "synchronising 2 decoys and freeing the space of a third: no alert, no download; a changed one raised the window; the unchanged one was removed; the cloud-only one was $(if ($kept) { 'kept, unread' } else { 'removed' })"
+    }
+    finally {
+        foreach ($marker in $touched, (Join-Path $exchange 'stop')) { New-Item -ItemType File -Path $marker -Force | Out-Null }
+        if ($dashboard -and -not $dashboard.HasExited) {
+            try { Set-UiToggle (Find-ProcessElement $dashboard.Id 'RansomwareProtection' 5) $false; Start-Sleep -Seconds 5 } catch { "protection not turned off: $($_.Exception.Message)" }
+        }
+        Stop-Dashboards
+        Get-Process -Name 'decoy-probe' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        # Left to end by itself first: only it can turn the folder back into an ordinary one.
+        if ($provider -and -not $provider.WaitForExit(30000)) { $provider.Kill() }
+        # The decoys this gate changed are no longer WinSight's to remove.
+        $decoys | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+        Remove-Item -LiteralPath $exchange -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 Invoke-Gate '99-residue' {
     & $ScExe query WinSightFirewall *> $null
     if ($LASTEXITCODE -ne 1060) { throw "Service still registered (sc exit $LASTEXITCODE)." }
