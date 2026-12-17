@@ -16,8 +16,20 @@
 - **Start with Windows**, off by default, in the dashboard settings. WinSight then starts in the notification
   area, without a window.
 
+### Changed
+
+- **A simpler dashboard.** The 23 checks are in five groups: Essentials, Programs and startup, Privacy, Network
+  and firewall, and Windows protection. A number shows where something needs attention. Buttons that do not
+  apply to the selected result are hidden.
+- **The dashboard fits small windows and large text.** Nothing is cut or overlaps down to 660 x 440. In a narrow
+  window, the list of checks opens from a button.
+- **The language is now in Settings**, next to starting with Windows and the VirusTotal key.
+- The state of the real-time protections, the startup item in a Guardian alert and the ransomware notification
+  are now translated. Every dialog follows the high contrast theme of Windows.
+
 ### Fixed
 
+- A long list, such as loaded modules, no longer pushes the actions for the selected result out of view.
 - **A camera that was removed could stay "in use".** When a camera disappeared while an app streamed from it,
   `av --watch` and the dashboard kept showing that use, often until the app was closed. WinSight now asks
   Windows whether the camera still exists.

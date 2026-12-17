@@ -67,6 +67,9 @@ published MCP tool remains read-only and non-destructive.
 - Write repository documentation in English. Product translations belong only in localization
   resources and installer language files; do not embed localized UI labels in documentation.
 - Add tests: pure logic as unit tests, real-system behavior as integration tests.
+- A page or window of the dashboard belongs in the layout tests (`DashboardWindowTests`, `DialogLayoutTests`). They
+  check every language at several sizes for cut or overlapping text. Set `WINSIGHT_LAYOUT_PICTURES` to a folder to
+  also get the pictures; the two in the README come from `PublishedPictureTests`.
 - Native interop stays behind an interface with a managed fallback where practical.
 - Architecture-specific code needs native x64 and Arm64 coverage or a documented,
   fail-closed reason why it cannot run on one of them.

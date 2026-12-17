@@ -57,11 +57,10 @@ traffic at the kernel filtering layer.
   <img src="assets/screenshots/persistence.webp" width="800" alt="WinSight dashboard listing Windows startup entries with their file path and signature verdict" />
 </p>
 <p align="center">
-  <img src="assets/screenshots/outbound-firewall.webp" width="800" alt="WinSight outbound firewall screen reporting that the service is unavailable" />
+  <img src="assets/screenshots/outbound-firewall.webp" width="800" alt="WinSight outbound firewall page with its filtering buttons and two blocked applications" />
 </p>
 
-<p align="center"><sub>Real scans from a development build after v0.14.2, with real-time monitors off. The startup list
-hides third-party and personal entries; its totals count the whole scan. Setup does not install the
+<p align="center"><sub>Version 0.18.0 with example data and the real-time monitors off. Setup does not install the
 firewall service. More, in English, French and Spanish: <a href="https://winsight.edeveloppe.com/">winsight.edeveloppe.com</a>.</sub></p>
 
 ---
@@ -98,8 +97,8 @@ Full detection inventory: [`docs/DETECTIONS.md`](docs/DETECTIONS.md). Tool-by-to
 
 ## Three ways to use it
 
-- **Dashboard** - a WPF desktop and tray application, in **English, French and Spanish**. Every check
-  explains what it observes and what an alert means.
+- **Dashboard** - a WPF desktop and tray application, in **English, French and Spanish**. The
+  checks are in five groups. Each explains what it observes and what an alert means.
 - **Command line** - 34 verbs, with `--flagged` and `--json`. Exits non-zero when anything is
   notable, so it drops straight into a scheduled task. `--json` emits a versioned envelope -
   `{ "schemaVersion": 1, "generatedAt": ..., "reports": [...] }` - so a stored report says when it
