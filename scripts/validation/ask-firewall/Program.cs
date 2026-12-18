@@ -120,6 +120,10 @@ namespace WinSight.AskFirewall
             var shipped = AskPlan.ShippedBlock(application);
             Check(!shipped.Permit && !shipped.Weight.HasValue && shipped.NoneOfFlags == 0 && shipped.AnyFlag == 0, "shipped shape");
 
+            var synthetic = WfpSession.ReadSynthetic(TimeSpan.FromSeconds(1), 7, 20001);
+            Check(synthetic != null && synthetic.FilterId == 7 && synthetic.RemotePort == 20001, "drop event fields");
+            Check(synthetic.DeliveryMilliseconds >= 900 && synthetic.DeliveryMilliseconds < 3000, "delivery read from the time Windows gave the block");
+
             Check(Measurements.Percentile95(Enumerable.Range(1, 100).Select(i => (double)i).ToList()) == 95, "95th percentile");
             Check(Measurements.Percentile95(new List<double>()) == null, "empty percentile");
             Check(Verdict(new List<Measurement> { With("PASS"), With("NOTED") }) == "PASS", "passing verdict");

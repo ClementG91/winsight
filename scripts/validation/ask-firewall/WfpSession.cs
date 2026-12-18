@@ -63,6 +63,8 @@ namespace WinSight.AskFirewall
     internal sealed class DropEvent
     {
         internal long Timestamp;
+        /// <summary>From the block, as Windows dated it, to this callback.</summary>
+        internal double DeliveryMilliseconds;
         internal ulong FilterId;
         internal ushort RemotePort;
         internal byte[] ApplicationId;
@@ -200,12 +202,17 @@ namespace WinSight.AskFirewall
         // Offsets checked against the Windows SDK 10.0.26100 headers (64-bit).
         internal static DropEvent Read(IntPtr native)
         {
+            // First: the delay to measure ends when Windows calls back, not after the event is read.
+            long received;
+            Native.GetSystemTimePreciseAsFileTime(out received);
             if (Marshal.ReadInt32(native, 104) != EventTypeClassifyDrop) { return null; }
             var details = Marshal.ReadIntPtr(native, 112);
             if (details == IntPtr.Zero) { return null; }
             var drop = new DropEvent
             {
                 Timestamp = System.Diagnostics.Stopwatch.GetTimestamp(),
+                // The header starts with the time Windows dated the block (FILETIME, UTC).
+                DeliveryMilliseconds = Math.Round((received - Marshal.ReadInt64(native, 0)) / 10000.0, 1),
                 FilterId = (ulong)Marshal.ReadInt64(details, 0),
                 RemotePort = (ushort)Marshal.ReadInt16(native, 54),
             };
@@ -216,6 +223,28 @@ namespace WinSight.AskFirewall
                 Marshal.Copy(data, drop.ApplicationId, 0, drop.ApplicationId.Length);
             }
             return drop;
+        }
+
+        /// <summary>A drop event as Windows lays it out, dated <paramref name="age"/> ago, read back.</summary>
+        internal static DropEvent ReadSynthetic(TimeSpan age, ulong filterId, ushort remotePort)
+        {
+            var native = Marshal.AllocHGlobal(128);
+            var details = Marshal.AllocHGlobal(16);
+            try
+            {
+                for (var offset = 0; offset < 128; offset += 8) { Marshal.WriteInt64(native, offset, 0); }
+                Marshal.WriteInt64(details, 0, (long)filterId);
+                Marshal.WriteInt64(native, 0, DateTime.UtcNow.ToFileTimeUtc() - age.Ticks);
+                Marshal.WriteInt16(native, 54, (short)remotePort);
+                Marshal.WriteInt32(native, 104, EventTypeClassifyDrop);
+                Marshal.WriteIntPtr(native, 112, details);
+                return Read(native);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(details);
+                Marshal.FreeHGlobal(native);
+            }
         }
 
         internal static void AssertLayouts()
@@ -377,6 +406,7 @@ namespace WinSight.AskFirewall
             [UnmanagedFunctionPointer(CallingConvention.StdCall)]
             internal delegate void NetEventCallback(IntPtr context, IntPtr netEvent);
 
+            [DllImport("kernel32.dll")] internal static extern void GetSystemTimePreciseAsFileTime(out long time);
             [DllImport("fwpuclnt.dll", CharSet = CharSet.Unicode)]
             internal static extern uint FwpmEngineOpen0(string server, uint authentication, IntPtr identity, ref Session session, out IntPtr engine);
             [DllImport("fwpuclnt.dll")] internal static extern uint FwpmEngineClose0(IntPtr engine);

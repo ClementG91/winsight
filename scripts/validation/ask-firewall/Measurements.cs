@@ -129,6 +129,7 @@ namespace WinSight.AskFirewall
             var seen = new Dictionary<ushort, DropEvent>();
             var latencies = new List<double>();
             var refusals = new List<double>();
+            var deliveries = new List<double>();
             var refused = 0;
             using (var firewall = OpenFirewall())
             using (var probe = new ProbeClient(_settings.Target))
@@ -156,6 +157,7 @@ namespace WinSight.AskFirewall
                     var drop = WaitFor(seen, port, _settings.Rehearsal ? 0 : 5000);
                     if (drop == null) { continue; }
                     latencies.Add(Milliseconds(drop.Timestamp - answer.Start));
+                    deliveries.Add(drop.DeliveryMilliseconds);
                     if (answer.Code == Probe.Blocked && drop.FilterId == expected) { result.passed++; }
                 }
                 // Negative control: an allowed application must not be reported as blocked.
@@ -172,6 +174,9 @@ namespace WinSight.AskFirewall
             // Where the delay comes from: the refusal the application sees, or the report of it.
             result.details["minimumMilliseconds"] = latencies.Count == 0 ? (double?)null : latencies.Min();
             result.details["refusalP95Milliseconds"] = Percentile95(refusals);
+            // Split of the delay: from the block, as Windows dated it, to the report of it.
+            result.details["deliveryP95Milliseconds"] = Percentile95(deliveries);
+            result.details["deliveryMinimumMilliseconds"] = deliveries.Count == 0 ? (double?)null : deliveries.Min();
             if (!p95.HasValue || p95.Value >= 1000) { result.status = "FAIL"; }
         }
 
