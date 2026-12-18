@@ -64,8 +64,8 @@ try {
         $code = $LASTEXITCODE
     }
     else {
-        # Task Scheduler refuses a privilege list for SYSTEM ("unexpected node Privilege"): the program
-        # removes every privilege the firewall service does not have from its own token, then checks.
+        # Task Scheduler refuses a privilege list for SYSTEM ("unexpected node Privilege"): the thread
+        # that drives the filtering engine drops every privilege the firewall service lacks, then checks.
         $principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
         $console = Join-Path $work 'console.txt'
         # cmd keeps the program's own messages; its exit code is the program's.

@@ -56,6 +56,7 @@ namespace WinSight.AskFirewall
         private static int Hold(bool rehearsal)
         {
             var settings = new Settings { Target = Process.GetCurrentProcess().MainModule.FileName, Rehearsal = rehearsal };
+            if (!rehearsal) { ServiceToken.ActAs(ServicePrivileges); }
             var measurements = new Measurements(settings);
             using (var firewall = measurements.OpenFirewall())
             {
@@ -69,8 +70,8 @@ namespace WinSight.AskFirewall
 
         private static int Measure(Settings settings, string output)
         {
-            if (!settings.Rehearsal) { ServiceToken.KeepOnly(ServicePrivileges); }
-            var privileges = Privileges();
+            if (!settings.Rehearsal) { ServiceToken.ActAs(ServicePrivileges); }
+            var privileges = ServiceToken.Privileges();
             var isSystem = WindowsIdentity.GetCurrent().IsSystem;
             if (!settings.Rehearsal && (!isSystem || !privileges.SequenceEqual(ServicePrivileges)))
             {
@@ -99,20 +100,6 @@ namespace WinSight.AskFirewall
         {
             if (results.Any(r => r.status == "FAIL")) { return "FAIL"; }
             return results.All(r => r.status == "PASS" || r.status == "NOTED") ? "PASS" : "NOT_RUN";
-        }
-
-        private static string[] Privileges()
-        {
-            using (var process = Child.Start(Path.Combine(Environment.SystemDirectory, "whoami.exe"), "/priv /fo csv /nh"))
-            {
-                var output = process.StandardOutput.ReadToEnd();
-                process.WaitForExit();
-                return output.Split('\n')
-                    .Select(l => l.Split(',')[0].Trim().Trim('"'))
-                    .Where(n => n.StartsWith("Se", StringComparison.Ordinal))
-                    .OrderBy(n => n, StringComparer.Ordinal)
-                    .ToArray();
-            }
         }
 
         /// <summary>Everything that can be checked without opening the filtering engine.</summary>
@@ -145,9 +132,9 @@ namespace WinSight.AskFirewall
                 try { new WfpSession().Dispose(); } catch (InvalidOperationException) { refused = true; }
                 Check(refused, "refusal outside a Hyper-V guest");
             }
-            // Safe anywhere: only this process loses privileges, and only until it ends.
-            ServiceToken.KeepOnly(ServicePrivileges);
-            var kept = Privileges();
+            // Safe anywhere: only this thread loses privileges, and only until the process ends.
+            ServiceToken.ActAs(ServicePrivileges);
+            var kept = ServiceToken.Privileges();
             Check(kept.All(p => ServicePrivileges.Contains(p)), "only the service's privileges are kept");
             Console.WriteLine("privileges kept: " + string.Join(", ", kept));
             Console.WriteLine("selftest PASS");

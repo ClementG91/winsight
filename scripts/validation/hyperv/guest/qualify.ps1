@@ -2334,16 +2334,21 @@ Invoke-Gate '41-ransomware-decision' {
         Start-Sleep -Seconds 60
         if (-not (Test-Counting $counter)) { throw 'The program stopped without a click.' }
 
+        # A click through UI Automation is only queued: each answer is read from the window first,
+        # so a refusal is told apart from a slow answer, then the program itself is checked.
         $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         Invoke-UiButton $window 'SuspendButton'
-        Start-Sleep -Seconds 2
-        if (Test-Counting $counter) { throw 'Suspend did not stop the program.' }
+        $said = Wait-UiText $window 'StatusText' '\S' 30
+        if ($said -notmatch 'is suspended') { throw "Suspend was not applied: $said" }
+        if (Test-Counting $counter) { throw "Suspend did not stop the program ($said)" }
         if (-not (Test-Counting $other)) { throw 'Another program was suspended too.' }
         Invoke-UiButton $window 'ResumeButton'
-        Start-Sleep -Seconds 2
-        if (-not (Test-Counting $counter)) { throw 'Resume did not restart the program.' }
+        $said = Wait-UiText $window 'StatusText' '^(?!.*is suspended)\S' 30
+        if ($said -notmatch 'running again') { throw "Resume was not applied: $said" }
+        if (-not (Test-Counting $counter)) { throw "Resume did not restart the program ($said)" }
         Invoke-UiButton $window 'SuspendButton'
-        Start-Sleep -Seconds 2
+        $said = Wait-UiText $window 'StatusText' '^(?!.*running again)\S' 30
+        if ($said -notmatch 'is suspended') { throw "The second suspend was not applied: $said" }
         Invoke-UiButton $window 'TerminateButton'
         Confirm-Dialog $dashboard.Id
         if (-not $encryptor.WaitForExit(20000)) { throw 'End did not end the program.' }

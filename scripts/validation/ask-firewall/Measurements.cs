@@ -128,6 +128,7 @@ namespace WinSight.AskFirewall
         {
             var seen = new Dictionary<ushort, DropEvent>();
             var latencies = new List<double>();
+            var refusals = new List<double>();
             var refused = 0;
             using (var firewall = OpenFirewall())
             using (var probe = new ProbeClient(_settings.Target))
@@ -151,7 +152,7 @@ namespace WinSight.AskFirewall
                 {
                     var port = (ushort)(20000 + round);
                     var answer = probe.Ask("connect " + Unroutable + " " + port + " 1000");
-                    if (answer.Code == Probe.Blocked) { refused++; }
+                    if (answer.Code == Probe.Blocked) { refused++; refusals.Add(Milliseconds(answer.End - answer.Start)); }
                     var drop = WaitFor(seen, port, _settings.Rehearsal ? 0 : 5000);
                     if (drop == null) { continue; }
                     latencies.Add(Milliseconds(drop.Timestamp - answer.Start));
@@ -168,6 +169,9 @@ namespace WinSight.AskFirewall
             result.details["refused"] = refused;
             result.details["p95Milliseconds"] = p95;
             result.details["maximumMilliseconds"] = Maximum(latencies);
+            // Where the delay comes from: the refusal the application sees, or the report of it.
+            result.details["minimumMilliseconds"] = latencies.Count == 0 ? (double?)null : latencies.Min();
+            result.details["refusalP95Milliseconds"] = Percentile95(refusals);
             if (!p95.HasValue || p95.Value >= 1000) { result.status = "FAIL"; }
         }
 

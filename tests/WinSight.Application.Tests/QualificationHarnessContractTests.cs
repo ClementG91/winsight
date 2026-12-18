@@ -454,6 +454,29 @@ public sealed class QualificationHarnessContractTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The ransomware decision gate judges each button by the answer the window shows, then by the
+    /// program: a click through UI Automation is only queued, and a fixed pause cannot tell a refusal
+    /// from a slow answer (VM gate 41 said only "did not stop").
+    /// </summary>
+    [Fact]
+    public void TheRansomwareDecisionGateReadsTheWindowsAnswerBeforeCounting()
+    {
+        var gate = Code(Path.Combine(Harness, "guest", "qualify.ps1"));
+        gate = gate[gate.IndexOf("Invoke-Gate '41-ransomware-decision'", StringComparison.Ordinal)..];
+        gate = gate[..gate.IndexOf("\nInvoke-Gate ", StringComparison.Ordinal)];
+        foreach (var button in new[] { "'SuspendButton'", "'ResumeButton'" })
+        {
+            for (var at = gate.IndexOf(button, StringComparison.Ordinal); at >= 0;
+                 at = gate.IndexOf(button, at + 1, StringComparison.Ordinal))
+            {
+                var next = gate[at..];
+                next = next[..next.IndexOf('\n', next.IndexOf('\n') + 1)];
+                Assert.Contains("Wait-UiText $window 'StatusText'", next, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    /// <summary>
     /// The files people read while a campaign runs are written with read sharing and retried: the
     /// runner's log, status and processed list, and the host operations log.
     /// </summary>

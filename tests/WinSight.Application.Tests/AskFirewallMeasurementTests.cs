@@ -31,7 +31,7 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
             $script=[IO.Path]::GetFullPath([IO.Path]::Combine($env:WINSIGHT_LIFECYCLE_HARNESS,'..','..','Measure-AskFirewall.ps1'))
             $output=& $script -SelfTest
             if ($LASTEXITCODE -ne 0 -or $output -cnotcontains 'selftest PASS') {throw "ASSERT: self-test exit $LASTEXITCODE $output"}
-            # The self-test drops its own extra privileges like the measurement does: only the
+            # The self-test drops its thread's extra privileges like the measurement does: only the
             # service's remain, whatever this account had.
             $kept=@($output | Where-Object {$_ -clike 'privileges kept:*'})
             if ($kept.Count -ne 1) {throw "ASSERT: no privilege drop reported: $output"}
@@ -42,7 +42,10 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
 
     /// <summary>
     /// Task Scheduler refuses a privilege list for a task that runs as SYSTEM (measured: "unexpected
-    /// node Privilege"), so gate 37 never started. The program drops the extra privileges itself.
+    /// node Privilege"), so gate 37 never started. The thread that drives the filtering engine drops
+    /// the extra privileges itself, in the measurement and in the armed child: the Windows tools the
+    /// measurement starts keep the task's rights (gate 37 then found time "already failing": access
+    /// denied to a tool that had inherited the reduced rights).
     /// </summary>
     [Fact]
     public void TheMeasurementTaskAsksTaskSchedulerOnlyForWhatItAccepts()
@@ -53,8 +56,13 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
         Assert.DoesNotContain("-RequiredPrivilege", script, StringComparison.Ordinal);
         var program = File.ReadAllText(Path.Combine(root, "scripts", "validation", "ask-firewall", "Program.cs"));
         var measure = program[program.IndexOf("private static int Measure(", StringComparison.Ordinal)..];
-        var drop = measure.IndexOf("ServiceToken.KeepOnly(ServicePrivileges)", StringComparison.Ordinal);
-        var check = measure.IndexOf("var privileges = Privileges();", StringComparison.Ordinal);
+        var drop = measure.IndexOf("ServiceToken.ActAs(ServicePrivileges)", StringComparison.Ordinal);
+        var check = measure.IndexOf("var privileges = ServiceToken.Privileges();", StringComparison.Ordinal);
         Assert.True(drop > 0 && drop < check, $"{drop}, {check}");
+        var hold = program[program.IndexOf("private static int Hold(", StringComparison.Ordinal)..];
+        Assert.True(hold.IndexOf("ServiceToken.ActAs(ServicePrivileges)", StringComparison.Ordinal)
+            is > 0 and var act && act < hold.IndexOf("firewall.Add(", StringComparison.Ordinal));
+        Assert.DoesNotContain("KeepOnly", program, StringComparison.Ordinal);
+        Assert.DoesNotContain("whoami", program, StringComparison.Ordinal);
     }
 }
