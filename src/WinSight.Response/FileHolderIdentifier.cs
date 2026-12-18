@@ -65,9 +65,10 @@ public sealed class FileHolderIdentifier
                 refusedProtected = true;
                 continue;
             }
-            var appName = string.IsNullOrEmpty(holder.AppName)
+            // The Restart Manager names some programs " ", console ones among them.
+            var appName = string.IsNullOrWhiteSpace(holder.AppName)
                 ? Path.GetFileName(identity.ImagePath)
-                : holder.AppName;
+                : holder.AppName.Trim();
             candidates.Add(new FileHolderCandidate(identity, appName));
         }
 

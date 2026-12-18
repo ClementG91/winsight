@@ -50,6 +50,8 @@
   services under a new name each time, such as `cbdhsvc_a2ba2`, and each copy passed for a new service, also in
   `changes` and `diff`. A copy that differs in any way from what Windows writes is still announced. A reference
   or report saved by an earlier version can still show them once.
+- **The ransomware window could show a program without its name**, as "(pid 8176) is suspended". Windows
+  gives some programs, console ones among them, a blank name; WinSight now names them by their file.
 
 ### Security
 
