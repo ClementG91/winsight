@@ -32,8 +32,9 @@ public sealed class RansomwareDecisionTests : IDisposable
         new(pid, start ?? Started, image, "AB");
 
     private static RansomwareSuspectFinder Finder(
-        FakeLocks locks, FakeProcesses processes, Func<string?, DateTimeOffset, WriteObservation?>? attribute = null) =>
-        new(locks, processes, attribute, TimeSpan.FromMilliseconds(60));
+        FakeLocks locks, FakeProcesses processes, Func<string?, DateTimeOffset, WriteObservation?>? attribute = null,
+        TimeSpan? duration = null) =>
+        new(locks, processes, attribute, duration ?? TimeSpan.FromMilliseconds(60));
 
     [Fact]
     public void TheHolderOfTheDecoyIsTheObviousSuspect()
@@ -75,7 +76,11 @@ public sealed class RansomwareDecisionTests : IDisposable
         // As measured: the first questions come too late or too early, a later one lands.
         var locks = new FakeLocks { ["report.docx"] = [100], AppearsAfter = 4 };
 
-        Assert.Single(Finder(locks, new() { [100] = Identity(100) }).Find(Decoy, Now).Suspects);
+        // Three rounds, two 15 ms pauses: 60 ms left no room on a loaded machine (seen failing
+        // while the whole suite ran). The window is not what this checks.
+        var search = Finder(locks, new() { [100] = Identity(100) }, duration: TimeSpan.FromMilliseconds(500));
+
+        Assert.Single(search.Find(Decoy, Now).Suspects);
     }
 
     [Fact]
