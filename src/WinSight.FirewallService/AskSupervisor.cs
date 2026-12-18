@@ -11,14 +11,16 @@ namespace WinSight.FirewallService;
 /// <summary>
 /// Keeps Ask honest, once a second: unknown applications are blocked only while Windows reports the
 /// blocks, a dashboard can show them, and the filters are the ones WinSight installed. Anything
-/// else lets them pass again. It also turns reported blocks into prompts.
+/// else lets them pass again. It also turns reported blocks into prompts as soon as they arrive.
 /// </summary>
 public sealed partial class AskSupervisor : BackgroundService
 {
     internal const int QueueCapacity = 256;
     private const int ProofEveryTicks = 10;
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan PromptSpacing = TimeSpan.FromMilliseconds(100);
 
+    private readonly TimeSpan _tick;
     private readonly EnforcementCoordinator _coordinator;
     private readonly AskMonitor _monitor;
     private readonly ILogger<AskSupervisor> _logger;
@@ -43,8 +45,10 @@ public sealed partial class AskSupervisor : BackgroundService
         AskMonitor monitor,
         ILogger<AskSupervisor> logger,
         Func<Action<BlockedConnection>, IBlockedConnectionSource> subscribe,
-        Func<IReadOnlyDictionary<string, string>> volumes)
+        Func<IReadOnlyDictionary<string, string>> volumes,
+        TimeSpan? tick = null)
     {
+        _tick = tick ?? Tick;
         _coordinator = coordinator ?? throw new ArgumentNullException(nameof(coordinator));
         _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -54,12 +58,37 @@ public sealed partial class AskSupervisor : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Tick);
+        using var timer = new PeriodicTimer(_tick);
         try
         {
-            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            // Windows already takes about a second to report a block: a question waits for it, not
+            // for the next safety check as well.
+            var tick = timer.WaitForNextTickAsync(stoppingToken).AsTask();
+            // No token: the wait never fails, so nothing is left unobserved at shutdown.
+            var queued = _blocked.Reader.WaitToReadAsync(CancellationToken.None).AsTask();
+            while (true)
             {
-                await StepAsync(stoppingToken).ConfigureAwait(false);
+                await Task.WhenAny(tick, queued).ConfigureAwait(false);
+                if (tick.IsCompleted)
+                {
+                    if (!await tick.ConfigureAwait(false))
+                    {
+                        break;
+                    }
+                    await StepAsync(stoppingToken).ConfigureAwait(false);
+                    tick = timer.WaitForNextTickAsync(stoppingToken).AsTask();
+                }
+                else
+                {
+                    await queued.ConfigureAwait(false);
+                    await PromptAsync(stoppingToken).ConfigureAwait(false);
+                    // A flood is read in batches, so the safety checks keep their turn.
+                    await Task.Delay(PromptSpacing, stoppingToken).ConfigureAwait(false);
+                }
+                if (queued.IsCompleted)
+                {
+                    queued = _blocked.Reader.WaitToReadAsync(CancellationToken.None).AsTask();
+                }
             }
         }
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException
@@ -90,20 +119,41 @@ public sealed partial class AskSupervisor : BackgroundService
             await TurnIntoPromptsAsync(cancellationToken).ConfigureAwait(false);
             _failing = false;
         }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested
-            && (ex is Win32Exception or InvalidOperationException or IOException or InvalidDataException
-                or UnauthorizedAccessException or OperationCanceledException or TimeoutException
-                or NotSupportedException))
+        catch (Exception ex) when (IsFailure(ex, cancellationToken))
         {
-            // Ask stays paused until the user turns it on again: blocking again without being asked
-            // could cut the network once a second. Letting applications pass is retried every second.
-            _monitor.SetFiltersExact(false);
-            if (!_failing)
-            {
-                LogFailed(ex.GetType().Name);
-            }
-            _failing = true;
+            Fail(ex);
         }
+    }
+
+    /// <summary>Only the blocks reported since the last pass, without the safety checks.</summary>
+    internal async Task PromptAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await TurnIntoPromptsAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsFailure(ex, cancellationToken))
+        {
+            Fail(ex);
+        }
+    }
+
+    private static bool IsFailure(Exception ex, CancellationToken cancellationToken) =>
+        !cancellationToken.IsCancellationRequested
+        && ex is Win32Exception or InvalidOperationException or IOException or InvalidDataException
+            or UnauthorizedAccessException or OperationCanceledException or TimeoutException
+            or NotSupportedException;
+
+    private void Fail(Exception ex)
+    {
+        // Ask stays paused until the user turns it on again: blocking again without being asked
+        // could cut the network once a second. Letting applications pass is retried every second.
+        _monitor.SetFiltersExact(false);
+        if (!_failing)
+        {
+            LogFailed(ex.GetType().Name);
+        }
+        _failing = true;
     }
 
     private void Subscribe(bool armed)

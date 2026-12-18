@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using WinSight.Firewall;
@@ -250,6 +251,50 @@ public sealed class AskCoordinatorTests : IDisposable
     }
 
     [Fact]
+    public async Task BlockedConnection_IsAskedWithoutWaitingForTheNextCheck()
+    {
+        // Windows already takes about a second to report a block: the question must not wait
+        // for the next safety check on top of it.
+        await using var coordinator = await ArmedAsync();
+        using var supervisor = await AskingAsync(coordinator, tick: TimeSpan.FromHours(1));
+        await supervisor.StartAsync(default);
+        try
+        {
+            supervisor.OnBlocked(Blocked(@"\device\harddiskvolume3\apps\new.exe"));
+
+            var asked = Stopwatch.StartNew();
+            while (_monitor.Prompts().Count == 0 && asked.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                await Task.Delay(20);
+            }
+
+            var prompt = Assert.Single(_monitor.Prompts());
+            Assert.Equal(App, prompt.ExecutablePath, ignoreCase: true);
+        }
+        finally
+        {
+            await supervisor.StopAsync(default);
+        }
+    }
+
+    [Fact]
+    public async Task UnreadableFiltersWhileAsking_PauseAskAndLetApplicationsPass()
+    {
+        await using var coordinator = await ArmedAsync();
+        using var supervisor = await AskingAsync(coordinator);
+        _filters.RefuseIds = true;
+
+        supervisor.OnBlocked(Blocked(@"\device\harddiskvolume3\apps\new.exe"));
+        await supervisor.PromptAsync(default);
+        _monitor.NoteDashboard();
+        await supervisor.StepAsync(default);
+
+        Assert.Empty(_monitor.Prompts());
+        Assert.False(_filters.BlockUnknown);
+        Assert.Equal(FirewallAskPause.FiltersNotExact, _monitor.Evaluate(true).Pause);
+    }
+
+    [Fact]
     public async Task DropFromAnotherFilter_IsIgnored()
     {
         await using var coordinator = await ArmedAsync();
@@ -354,7 +399,7 @@ public sealed class AskCoordinatorTests : IDisposable
         return coordinator;
     }
 
-    private AskSupervisor Supervise(EnforcementCoordinator coordinator) => new(
+    private AskSupervisor Supervise(EnforcementCoordinator coordinator, TimeSpan? tick = null) => new(
         coordinator, _monitor, NullLogger<AskSupervisor>.Instance,
         _ =>
         {
@@ -362,11 +407,12 @@ public sealed class AskCoordinatorTests : IDisposable
             _sources.Add(new FakeSource());
             return _sources[^1];
         },
-        () => Volumes);
+        () => Volumes,
+        tick);
 
-    private async Task<AskSupervisor> AskingAsync(EnforcementCoordinator coordinator)
+    private async Task<AskSupervisor> AskingAsync(EnforcementCoordinator coordinator, TimeSpan? tick = null)
     {
-        var supervisor = Supervise(coordinator);
+        var supervisor = Supervise(coordinator, tick);
         _monitor.NoteDashboard();
         await supervisor.StepAsync(default);
         Assert.True(_filters.BlockUnknown);
@@ -405,6 +451,7 @@ public sealed class AskCoordinatorTests : IDisposable
         public bool RefuseBlockUnknown { get; set; }
         public bool RefuseEverything { get; set; }
         public bool FailNextReconcile { get; set; }
+        public bool RefuseIds { get; set; }
         public bool Altered { get; set; }
         public Action? OnReconcile { get; set; }
         public bool IsSupported => true;
@@ -449,7 +496,8 @@ public sealed class AskCoordinatorTests : IDisposable
             return Task.CompletedTask;
         }
 
-        public IReadOnlySet<ulong> UnknownBlockFilterIds() => new HashSet<ulong> { UnknownId };
+        public IReadOnlySet<ulong> UnknownBlockFilterIds() =>
+            RefuseIds ? throw new IOException("synthetic failure") : new HashSet<ulong> { UnknownId };
 
         private static string[] Paths(IReadOnlyList<AppFirewallPolicy> policies, OutboundAction action) =>
             [.. policies.Where(policy => policy.Enabled && policy.Action == action).Select(policy => policy.ExecutablePath)];
