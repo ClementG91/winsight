@@ -177,8 +177,21 @@ namespace WinSight.AskFirewall
             // Split of the delay: from the block, as Windows dated it, to the report of it.
             result.details["deliveryP95Milliseconds"] = Percentile95(deliveries);
             result.details["deliveryMinimumMilliseconds"] = deliveries.Count == 0 ? (double?)null : deliveries.Min();
-            if (!p95.HasValue || p95.Value >= 1000) { result.status = "FAIL"; }
+            if (!ReportedInTime(p95, Percentile95(refusals))) { result.status = "FAIL"; }
         }
+
+        /// <summary>
+        /// The block itself must be immediate. Windows dates the drop at once but reports it about a second
+        /// later (2026-12-18: delivery 997 ms minimum, refusal p95 1.7 ms), so the report gets 1.5 s.
+        /// </summary>
+        internal static bool ReportedInTime(double? reportP95, double? refusalP95)
+        {
+            return reportP95.HasValue && reportP95.Value < MaximumReportMilliseconds
+                && refusalP95.HasValue && refusalP95.Value < MaximumRefusalMilliseconds;
+        }
+
+        private const double MaximumReportMilliseconds = 1500;
+        private const double MaximumRefusalMilliseconds = 100;
 
         private bool IsTarget(DropEvent drop)
         {

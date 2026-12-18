@@ -124,6 +124,10 @@ namespace WinSight.AskFirewall
             Check(synthetic != null && synthetic.FilterId == 7 && synthetic.RemotePort == 20001, "drop event fields");
             Check(synthetic.DeliveryMilliseconds >= 900 && synthetic.DeliveryMilliseconds < 3000, "delivery read from the time Windows gave the block");
 
+            Check(Measurements.ReportedInTime(1031, 1.7), "Windows' one-second report delay passes");
+            Check(!Measurements.ReportedInTime(1500, 1.7), "a report 1.5 s late fails");
+            Check(!Measurements.ReportedInTime(1031, 250), "a refusal that is not immediate fails");
+            Check(!Measurements.ReportedInTime(null, 1.7) && !Measurements.ReportedInTime(1031, null), "nothing measured fails");
             Check(Measurements.Percentile95(Enumerable.Range(1, 100).Select(i => (double)i).ToList()) == 95, "95th percentile");
             Check(Measurements.Percentile95(new List<double>()) == null, "empty percentile");
             Check(Verdict(new List<Measurement> { With("PASS"), With("NOTED") }) == "PASS", "passing verdict");
