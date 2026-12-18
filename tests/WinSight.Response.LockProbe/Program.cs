@@ -18,6 +18,17 @@ public static class Program
             _ = Console.ReadLine();
             return 0;
         }
+        if (args.Length == 1 && args[0] == "churn")
+        {
+            // Threads that start and end without pause, as a worker pool does: one is always ending.
+            Console.WriteLine("ready");
+            while (true)
+            {
+                var worker = new Thread(() => { });
+                worker.Start();
+                worker.Join();
+            }
+        }
         if (args.Length == 2 && args[0] == "quota")
         {
             var quota = new VirusTotalQuotaLimiter(args[1],
