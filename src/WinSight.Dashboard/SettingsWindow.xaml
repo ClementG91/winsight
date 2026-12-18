@@ -25,7 +25,7 @@
                                    Foreground="{DynamicResource TextBrush}" Text="{Binding [LanguagePickerAutomation], Source={x:Static local:LocalizationManager.Instance}}" />
                     </DockPanel>
                     <CheckBox x:Name="StartWithWindows" VerticalContentAlignment="Center" FontWeight="SemiBold"
-                              Foreground="{DynamicResource TextBrush}" Click="StartWithWindows_Click"
+                              Foreground="{DynamicResource TextBrush}" Checked="StartWithWindows_Changed" Unchecked="StartWithWindows_Changed"
                               automation:AutomationProperties.Name="{Binding [StartupOption], Source={x:Static local:LocalizationManager.Instance}}">
                         <TextBlock TextWrapping="Wrap" Text="{Binding [StartupOption], Source={x:Static local:LocalizationManager.Instance}}" />
                     </CheckBox>

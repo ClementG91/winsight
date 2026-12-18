@@ -14,7 +14,7 @@
             <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}"
                        Text="{Binding [FirewallAskLimits], Source={x:Static local:LocalizationManager.Instance}}" />
             <TextBlock x:Name="ListText" Margin="0,14,0,6" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
-            <CheckBox x:Name="AllCheck" Margin="0,0,0,6" Click="AllCheck_Click"
+            <CheckBox x:Name="AllCheck" Margin="0,0,0,6" Checked="AllCheck_Changed" Unchecked="AllCheck_Changed"
                       Content="{Binding [FirewallAskAll], Source={x:Static local:LocalizationManager.Instance}}" />
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom">

@@ -59,7 +59,8 @@ public partial class FirewallAskWindow : Window
         StartButton.IsEnabled = true;
     }
 
-    private void AllCheck_Click(object sender, RoutedEventArgs e)
+    /// <summary>Checked and Unchecked rather than Click: assistive tools tick the box without clicking it.</summary>
+    private void AllCheck_Changed(object sender, RoutedEventArgs e)
     {
         foreach (var check in Applications.Children.OfType<CheckBox>())
         {

@@ -17,6 +17,9 @@ public partial class SettingsWindow : Window
     private readonly VirusTotalSettingsStore _store;
     private readonly SignInStartup? _startup;
 
+    /// <summary>Set while the box shows what was read back, which is not a choice to apply.</summary>
+    private bool _showingStartup;
+
     public SettingsWindow()
         : this(VirusTotalSettingsStore.Default)
     {
@@ -44,10 +47,13 @@ public partial class SettingsWindow : Window
         }
     }
 
-    /// <summary>Applied at once, unlike the key below: there is nothing to type or validate.</summary>
-    private void StartWithWindows_Click(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// Applied at once, unlike the key below: there is nothing to type or validate. Checked and
+    /// Unchecked rather than Click: assistive tools tick the box without clicking it.
+    /// </summary>
+    private void StartWithWindows_Changed(object sender, RoutedEventArgs e)
     {
-        if (_startup is not null)
+        if (_startup is not null && !_showingStartup)
         {
             RefreshStartup(StartWithWindows.IsChecked == true ? _startup.TryEnable() : _startup.TryDisable());
         }
@@ -58,7 +64,15 @@ public partial class SettingsWindow : Window
     {
         var state = _startup?.Read() ?? SignInStartupState.Unknown;
         StartWithWindows.IsEnabled = _startup is not null;
-        StartWithWindows.IsChecked = state is SignInStartupState.On or SignInStartupState.DisabledByWindows;
+        _showingStartup = true;
+        try
+        {
+            StartWithWindows.IsChecked = state is SignInStartupState.On or SignInStartupState.DisabledByWindows;
+        }
+        finally
+        {
+            _showingStartup = false;
+        }
         StartupStatus.Text = changed ? Text[$"StartupState{state}"] : Text["StartupChangeFailed"];
     }
 

@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls.Primitives;
 
 using WinSight.Application;
@@ -57,6 +59,37 @@ public sealed class SettingsWindowTests(DashboardUi ui) : IDisposable
             window.StartWithWindows.IsChecked = false;
             Click(window.StartWithWindows);
             Assert.Equal(SignInStartupState.Off, startup.Read());
+            window.Close();
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(path, throwOnMissingSubKey: false);
+        }
+    });
+
+    /// <summary>
+    /// Narrator and other assistive tools tick a box through its automation pattern, which raises no
+    /// click: the box must not end up showing a choice that was never applied.
+    /// </summary>
+    [Fact]
+    public void TheStartupChoiceMadeThroughAccessibilityIsApplied() => ui.Run(() =>
+    {
+        var path = $@"Software\WinSight.Tests\{Guid.NewGuid():N}";
+        using var root = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(path);
+        try
+        {
+            var startup = new SignInStartup(@"C:\WinSight\winsight-dashboard.exe", root);
+            var window = new SettingsWindow(Store, startup);
+            var toggle = (IToggleProvider)UIElementAutomationPeer.CreatePeerForElement(window.StartWithWindows);
+
+            toggle.Toggle();
+            Assert.Equal(SignInStartupState.On, startup.Read());
+            Assert.True(window.StartWithWindows.IsChecked);
+            Assert.Equal(LocalizationManager.Instance["StartupStateOn"], window.StartupStatus.Text);
+
+            toggle.Toggle();
+            Assert.Equal(SignInStartupState.Off, startup.Read());
+            Assert.False(window.StartWithWindows.IsChecked);
             window.Close();
         }
         finally

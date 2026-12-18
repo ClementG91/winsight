@@ -120,6 +120,23 @@ public sealed class FirewallPromptWindowTests
         Assert.Equal(FirewallMutationResult.Applied, window.Result);
     });
 
+    /// <summary>Narrator ticks the box through its automation pattern, which raises no click.</summary>
+    [Fact]
+    public void Arming_TickAllWorksThroughAccessibility() => RunSta(() =>
+    {
+        var client = new Client();
+        var window = new FirewallAskWindow(new FirewallServiceGateway(client));
+        window.LoadAsync().GetAwaiter().GetResult();
+        var toggle = (System.Windows.Automation.Provider.IToggleProvider)
+            System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(window.AllCheck);
+
+        toggle.Toggle();
+        Assert.All(window.Applications.Children.OfType<CheckBox>(), check => Assert.True(check.IsChecked));
+        toggle.Toggle();
+        Assert.All(window.Applications.Children.OfType<CheckBox>(), check => Assert.False(check.IsChecked));
+        window.Close();
+    });
+
     [Fact]
     public void Arming_StopsWhenARuleIsRefused_AndCancelChangesNothing() => RunSta(() =>
     {
