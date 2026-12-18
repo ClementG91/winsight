@@ -420,6 +420,40 @@ public sealed class QualificationHarnessContractTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A Yes/No message box owned by a WPF window is not a descendant of that window in the UI
+    /// Automation tree, and its buttons expose no pattern: gates 41 and 42 never found it. It is
+    /// found as a dialog of the process and answered with the command a click sends.
+    /// </summary>
+    [Fact]
+    public void TheConfirmationIsAnsweredAsADialogOfTheProcess()
+    {
+        var code = Code(Path.Combine(Harness, "guest", "qualify.ps1"));
+        var confirm = Block(code, code.IndexOf("function Confirm-Dialog", StringComparison.Ordinal));
+        Assert.Contains("'#32770'", confirm, StringComparison.Ordinal);
+        Assert.Contains("$UIA::ProcessIdProperty $ProcessId", confirm, StringComparison.Ordinal);
+        Assert.Contains("PostMessage(", confirm, StringComparison.Ordinal);
+        Assert.Contains("0x111", confirm, StringComparison.Ordinal); // WM_COMMAND
+        Assert.DoesNotContain("Oui", confirm, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Rules a user made stay through an emergency disable by design, so gate 33 leaves its block on
+    /// curl: gate 43 judges only the rules it adds, and checks it left the others alone.
+    /// </summary>
+    [Fact]
+    public void TheAskDecisionGateJudgesOnlyTheRulesItAdds()
+    {
+        var gate = Code(Path.Combine(Harness, "guest", "qualify.ps1"));
+        gate = gate[gate.IndexOf("Invoke-Gate '43-ask-decision'", StringComparison.Ordinal)..];
+        gate = gate[..gate.IndexOf("\nInvoke-Gate ", StringComparison.Ordinal)];
+        var before = gate.IndexOf("$earlier = ", StringComparison.Ordinal);
+        var armed = gate.IndexOf("Enable-Ask @($p.known)", StringComparison.Ordinal);
+        Assert.True(before > 0 && before < armed, $"{before}, {armed}");
+        Assert.Contains("-notin $earlier", gate, StringComparison.Ordinal);
+        Assert.Contains("throw \"Rules from before the gate changed", gate, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The files people read while a campaign runs are written with read sharing and retried: the
     /// runner's log, status and processed list, and the host operations log.
     /// </summary>

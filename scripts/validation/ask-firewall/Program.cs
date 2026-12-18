@@ -69,6 +69,7 @@ namespace WinSight.AskFirewall
 
         private static int Measure(Settings settings, string output)
         {
+            if (!settings.Rehearsal) { ServiceToken.KeepOnly(ServicePrivileges); }
             var privileges = Privileges();
             var isSystem = WindowsIdentity.GetCurrent().IsSystem;
             if (!settings.Rehearsal && (!isSystem || !privileges.SequenceEqual(ServicePrivileges)))
@@ -144,6 +145,11 @@ namespace WinSight.AskFirewall
                 try { new WfpSession().Dispose(); } catch (InvalidOperationException) { refused = true; }
                 Check(refused, "refusal outside a Hyper-V guest");
             }
+            // Safe anywhere: only this process loses privileges, and only until it ends.
+            ServiceToken.KeepOnly(ServicePrivileges);
+            var kept = Privileges();
+            Check(kept.All(p => ServicePrivileges.Contains(p)), "only the service's privileges are kept");
+            Console.WriteLine("privileges kept: " + string.Join(", ", kept));
             Console.WriteLine("selftest PASS");
             return 0;
         }

@@ -31,6 +31,30 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
             $script=[IO.Path]::GetFullPath([IO.Path]::Combine($env:WINSIGHT_LIFECYCLE_HARNESS,'..','..','Measure-AskFirewall.ps1'))
             $output=& $script -SelfTest
             if ($LASTEXITCODE -ne 0 -or $output -cnotcontains 'selftest PASS') {throw "ASSERT: self-test exit $LASTEXITCODE $output"}
+            # The self-test drops its own extra privileges like the measurement does: only the
+            # service's remain, whatever this account had.
+            $kept=@($output | Where-Object {$_ -clike 'privileges kept:*'})
+            if ($kept.Count -ne 1) {throw "ASSERT: no privilege drop reported: $output"}
+            $names=@(($kept[0] -replace '^privileges kept:\s*','') -split ',\s*' | Where-Object {$_})
+            foreach ($name in $names) { if ($name -cnotin 'SeChangeNotifyPrivilege','SeImpersonatePrivilege','SeSystemProfilePrivilege') {throw "ASSERT: kept $name"} }
             """, "Invoke-HyperVQualification.ps1");
+    }
+
+    /// <summary>
+    /// Task Scheduler refuses a privilege list for a task that runs as SYSTEM (measured: "unexpected
+    /// node Privilege"), so gate 37 never started. The program drops the extra privileges itself.
+    /// </summary>
+    [Fact]
+    public void TheMeasurementTaskAsksTaskSchedulerOnlyForWhatItAccepts()
+    {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        var script = File.ReadAllText(Path.Combine(root, "scripts", "Measure-AskFirewall.ps1"));
+        Assert.Contains("New-ScheduledTaskPrincipal -UserId 'S-1-5-18'", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("-RequiredPrivilege", script, StringComparison.Ordinal);
+        var program = File.ReadAllText(Path.Combine(root, "scripts", "validation", "ask-firewall", "Program.cs"));
+        var measure = program[program.IndexOf("private static int Measure(", StringComparison.Ordinal)..];
+        var drop = measure.IndexOf("ServiceToken.KeepOnly(ServicePrivileges)", StringComparison.Ordinal);
+        var check = measure.IndexOf("var privileges = Privileges();", StringComparison.Ordinal);
+        Assert.True(drop > 0 && drop < check, $"{drop}, {check}");
     }
 }

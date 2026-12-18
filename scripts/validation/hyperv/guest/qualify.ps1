@@ -27,6 +27,7 @@ Add-Type -Name Con -Namespace W -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, System.IntPtr e);
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [System.Runtime.InteropServices.DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr w, uint m, System.IntPtr p, System.IntPtr l);
 '@
 $stdin = [W.Con]::GetStdHandle(-10); $mode = 0
 if ([W.Con]::GetConsoleMode($stdin, [ref]$mode)) { [void][W.Con]::SetConsoleMode($stdin, (($mode -band (-bnot 0x40)) -bor 0x80)) }
@@ -387,15 +388,18 @@ function Request-OperatorAction([string]$Name, [string]$Instruction, [int]$Timeo
     "operator action $Name confirmed"
 }
 
+# Answers Yes in the process's Yes/No message box. Owned by a WPF window, the box is not one of that
+# window's descendants in UI Automation, and its buttons expose no pattern (gates 41 and 42 never found
+# it): it is found as a dialog of the process, and answered with the command a click on Yes sends.
 function Confirm-Dialog([int]$ProcessId, [int]$TimeoutSeconds = 30) {
+    $dialogs = New-Object System.Windows.Automation.AndCondition(
+        (New-Condition $UIA::ProcessIdProperty $ProcessId), (New-Condition $UIA::ClassNameProperty '#32770'))
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     do {
-        foreach ($window in $UIA::RootElement.FindAll($Scope::Children, (New-Condition $UIA::ProcessIdProperty $ProcessId))) {
-            $yes = @($window.FindAll($Scope::Descendants,
-                (New-Condition $UIA::ControlTypeProperty ([System.Windows.Automation.ControlType]::Button)))) |
-                Where-Object { $_.Current.Name -match '^(Yes|Oui|S..|Si)$' } | Select-Object -First 1
-            if ($yes) {
-                $yes.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        foreach ($dialog in $UIA::RootElement.FindAll($Scope::Descendants, $dialogs)) {
+            # IDYES is 6: only a box that offers Yes is answered.
+            if ($dialog.FindFirst($Scope::Children, (New-Condition $UIA::AutomationIdProperty '6'))) {
+                [void][W.Con]::PostMessage([IntPtr]$dialog.Current.NativeWindowHandle, 0x111, [IntPtr]6, [IntPtr]::Zero)
                 return
             }
         }
@@ -2464,6 +2468,10 @@ Invoke-Gate '43-ask-decision' {
     try {
         Start-AskService
         $dashboard = Start-AskDashboard
+        # A user's rules outlive an emergency disable by design, so gate 33 leaves its block on curl:
+        # only the rules this gate adds are judged, and the others must be left alone.
+        $earlier = @((Invoke-FirewallPipe 'ListPolicies' 4 @{ offset = 0; limit = 100 }).policies |
+            ForEach-Object { "$($_.executablePath)=$($_.action)" })
         New-NetIPAddress -InterfaceIndex $route.InterfaceIndex -IPAddress $address6 -PrefixLength 64 -ErrorAction Stop | Out-Null
 
         # Negative control: the same attempts with Ask off, after the service had time to settle.
@@ -2514,8 +2522,12 @@ Invoke-Gate '43-ask-decision' {
         Invoke-PromptAnswer $dashboard.Id $p.never 'BlockAlwaysButton'
         Assert-Connect $p.never 'AccessDenied' 'always blocked'
         $rules = @((Invoke-FirewallPipe 'ListPolicies' 4 @{ offset = 0; limit = 100 }).policies)
-        $stored = @($rules | ForEach-Object { "$(Split-Path -Leaf $_.executablePath)=$($_.action)" } | Sort-Object) -join ','
-        if ($stored -ne 'ask-always.exe=Allow,ask-known.exe=Allow,ask-never.exe=Block') { throw "Stored rules: $stored" }
+        $now = @($rules | ForEach-Object { "$($_.executablePath)=$($_.action)" })
+        $gone = @($earlier | Where-Object { $_ -notin $now })
+        if ($gone.Count) { throw "Rules from before the gate changed: $($gone -join ', ')" }
+        $stored = @($rules | Where-Object { "$($_.executablePath)=$($_.action)" -notin $earlier } |
+            ForEach-Object { "$(Split-Path -Leaf $_.executablePath)=$($_.action)" } | Sort-Object) -join ','
+        if ($stored -ne 'ask-always.exe=Allow,ask-known.exe=Allow,ask-never.exe=Block') { throw "Stored rules: $stored (before the gate: $($earlier -join ', '))" }
 
         $code = Invoke-ElevatedRequest @('--firewall-ask-off', '--language', 'en')
         if ($code -ne 100) { throw "Turning Ask off ended with $code." }
@@ -2780,7 +2792,7 @@ Invoke-Gate '48-cloud-decoys' {
         if (-not $provider.WaitForExit(60000) -or $provider.ExitCode -ne 0) { throw "The sync root did not end cleanly: $(Tail 'cloud-decoys.txt' 15)" }
         $measured = Get-Content -LiteralPath $evidenceFile -Raw | ConvertFrom-Json
         if ([int]$measured.fetchRequestsByWinSight -ne 0 -or [int]$measured.fetchRequestsUnattributed -ne 0) {
-            throw "A decoy was downloaded: $($measured.fetchRequesters | ConvertTo-Json -Compress)"
+            throw "A decoy was downloaded (the cloud-only one was $(if ($kept) { 'kept' } else { 'removed' })): $($measured.fetchRequesters | ConvertTo-Json -Compress)"
         }
         "synchronising 2 decoys and freeing the space of a third: no alert, no download; a changed one raised the window; the unchanged one was removed; the cloud-only one was $(if ($kept) { 'kept, unread' } else { 'removed' })"
     }

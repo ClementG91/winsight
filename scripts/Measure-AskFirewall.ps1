@@ -64,8 +64,9 @@ try {
         $code = $LASTEXITCODE
     }
     else {
-        $principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest `
-            -RequiredPrivilege 'SeChangeNotifyPrivilege', 'SeImpersonatePrivilege', 'SeSystemProfilePrivilege'
+        # Task Scheduler refuses a privilege list for SYSTEM ("unexpected node Privilege"): the program
+        # removes every privilege the firewall service does not have from its own token, then checks.
+        $principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
         $console = Join-Path $work 'console.txt'
         # cmd keeps the program's own messages; its exit code is the program's.
         $action = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\cmd.exe') `
