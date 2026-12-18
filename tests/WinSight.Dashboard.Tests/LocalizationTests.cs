@@ -1,9 +1,9 @@
 using System.Collections;
 using System.Globalization;
 using System.Resources;
+using WinSight.Application;
 using WinSight.Firewall;
 using WinSight.Persistence;
-using WinSight.Application;
 
 using Xunit;
 
