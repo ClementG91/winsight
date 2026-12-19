@@ -32,7 +32,8 @@ public static partial class Adapters
             var device = e.Usage.Kind == DeviceKind.Webcam ? "webcam" : "mic";
             var verb = e.Kind == AvEventKind.Activated ? "ON " : "OFF";
             Console.WriteLine(
-                $"  [{verb}] {device}, {UntrustedDisplayText.Neutralize(AvPresenter.Label(e.Usage.App, names.NameOf(e.Usage)))}");
+                $"  [{verb}] {device}, {UntrustedDisplayText.Neutralize(AvPresenter.Label(e.Usage.App, names.NameOf(e.Usage)))}"
+                + (e.AlreadyInUse ? " (already in use)" : string.Empty));
             if (e.Kind != AvEventKind.Activated)
             {
                 return;

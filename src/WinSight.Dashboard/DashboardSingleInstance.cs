@@ -47,7 +47,9 @@ internal sealed class DashboardSingleInstance : IDisposable
     /// Claims the instance for <paramref name="scope"/> (the current user's SID by default), or, when
     /// another dashboard of this user already holds it, asks that one to show itself.
     /// </summary>
-    public static DashboardSingleInstance Acquire(string? scope = null)
+    /// <param name="scope">The coordination scope.</param>
+    /// <param name="raiseExisting">False for a start the user did not ask for, such as signing in.</param>
+    public static DashboardSingleInstance Acquire(string? scope = null, bool raiseExisting = true)
     {
         var user = CurrentUser();
         if (user is null)
@@ -68,7 +70,10 @@ internal sealed class DashboardSingleInstance : IDisposable
             if (!createdNew)
             {
                 // Keep the verified lifetime handle alive through the existing-event request.
-                RequestActivation(scope, user);
+                if (raiseExisting)
+                {
+                    RequestActivation(scope, user);
+                }
                 return new DashboardSingleInstance(isPrimary: false, mutex: null, activation: null);
             }
             try

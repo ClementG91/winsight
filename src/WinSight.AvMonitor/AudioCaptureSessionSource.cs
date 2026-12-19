@@ -9,8 +9,9 @@ namespace WinSight.AvMonitor;
 /// <remarks>
 /// <para>Measured on Windows 11 build 26300: a 2 s waveIn capture showed as an active session owned by the
 /// capturing process, and as inactive once it stopped, while the consent store recorded nothing.</para>
-/// <para>The system sounds session is not a use and is left out. A capture in exclusive mode has no
-/// shared-mode session and is not seen here; the consent store, where Windows still writes it, covers it.</para>
+/// <para>The system sounds session is not a use and is left out. A capture in exclusive mode has a
+/// session too: measured on the same build, one that locked the microphone against other recorders was seen
+/// with its process.</para>
 /// </remarks>
 public sealed class AudioCaptureSessionSource : ILiveCaptureSource
 {

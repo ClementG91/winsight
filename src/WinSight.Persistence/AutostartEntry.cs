@@ -116,6 +116,12 @@ public sealed record AutostartEntry(
     /// </summary>
     public bool OverridesMachineClass { get; init; }
 
+    /// <summary>
+    /// The per-user service this one is the plain copy of, made by Windows at sign-in under a name that
+    /// changes each time. It then shares that service's identity. Null for every other entry.
+    /// </summary>
+    public string? UserServiceTemplate { get; init; }
+
     public PersistenceStatus Status => ImageStatus switch
     {
         ImageResolutionStatus.FileMissing => PersistenceStatus.FileMissing,

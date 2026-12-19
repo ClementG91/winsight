@@ -5,6 +5,7 @@ public enum DashboardWindowsAction
     None,
     StartupApps,
     Privacy,
+    MicrophonePrivacy,
     Network,
     NetworkSettings,
     Firewall,
@@ -14,6 +15,16 @@ public enum DashboardWindowsAction
     RemoteDesktop,
 }
 
+/// <summary>The groups of the navigation, in the order they are shown.</summary>
+public enum ToolCategory
+{
+    Essentials,
+    Programs,
+    Privacy,
+    Network,
+    Windows,
+}
+
 public sealed record DashboardTool(
     string Label,
     string Command,
@@ -21,6 +32,7 @@ public sealed record DashboardTool(
     string ShortDescription,
     string Description,
     string Guidance,
+    ToolCategory Category,
     DashboardWindowsAction WindowsAction = DashboardWindowsAction.None);
 
 /// <summary>Localized catalog shared by navigation, progress and report routing.</summary>
@@ -34,32 +46,33 @@ public static class DashboardTools
 
     private static IReadOnlyList<DashboardTool> Build() =>
     [
-        Tool("Overview", "all", "all"),
-        Tool("Changes", "changes", "changes"),
-        Tool("Persistence", "persistence", "persistence", DashboardWindowsAction.StartupApps),
-        Tool("Av", "av", "camera-mic", DashboardWindowsAction.Privacy),
-        Tool("AvHistory", "av-history", "camera-mic-history", DashboardWindowsAction.Privacy),
-        Tool("Network", "net", "connections", DashboardWindowsAction.Network),
-        Tool("Usage", "usage", "network-usage", DashboardWindowsAction.NetworkSettings),
-        Tool("Dns", "dns", "dns", DashboardWindowsAction.NetworkSettings),
-        Tool("NetConfig", "netconfig", "netconfig", DashboardWindowsAction.NetworkSettings),
-        Tool("Remote", "remote", "remote", DashboardWindowsAction.RemoteDesktop),
-        Tool("Firewall", "firewall", "firewall", DashboardWindowsAction.Firewall),
-        Tool("OutboundFirewall", "outbound-firewall", "outbound-firewall", DashboardWindowsAction.Firewall),
-        Tool("Processes", "processes", "processes", DashboardWindowsAction.Processes),
-        Tool("Modules", "modules", "modules", DashboardWindowsAction.Processes),
-        Tool("Extensions", "extensions", "extensions", DashboardWindowsAction.InstalledApps),
-        Tool("Certificates", "certs", "certificates", DashboardWindowsAction.Certificates),
-        Tool("Hosts", "hosts", "hosts"),
-        Tool("Input", "input", "input"),
-        Tool("Integrity", "integrity", "integrity"),
-        Tool("Drivers", "drivers", "drivers"),
-        Tool("Hijack", "hijack", "hijack"),
-        Tool("Presence", "presence", "presence"),
-        Tool("Alerts", "alerts", "alerts"),
+        Tool(ToolCategory.Essentials, "Overview", "all", "all"),
+        Tool(ToolCategory.Essentials, "Alerts", "alerts", "alerts"),
+        Tool(ToolCategory.Essentials, "Changes", "changes", "changes"),
+        Tool(ToolCategory.Programs, "Persistence", "persistence", "persistence", DashboardWindowsAction.StartupApps),
+        Tool(ToolCategory.Programs, "Processes", "processes", "processes", DashboardWindowsAction.Processes),
+        Tool(ToolCategory.Programs, "Modules", "modules", "modules", DashboardWindowsAction.Processes),
+        Tool(ToolCategory.Programs, "Extensions", "extensions", "extensions", DashboardWindowsAction.InstalledApps),
+        Tool(ToolCategory.Privacy, "Av", "av", "camera-mic", DashboardWindowsAction.Privacy),
+        Tool(ToolCategory.Privacy, "AvHistory", "av-history", "camera-mic-history", DashboardWindowsAction.Privacy),
+        Tool(ToolCategory.Privacy, "Input", "input", "input"),
+        Tool(ToolCategory.Privacy, "Presence", "presence", "presence"),
+        Tool(ToolCategory.Network, "OutboundFirewall", "outbound-firewall", "outbound-firewall", DashboardWindowsAction.Firewall),
+        Tool(ToolCategory.Network, "Firewall", "firewall", "firewall", DashboardWindowsAction.Firewall),
+        Tool(ToolCategory.Network, "Network", "net", "connections", DashboardWindowsAction.Network),
+        Tool(ToolCategory.Network, "Usage", "usage", "network-usage", DashboardWindowsAction.NetworkSettings),
+        Tool(ToolCategory.Network, "Dns", "dns", "dns", DashboardWindowsAction.NetworkSettings),
+        Tool(ToolCategory.Network, "NetConfig", "netconfig", "netconfig", DashboardWindowsAction.NetworkSettings),
+        Tool(ToolCategory.Network, "Hosts", "hosts", "hosts"),
+        Tool(ToolCategory.Network, "Remote", "remote", "remote", DashboardWindowsAction.RemoteDesktop),
+        Tool(ToolCategory.Windows, "Integrity", "integrity", "integrity"),
+        Tool(ToolCategory.Windows, "Drivers", "drivers", "drivers"),
+        Tool(ToolCategory.Windows, "Certificates", "certs", "certificates", DashboardWindowsAction.Certificates),
+        Tool(ToolCategory.Windows, "Hijack", "hijack", "hijack"),
     ];
 
     private static DashboardTool Tool(
+        ToolCategory category,
         string resourceName,
         string command,
         string reportName,
@@ -74,6 +87,7 @@ public static class DashboardTools
             text[$"{prefix}Short"],
             text[$"{prefix}Description"],
             text[$"{prefix}Guidance"],
+            category,
             windowsAction);
     }
 

@@ -253,12 +253,24 @@ public sealed class AlertWindowTests
         finally { window.Close(); }
     });
 
-    private static AutostartEntry RunEntry() =>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("fr")]
+    [InlineData("es")]
+    public void TheStartupItemIsNamedInTheLanguage(string language) => RunSta(state =>
+    {
+        LocalizationManager.Instance.SetCulture(language);
+        var window = new AlertWindow(RunEntry(), state.Presenter(new FakeMutator()));
+        Assert.Equal($"{LocalizationManager.Instance["PersistenceVectorRunKey"]}/Updater", window.ItemText.Text);
+        window.Close();
+    });
+
+    internal static AutostartEntry RunEntry() =>
         new(AutostartVector.RunKey, "Updater", @"HKCU\Software\Microsoft\Windows\CurrentVersion\Run [Registry64]",
             @"C:\u.exe", @"C:\u.exe", @"C:\u.exe", ImageResolutionStatus.Present, SignatureVerdict.Unsigned);
 
     /// <summary>Throwaway per-test state: one journal, quarantine and rule store under a temp directory.</summary>
-    private sealed class TestState
+    internal sealed class TestState
     {
         public TestState(string root)
         {
@@ -300,12 +312,12 @@ public sealed class AlertWindowTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
 
-        // A hang detector, not a performance bound (see VirusTotalSettingsWindowTests).
+        // A hang detector, not a performance bound (see SettingsWindowTests).
         Assert.True(thread.Join(TimeSpan.FromSeconds(90)), "The alert window test did not finish.");
         Assert.Null(failure);
     }
 
-    private sealed class FakeMutator : IPersistenceMutator
+    internal sealed class FakeMutator : IPersistenceMutator
     {
         public bool Removed { get; private set; }
 

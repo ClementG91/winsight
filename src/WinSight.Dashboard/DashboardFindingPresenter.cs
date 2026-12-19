@@ -18,6 +18,20 @@ public static class DashboardFindingPresenter
     public static FindingPresentation Present(
         string tool,
         ReportItem item,
+        LocalizationManager text) => Field(item, "kind") switch
+        {
+            // About the analysis, not a finding. The hosts file says which lines it could not read.
+            CoverageKind when tool != "hosts" => new(text["IncompleteReadTitle"], text["IncompleteReadDetail"]),
+            "signatureCoverage" => new(
+                text["SignatureCoverageTitle"],
+                text.Format("SignatureCoverageDetail", Field(item, "unknownSignatures") ?? text["UnknownValue"])),
+            "evaluationMethod" => new(text["EvaluationMethodTitle"], text["EvaluationMethodDetail"]),
+            _ => PresentFinding(tool, item, text),
+        };
+
+    private static FindingPresentation PresentFinding(
+        string tool,
+        ReportItem item,
         LocalizationManager text) => tool switch
         {
             "persistence" => Persistence(item, text),
@@ -144,26 +158,17 @@ public static class DashboardFindingPresenter
     /// <summary>The camera/mic line saying live uses are missing from the Windows consent store.</summary>
     private const string ConsentStoreNotKeptKind = "consentStoreNotKept";
 
-    /// <summary>The row that says part of the data could not be read.</summary>
-    private static FindingPresentation IncompleteRead(LocalizationManager text) =>
-        new(text["IncompleteReadTitle"], text["IncompleteReadDetail"]);
-
     private static FindingPresentation Alert(ReportItem item, LocalizationManager text)
     {
-        if (Field(item, "kind") == CoverageKind)
-        {
-            return IncompleteRead(text);
-        }
         var source = Field(item, "source") ?? item.Title;
         var kind = Field(item, "kind");
         var title = string.IsNullOrWhiteSpace(kind)
             ? source
-            : $"{source}/{text.GetOrFallback($"AlertKind{kind}", kind)}";
+            : $"{source}/{AlertText.Kind(source, kind, text)}";
         var when = Field(item, "time");
         var detail = CameraMicAlertDetail(item, text)
             ?? NetworkAlertDetail(source, kind, Field(item, "detail"), text)
-            ?? Field(item, "detail")
-            ?? item.Detail;
+            ?? AlertText.Detail(source, kind, Field(item, "detail") ?? item.Detail, text);
         return new FindingPresentation(
             title,
             DateTimeOffset.TryParse(
@@ -218,8 +223,9 @@ public static class DashboardFindingPresenter
     {
         // The row saying which surfaces could not be read is not an entry: it has no status, and
         // drawing it as one appended "verification error" to a gap in what was looked at.
-        if (Field(item, "unreadableSurfaces") is { } surfaces)
+        if (Field(item, "unreadableSurfaces") is { } recorded)
         {
+            var surfaces = AlertText.StartupLocations(recorded, text);
             var locations = Field(item, "unreadableLocations");
             return new FindingPresentation(
                 text["PersistenceUnreadableTitle"],
@@ -259,21 +265,18 @@ public static class DashboardFindingPresenter
         }
         var vector = Field(item, "vector");
         var name = Field(item, "name");
-        var localizedVector = string.IsNullOrWhiteSpace(vector)
-            ? string.Empty
-            : text.GetOrFallback($"PersistenceVector{vector}", vector);
-        var title = !string.IsNullOrWhiteSpace(localizedVector) && !string.IsNullOrWhiteSpace(name)
-            ? $"{localizedVector}/{name}"
+        var title = !string.IsNullOrWhiteSpace(vector) && !string.IsNullOrWhiteSpace(name)
+            ? StartupItem(vector, name, text)
             : item.Title;
         return new FindingPresentation(title, $"{evidence}  [{suffix}]");
     }
 
+    /// <summary>A startup item named the same way in the results, the decision window and the notification.</summary>
+    internal static string StartupItem(string vector, string name, LocalizationManager text) =>
+        $"{text.GetOrFallback($"PersistenceVector{vector}", vector)}/{name}";
+
     private static FindingPresentation CameraMic(ReportItem item, LocalizationManager text)
     {
-        if (Field(item, "kind") == CoverageKind)
-        {
-            return IncompleteRead(text);
-        }
         if (Field(item, "kind") == ConsentStoreNotKeptKind)
         {
             return new FindingPresentation(
@@ -304,10 +307,6 @@ public static class DashboardFindingPresenter
     /// <summary>One recorded use: from when to when, for how long, and by which processes.</summary>
     private static FindingPresentation CameraMicSession(ReportItem item, LocalizationManager text)
     {
-        if (Field(item, "kind") == CoverageKind)
-        {
-            return IncompleteRead(text);
-        }
         var start = LocalTime(item, "start", text) ?? text["SensorStartUnknown"];
         var end = LocalTime(item, "end", text) ?? text["SensorEndUnknown"];
         var length = long.TryParse(
@@ -353,10 +352,6 @@ public static class DashboardFindingPresenter
     /// <summary>One application: what it moved, where it is, and its signature.</summary>
     private static FindingPresentation NetworkUsage(ReportItem item, LocalizationManager text)
     {
-        if (Field(item, "kind") == CoverageKind)
-        {
-            return IncompleteRead(text);
-        }
         var app = Field(item, "app") ?? text["UnknownValue"];
         var executable = Field(item, "kind") == "executable";
         var title = Field(item, "kind") switch
@@ -373,10 +368,6 @@ public static class DashboardFindingPresenter
     /// <summary>One day or hour, all applications together.</summary>
     private static FindingPresentation NetworkUsageMoment(ReportItem item, LocalizationManager text)
     {
-        if (Field(item, "kind") == CoverageKind)
-        {
-            return IncompleteRead(text);
-        }
         return new FindingPresentation(
             DateTimeOffset.TryParse(
                 Field(item, "start"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var start)
@@ -487,10 +478,6 @@ public static class DashboardFindingPresenter
     private static FindingPresentation NetworkConfig(ReportItem item, LocalizationManager text)
     {
         var kind = Field(item, "kind");
-        if (kind == CoverageKind)
-        {
-            return IncompleteRead(text);
-        }
         var value = Field(item, "value") ?? item.Detail;
         var scope = text.GetOrFallback($"NetConfigScope_{Field(item, "scope")}", Field(item, "scope") ?? string.Empty);
         var subject = FirstNonEmpty(item, "subject", "adapter");
@@ -507,10 +494,6 @@ public static class DashboardFindingPresenter
     private static FindingPresentation RemoteAccess(ReportItem item, LocalizationManager text)
     {
         var kind = Field(item, "kind");
-        if (kind == CoverageKind)
-        {
-            return IncompleteRead(text);
-        }
         var state = Field(item, "state") switch
         {
             "on" => text["RemoteAccessOn"],
@@ -550,7 +533,7 @@ public static class DashboardFindingPresenter
         {
             "hostsUnreadable" => new FindingPresentation(
                 text["HostsUnreadableTitle"], text.Format("HostsUnreadableDetail", path)),
-            "acquisitionCoverage" => new FindingPresentation(
+            CoverageKind => new FindingPresentation(
                 text["HostsMalformedTitle"],
                 text.Format("HostsMalformedDetail", Field(item, "malformedLines") ?? text["UnknownValue"])),
             "hostsLocation" => new FindingPresentation(
@@ -649,6 +632,14 @@ public static class DashboardFindingPresenter
         {
             "policy" => OutboundFirewallPolicy(item, text),
             "pending" => OutboundFirewallPending(item, text),
+            "prompt" => new FindingPresentation(
+                Field(item, "path") ?? item.Title,
+                text.Format("FirewallPromptRow", Field(item, "remote") ?? item.Detail, Field(item, "attempts") ?? "1")),
+            "temporary" => new FindingPresentation(
+                Field(item, "path") ?? item.Title,
+                text[Field(item, "action") == nameof(OutboundAction.Allow)
+                    ? "FirewallTemporaryAllowRow"
+                    : "FirewallTemporaryBlockRow"]),
             "status" => OutboundFirewallStatus(item, text),
             _ => new FindingPresentation(item.Title, item.Detail),
         };
@@ -698,6 +689,14 @@ public static class DashboardFindingPresenter
         {
             detail = $"{detail} {text.Format("OutboundFirewallObservationGaps", unrecorded)}";
         }
+        if (WinSight.Application.FirewallControlPresenter.AskMessageKey(Field(item, "ask")) is { } ask)
+        {
+            detail = $"{detail} {text[ask]}";
+        }
+        if (Field(item, "unshown") is { } unshown and not "0")
+        {
+            detail = $"{detail} {text.Format("FirewallAskUnshown", unshown)}";
+        }
         return new FindingPresentation(text["OutboundFirewallServiceTitle"], detail);
     }
 
@@ -709,7 +708,7 @@ public static class DashboardFindingPresenter
         // UDP has no state.
         var detail = string.IsNullOrEmpty(state)
             ? text.Format("ProcessWithPid", process, pid)
-            : text.Format("ConnectionProcessState", process, pid, state);
+            : text.Format("ConnectionProcessState", process, pid, AlertText.ConnectionState(state, text));
         if (item.Severity == Severity.Notable)
         {
             // The owner's standing is the reason an external connection is flagged; say it.

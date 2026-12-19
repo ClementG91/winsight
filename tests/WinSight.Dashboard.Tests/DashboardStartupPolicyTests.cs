@@ -49,4 +49,42 @@ public sealed class DashboardStartupPolicyTests
     [Fact]
     public void AnOrdinaryStartIsNotSignatureMode() =>
         Assert.False(DashboardStartupPolicy.FromArguments(["--language", "fr"]).SignatureMode);
+
+    [Fact]
+    public void ABackgroundStartRunsEveryMonitorWithoutShowingTheWindow()
+    {
+        var policy = DashboardStartupPolicy.FromArguments(["--background"]);
+        var calls = new List<string>();
+
+        policy.Open(show: () => calls.Add("show"), startMonitoring: () => calls.Add("monitor"));
+
+        Assert.True(policy.Background);
+        Assert.Equal(["monitor"], calls);
+    }
+
+    [Fact]
+    public void AnOrdinaryStartShowsTheWindowThenMonitors()
+    {
+        var calls = new List<string>();
+
+        DashboardStartupPolicy.FromArguments([]).Open(() => calls.Add("show"), () => calls.Add("monitor"));
+
+        Assert.Equal(["show", "monitor"], calls);
+    }
+
+    [Theory]
+    [InlineData("--smoke-test", false)]
+    [InlineData("--smoke-test --background", true)]
+    public void ASmokeTestNeverMonitors(string arguments, bool background)
+    {
+        var policy = DashboardStartupPolicy.FromArguments(arguments.Split(' '));
+        var calls = new List<string>();
+
+        policy.Open(() => calls.Add("show"), () => calls.Add("monitor"));
+
+        Assert.Equal(background, policy.Background);
+        Assert.DoesNotContain("monitor", calls);
+        Assert.Equal(!background, calls.Contains("show"));
+        Assert.True(policy.ExitAfterIdle);
+    }
 }

@@ -11,9 +11,9 @@ namespace WinSight.Ransomware.Tests;
 /// The drain thread reads each written file for entropy, one at a time, and stamped the change only
 /// afterwards. Under the disk load a mass encryption causes - the case the detector exists for -
 /// that read is slow, so changes that arrived within a second were stamped seconds apart and fell
-/// out of the window. A deliberately slow entropy check stands in for the loaded disk: six files
-/// written at once must still read as a burst in a two-second window even though scoring them takes
-/// three seconds.
+/// out of the window. Here no file is scored before all six have arrived, and scoring each one moves
+/// the clock by half a second: six files that arrived together must still read as a burst in a
+/// two-second window. The clock is the test's own, so a slow machine cannot spread the arrivals.
 /// </remarks>
 public sealed class RansomwareArrivalTimeTests
 {
@@ -22,34 +22,55 @@ public sealed class RansomwareArrivalTimeTests
     [Fact]
     public void ChangesThatArriveTogetherCountTogetherHoweverSlowlyTheyAreScored()
     {
-        var directory = Path.Combine(Path.GetTempPath(), $"wsg-arrival-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
+        const int Files = 6;
+        var root = Directory.CreateTempSubdirectory("wsg-arrival-").FullName;
+        var staging = Directory.CreateDirectory(Path.Combine(root, "staging")).FullName;
+        var watched = Directory.CreateDirectory(Path.Combine(root, "watched")).FullName;
+        using var arrived = new ManualResetEventSlim();
         using var detected = new ManualResetEventSlim();
+        var stamped = 0;
+        var scored = 0;
         var watcher = new RansomwareFileWatcher(
-            [directory],
+            [watched],
             isCanary: _ => false,
-            detector: new RansomwareBurstDetector(threshold: 6, window: TimeSpan.FromSeconds(2)),
+            detector: new RansomwareBurstDetector(threshold: Files, window: TimeSpan.FromSeconds(2)),
+            clock: () =>
+            {
+                var now = T0.AddMilliseconds(500 * Volatile.Read(ref scored));
+                if (Interlocked.Increment(ref stamped) == Files)
+                {
+                    arrived.Set();
+                }
+                return now;
+            },
             looksEncrypted: _ =>
             {
-                Thread.Sleep(500);
+                arrived.Wait();
+                Interlocked.Increment(ref scored);
                 return true;
             });
         watcher.Detected += (_, _) => detected.Set();
         try
         {
             watcher.Start();
-            for (var i = 0; i < 6; i++)
+            for (var i = 0; i < Files; i++)
             {
-                File.WriteAllBytes(Path.Combine(directory, $"document-{i}.bin"), [1, 2, 3]);
+                // Moved in rather than written in place: one change for each file.
+                var name = $"document-{i}.bin";
+                File.WriteAllBytes(Path.Combine(staging, name), [1, 2, 3]);
+                File.Move(Path.Combine(staging, name), Path.Combine(watched, name));
             }
 
+            Assert.True(arrived.Wait(TimeSpan.FromSeconds(30)),
+                $"only {Volatile.Read(ref stamped)} of {Files} changes were stamped before scoring (overflows: {watcher.OverflowCount})");
             Assert.True(detected.Wait(TimeSpan.FromSeconds(30)),
                 "six files written together were not a burst once scoring them was slow");
         }
         finally
         {
+            arrived.Set();
             watcher.Dispose();
-            Directory.Delete(directory, recursive: true);
+            Directory.Delete(root, recursive: true);
         }
     }
 

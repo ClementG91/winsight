@@ -92,6 +92,7 @@ public static partial class Adapters
                     ["vector"] = e.Vector.ToString(),
                     ["name"] = e.Name,
                     ["location"] = e.Location,
+                    ["userServiceTemplate"] = e.UserServiceTemplate,
                     ["command"] = e.Command,
                     ["image"] = e.ImagePath,
                     ["expectedImage"] = e.ExpectedImagePath,

@@ -18,9 +18,13 @@ public enum OutboundFirewallMode
 /// A validated snapshot of outbound policies. Persisting enforcement is guarded by
 /// an explicit store option; a stored value never enables WFP by itself.
 /// </summary>
+/// <param name="AskUnknown">
+/// Block applications without a rule until someone answers. Only meaningful with enforcement.
+/// </param>
 public sealed record OutboundFirewallConfiguration(
     OutboundFirewallMode Mode,
-    IReadOnlyList<AppFirewallPolicy> Policies)
+    IReadOnlyList<AppFirewallPolicy> Policies,
+    bool AskUnknown = false)
 {
     public static OutboundFirewallConfiguration Empty { get; } =
         new(OutboundFirewallMode.AuditOnly, []);
@@ -63,6 +67,12 @@ public interface IFirewallStorageTrustGuard
 public sealed class FirewallPolicyStore
 {
     public const int CurrentSchemaVersion = 1;
+
+    /// <summary>
+    /// Written only while Ask is on. A version that does not know Ask refuses this schema instead of
+    /// enforcing half of what it says, and reads the file again once Ask is turned off.
+    /// </summary>
+    public const int AskSchemaVersion = 2;
     public const int MaxPolicyCount = 4096;
     public const int MaxFileBytes = 1024 * 1024;
     public const int MaxTotalPathUtf8Bytes = 256 * 1024;
@@ -230,15 +240,11 @@ public sealed class FirewallPolicyStore
         CancellationToken cancellationToken)
     {
         var trustLease = DemandTrustedStorage();
-        var validated = Validate(new PolicyDocument(
-            CurrentSchemaVersion,
-            configuration.Mode,
-            configuration.Policies?.ToArray()
-                ?? throw new ArgumentException("Policies cannot be null.", nameof(configuration))));
-        var document = new PolicyDocument(
-            CurrentSchemaVersion,
-            validated.Mode,
-            validated.Policies.ToArray());
+        if (configuration.Policies is null)
+        {
+            throw new ArgumentException("Policies cannot be null.", nameof(configuration));
+        }
+        var document = ToDocument(Validate(ToDocument(configuration)));
         var payload = JsonSerializer.SerializeToUtf8Bytes(document, SerializerOptions);
         if (payload.Length > MaxFileBytes)
         {
@@ -264,6 +270,12 @@ public sealed class FirewallPolicyStore
         _ = DemandTrustedStorage();
         return Task.CompletedTask;
     }
+
+    private static PolicyDocument ToDocument(OutboundFirewallConfiguration configuration) => new(
+        configuration.AskUnknown ? AskSchemaVersion : CurrentSchemaVersion,
+        configuration.Mode,
+        configuration.Policies.ToArray(),
+        configuration.AskUnknown ? true : null);
 
     private FirewallStorageTrustLease DemandTrustedStorage()
     {
@@ -319,10 +331,15 @@ public sealed class FirewallPolicyStore
 
     private OutboundFirewallConfiguration Validate(PolicyDocument document)
     {
-        if (document.SchemaVersion != CurrentSchemaVersion)
+        if (document.SchemaVersion is not CurrentSchemaVersion and not AskSchemaVersion)
         {
             throw new InvalidDataException(
                 $"Unsupported firewall policy schema {document.SchemaVersion}.");
+        }
+        if (document.AskUnknown != (document.SchemaVersion == AskSchemaVersion ? true : null)
+            || (document.AskUnknown == true && document.Mode != OutboundFirewallMode.Enforcement))
+        {
+            throw new InvalidDataException("Firewall policy Ask setting is inconsistent.");
         }
         if (!Enum.IsDefined(document.Mode))
         {
@@ -378,13 +395,15 @@ public sealed class FirewallPolicyStore
             policies.Add(policy with { ExecutablePath = path });
         }
 
-        return new OutboundFirewallConfiguration(document.Mode, policies.AsReadOnly());
+        return new OutboundFirewallConfiguration(
+            document.Mode, policies.AsReadOnly(), document.AskUnknown == true);
     }
 
     private sealed record PolicyDocument(
         int SchemaVersion,
         OutboundFirewallMode Mode,
-        AppFirewallPolicy[] Policies);
+        AppFirewallPolicy[] Policies,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AskUnknown = null);
 
     private sealed class OpenedStorageIdentityChangedException : Exception
     {

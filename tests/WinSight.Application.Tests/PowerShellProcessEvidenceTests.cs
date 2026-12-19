@@ -35,6 +35,16 @@ public sealed class PowerShellProcessEvidenceTests(ITestOutputHelper output)
 
         """;
 
+    // The pool starts with one thread per core, and blocking tests can hold them all. The host then
+    // notices a finished child late enough to miss a deadline that the child itself respected.
+    [Fact]
+    public void TheTestHostKeepsSpareThreadsToNoticeAFinishedChild()
+    {
+        ThreadPool.GetMinThreads(out var workers, out _);
+        Assert.True(workers >= 64,
+            $"Only {workers} pool threads start without a delay on {Environment.ProcessorCount} cores.");
+    }
+
     [Fact]
     public async Task ChildRetainsOnlyTheSelectedSystemModuleSearchPath()
     {

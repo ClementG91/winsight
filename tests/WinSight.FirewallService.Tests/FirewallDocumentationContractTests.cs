@@ -105,19 +105,20 @@ public sealed class FirewallDocumentationContractTests
         Assert.Contains("FwpmProviderGetByKey0", source, StringComparison.Ordinal);
         Assert.Contains("FwpmSubLayerGetByKey0", source, StringComparison.Ordinal);
         Assert.Contains("FwpmFilterEnum0", source, StringComparison.Ordinal);
-        Assert.Contains("owned.Count != expected.Count", source, StringComparison.Ordinal);
+        Assert.Contains("owned.Count == expected.Count", source, StringComparison.Ordinal);
         Assert.Contains("filter.ProviderKey == ProviderKey", source, StringComparison.Ordinal);
         Assert.Contains("filter.SubLayerKey == SublayerKey", source, StringComparison.Ordinal);
         Assert.Contains("filter.LayerKey == expected.LayerKey", source, StringComparison.Ordinal);
-        Assert.Contains("filter.ActionType == FwpActionBlock", source, StringComparison.Ordinal);
+        Assert.Contains("filter.ActionType == ActionFor(expected.Role)", source, StringComparison.Ordinal);
         Assert.Contains("filter.ConditionCount == 1", source, StringComparison.Ordinal);
-        Assert.Contains("condition.FieldKey == AleAppIdCondition", source, StringComparison.Ordinal);
+        Assert.Contains("filter.Weight == (byte)expected.Role", source, StringComparison.Ordinal);
+        Assert.Contains("condition.FieldKey == wanted.FieldKey", source, StringComparison.Ordinal);
         // Both were missing from this list. Matching on anything but equality inverts the filter,
         // and a null value would compare an app-id blob that is not there.
-        Assert.Contains("condition.MatchType == FwpMatchEqual", source, StringComparison.Ordinal);
+        Assert.Contains("condition.MatchType == wanted.MatchType", source, StringComparison.Ordinal);
         Assert.Contains("condition.Value is not null", source, StringComparison.Ordinal);
-        Assert.Contains("condition.Type == FwpByteBlobType", source, StringComparison.Ordinal);
-        Assert.Contains("condition.Value.AsSpan().SequenceEqual(expected.AppId)", source,
+        Assert.Contains("condition.Type == wanted.Type", source, StringComparison.Ordinal);
+        Assert.Contains("condition.Value.AsSpan().SequenceEqual(wanted.Value)", source,
             StringComparison.Ordinal);
 
         // Regression: the exact-shape check must mask the INDEXED flag WFP sets on its own, not

@@ -42,12 +42,18 @@ public readonly record struct PersistenceIdentity(
         var target = entry.ExpectedImagePath ?? entry.ImagePath ?? entry.Command;
         return new PersistenceIdentity(
             entry.Vector,
-            entry.Name.ToLowerInvariant(),
+            (entry.UserServiceTemplate ?? entry.Name).ToLowerInvariant(),
             Canonicalize(target),
             CanonicalizeArguments(entry.Command),
-            entry.Location.ToLowerInvariant(),
+            LocationOf(entry).ToLowerInvariant(),
             entry.Source);
     }
+
+    /// <summary>Where the entry is; for the copy of a per-user service, where that service is.</summary>
+    private static string LocationOf(AutostartEntry entry) =>
+        entry.UserServiceTemplate is { } template && entry.Location.EndsWith('\\' + entry.Name, StringComparison.Ordinal)
+            ? entry.Location[..^entry.Name.Length] + template
+            : entry.Location;
 
     /// <summary>
     /// Everything after the executable on a command line, canonicalised.

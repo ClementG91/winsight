@@ -1,0 +1,34 @@
+<Window x:Class="WinSight.Dashboard.FirewallAskWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:WinSight.Dashboard"
+        Title="{Binding [FirewallAskTitle], Source={x:Static local:LocalizationManager.Instance}}"
+        Icon="Assets/winsight-logo.png" Width="680" Height="620" MinWidth="560" MinHeight="460"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBrush}">
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"
+                       Text="{Binding [FirewallAskTitle], Source={x:Static local:LocalizationManager.Instance}}" />
+            <TextBlock Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}"
+                       Text="{Binding [FirewallAskExplain], Source={x:Static local:LocalizationManager.Instance}}" />
+            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}"
+                       Text="{Binding [FirewallAskLimits], Source={x:Static local:LocalizationManager.Instance}}" />
+            <TextBlock x:Name="ListText" Margin="0,14,0,6" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+            <CheckBox x:Name="AllCheck" Margin="0,0,0,6" Checked="AllCheck_Changed" Unchecked="AllCheck_Changed"
+                      Content="{Binding [FirewallAskAll], Source={x:Static local:LocalizationManager.Instance}}" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock x:Name="StatusText" Margin="0,10,0,0" Foreground="{DynamicResource NoticeTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Assertive" />
+            <UniformGrid Rows="1" Margin="-4,12,-4,0">
+                <Button x:Name="CancelButton" Margin="4,0" IsCancel="True" IsDefault="True" Click="CancelButton_Click"
+                        Content="{Binding [FirewallAskCancel], Source={x:Static local:LocalizationManager.Instance}}" />
+                <Button x:Name="StartButton" Margin="4,0" IsEnabled="False" Click="StartButton_Click"
+                        Content="{Binding [FirewallAskConfirm], Source={x:Static local:LocalizationManager.Instance}}" />
+            </UniformGrid>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="Applications" />
+        </ScrollViewer>
+    </DockPanel>
+</Window>

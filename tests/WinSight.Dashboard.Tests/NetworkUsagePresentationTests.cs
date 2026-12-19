@@ -46,8 +46,17 @@ public sealed class NetworkUsagePresentationTests
     [Fact]
     public void AnAxisHasNoUselessDecimal()
     {
-        Assert.Equal("20 GB", DashboardFindingPresenter.RoundBytes(20UL << 30, LocalizationManager.Instance));
-        Assert.Equal("512 MB", DashboardFindingPresenter.RoundBytes(512UL << 20, LocalizationManager.Instance));
+        var original = LocalizationManager.Instance.CurrentCode;
+        try
+        {
+            LocalizationManager.Instance.SetCulture("en");
+            Assert.Equal("20 GB", DashboardFindingPresenter.RoundBytes(20UL << 30, LocalizationManager.Instance));
+            Assert.Equal("512 MB", DashboardFindingPresenter.RoundBytes(512UL << 20, LocalizationManager.Instance));
+        }
+        finally
+        {
+            LocalizationManager.Instance.SetCulture(original);
+        }
     }
 
     [Fact]

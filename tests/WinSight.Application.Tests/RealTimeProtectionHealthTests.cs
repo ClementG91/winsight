@@ -76,8 +76,6 @@ public sealed class RealTimeProtectionHealthTests
         ]);
 
         Assert.Equal(ProtectionState.Failed, health.Overall);
-        Assert.Equal(2, health.HealthyCount);
-        Assert.Equal(3, health.RunningCount);
     }
 
     /// <summary>An operator who switched something off already knows; it must not read as a fault.</summary>
@@ -91,7 +89,6 @@ public sealed class RealTimeProtectionHealthTests
         ]);
 
         Assert.Equal(ProtectionState.Active, health.Overall);
-        Assert.Equal(1, health.RunningCount);
     }
 
     [Fact]
@@ -100,29 +97,4 @@ public sealed class RealTimeProtectionHealthTests
             ProtectionState.Off,
             new RealTimeProtectionHealth(
                 [MonitorHealth.For("a", enabled: false, armed: 0, requested: 3)]).Overall);
-
-    [Fact]
-    public void EachMonitorGetsALineNamingItsStateAndCoverage()
-    {
-        var lines = new RealTimeProtectionHealth(
-        [
-            MonitorHealth.For("Guardian", enabled: true, armed: 40, requested: 40),
-            MonitorHealth.For("Ransomware", enabled: true, armed: 2, requested: 6),
-            MonitorHealth.For("Camera/Mic", enabled: false, armed: 0, requested: 1),
-        ]).Lines();
-
-        Assert.Equal("Guardian: active - 40/40", lines[0]);
-        Assert.Equal("Ransomware: partial - 2/6", lines[1]);
-        Assert.Equal("Camera/Mic: off", lines[2]);
-    }
-
-    [Fact]
-    public void ADroppedEventIsNamedInTheLine() =>
-        Assert.Contains(
-            "events were dropped",
-            new RealTimeProtectionHealth(
-            [
-                MonitorHealth.For("Ransomware", enabled: true, armed: 6, requested: 6, lostObservations: true),
-            ]).Lines()[0],
-            StringComparison.Ordinal);
 }

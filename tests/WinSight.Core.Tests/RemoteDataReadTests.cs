@@ -57,6 +57,24 @@ public sealed class RemoteDataReadTests : IDisposable
         Assert.Contains("not on this machine", refused.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Gate 48: the delete open asks for data access, and that open alone made the provider download
+    /// a cloud-only ransomware decoy. A file whose data is elsewhere is left where it is.
+    /// </summary>
+    [Fact]
+    public void AFileMarkedOfflineIsNeverOpenedForDeletion()
+    {
+        File.SetAttributes(_path, File.GetAttributes(_path) | FileAttributes.Offline);
+
+        using (var lease = AutomaticFileAccess.TryAcquireForDelete(_path, out var missing))
+        {
+            Assert.Null(lease);
+            Assert.False(missing);
+        }
+        Assert.False(AutomaticFileAccess.TryDeleteFile(_path));
+        Assert.True(File.Exists(_path));
+    }
+
     [Fact]
     public void TheSignatureReportTreatsAnOfflineFileAsUnreadable()
     {

@@ -27,6 +27,7 @@
 #   {"action":"collect","runName":"..."}
 #   {"action":"control"}
 #   {"action":"network","runName":"..."}   {"action":"network-collect","runName":"..."}
+#   {"action":"pause","runName":"..."}     while the soak gate runs: saves its VM; "collect" resumes it
 #   {"action":"stop"}
 [CmdletBinding()]
 param(
@@ -130,7 +131,7 @@ function Get-Field($Request, [string]$Name) {
 
 function Get-Arguments($Request) {
     $action = [string](Get-Field $Request 'action')
-    if ($action -notin 'ping', 'stage', 'qualify', 'collect', 'control', 'network', 'network-collect', 'stop') { throw 'unknown action' }
+    if ($action -notin 'ping', 'stage', 'qualify', 'collect', 'control', 'network', 'network-collect', 'pause', 'stop') { throw 'unknown action' }
     $arguments = @()
     if ($action -in 'qualify', 'collect', 'network', 'network-collect') {
         $runName = [string](Get-Field $Request 'runName')
@@ -142,6 +143,8 @@ function Get-Arguments($Request) {
         if ($gates.Count -gt 40) { throw 'too many gates' }
         foreach ($gate in $gates) { if ([string]$gate -notmatch '^\d{2}-[a-z0-9-]{1,40}$') { throw 'invalid gate' } }
         if ($gates.Count -gt 0) { $arguments += @('-Gates', ($gates -join ',')) }
+        # Fourteen days: the soak counts running time only, and its deadline also covers its pauses.
+        if ('49-ask-soak' -cin $gates) { $arguments += @('-TimeoutMinutes', 20160) }
     }
     if ($action -in 'qualify', 'network') {
         # The memory of the VM under test: the target, beside the control, in the network run.
@@ -158,6 +161,18 @@ function Get-Arguments($Request) {
         if ($modeProperty.Value -ceq 'automatic') { $arguments += '-AutomaticCredential' }
     }
     return , $arguments
+}
+
+# True once, when a request asks for this run to pause. Every other request keeps its place in the queue.
+function Receive-PauseRequest([string]$RunName) {
+    foreach ($file in Get-ChildItem -LiteralPath $Requests -Filter '*.json' -File -Force | Where-Object { -not $processed.Contains($_.Name) }) {
+        $asked = Read-Request $file
+        if ($null -eq $asked -or [string](Get-Field $asked 'action') -cne 'pause' -or [string](Get-Field $asked 'runName') -cne $RunName) { continue }
+        [void]$processed.Add($file.Name)
+        Add-SharedLine -Path $processedPath -Line $file.Name
+        return $true
+    }
+    return $false
 }
 
 # Capture the candidate once, then use its inventory rather than enumerate mutable source paths.
@@ -291,6 +306,7 @@ while ((Get-Date) -lt $deadline) {
         $entry.arguments = $arguments -join ' '
         if ($entry.action -eq 'stop') { Say 'stop requested'; break }
         if ($entry.action -eq 'ping') { Say "ping $id"; continue }
+        if ($entry.action -eq 'pause') { throw 'no soak of that name is running' }
         Assert-Harness
         if ($entry.action -eq 'stage') { Say "staged candidate $(Invoke-Stage $request)"; continue }
         # Checked again before every run, not only at start: the disks are what the evidence comes from.
@@ -322,6 +338,9 @@ while ((Get-Date) -lt $deadline) {
         $log = Join-Path $runnerDir "logs\$id-$stamp.log"
         $driverHeartbeat = Join-Path $runnerDir "logs\$id-$stamp-heartbeat.json"
         $arguments += @('-DriverHeartbeat', $driverHeartbeat)
+        $soak = $entry.action -in 'qualify', 'collect' -and ($arguments -join ' ') -cmatch '49-ask-soak'
+        $pauseName = "logs\$id-$stamp-pause.txt"
+        if ($soak) { $arguments += @('-PauseMarker', (Join-Path $runnerDir $pauseName)) }
         $entry.log = $log
         $status.current = $entry
         Save-Status
@@ -346,6 +365,10 @@ while ((Get-Date) -lt $deadline) {
                 $staleReported = $true
             }
             Save-Status
+            if ($soak -and -not $exited -and (Receive-PauseRequest ([string](Get-Field $request 'runName')))) {
+                Write-SharedText -Path (Join-Path $runnerDir $pauseName) -Text 'pause'
+                Say 'pause requested: the VM is saved once the soak has begun'
+            }
         } while (-not $exited)
         $entry.exit = $process.ExitCode
         Say "$($entry.action) finished with exit $($entry.exit)"

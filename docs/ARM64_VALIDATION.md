@@ -293,7 +293,7 @@ would be measuring nothing. Use protected Windows PowerShell as a separate HTTP 
 ```
 
 Now, in an **elevated** dashboard: *Outbound firewall* → *Start analysis* → *Block an app…* →
-the absolute path in `$target` → then *Enable enforcement* and confirm.
+the absolute path in `$target` → then *Turn on filtering* and confirm.
 
 ```powershell
 & $svc enforce-status

@@ -1,8 +1,10 @@
 using System.Collections;
 using System.Globalization;
 using System.Resources;
+using WinSight.Application;
 using WinSight.Firewall;
 using WinSight.Persistence;
+
 using Xunit;
 
 namespace WinSight.Dashboard.Tests;
@@ -51,6 +53,26 @@ public sealed class LocalizationTests
         {
             localization.SetCulture(original);
             DashboardTools.Reload();
+        }
+    }
+
+    /// <summary>A sentence that sends the reader to a check box has to call it what the check box says.</summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("fr")]
+    [InlineData("es")]
+    public void TheFirewallHintNamesTheFilterByItsLabel(string culture)
+    {
+        var localization = LocalizationManager.Instance;
+        var original = localization.CurrentCode;
+        try
+        {
+            localization.SetCulture(culture);
+            Assert.Contains(localization["FlaggedOnly"], localization["FirewallControlsHint"], StringComparison.Ordinal);
+        }
+        finally
+        {
+            localization.SetCulture(original);
         }
     }
 
@@ -121,7 +143,7 @@ public sealed class LocalizationTests
         "ChangeFieldVersion",
         "InfoSeverity",
         "NetConfigProxy",
-        "RansomwareProtectionShort",
+        "ProtectionHealthActive", // "Protection active" reads the same in French
         "RemoteSetting_control", // "control" is the same word in Spanish
         "RemoteSetting_port", // "port" is the same word in French
         "RemoteSetting_service", // "service" is the same word in French
@@ -308,19 +330,19 @@ public sealed class LocalizationTests
     [Theory]
     [InlineData(
         "en",
-        "Turn off outbound filtering and lift every WinSight block? The machine returns to audit-only.",
-        "Service endpoint reachable; audit-only. Policies are recorded but nothing is blocked.",
-        "Service endpoint reachable and enforcing per-application policies.")]
+        "Turn off outbound filtering and lift every WinSight block? Nothing will be blocked until you turn filtering on again.",
+        "The service answers, and filtering is off: rules are saved but nothing is blocked.",
+        "The service answers, and filtering by application is active.")]
     [InlineData(
         "fr",
-        "Désactiver le filtrage et lever tous les blocages WinSight ? La machine repasse en audit seul.",
-        "Point de service accessible, audit seul. Les politiques sont enregistrées mais rien n’est bloqué.",
-        "Point de service accessible ; le filtrage par application est actif.")]
+        "Désactiver le filtrage et lever tous les blocages WinSight ? Rien ne sera bloqué tant que vous n’aurez pas réactivé le filtrage.",
+        "Le service répond, et le filtrage est désactivé : les règles sont enregistrées mais rien n’est bloqué.",
+        "Le service répond, et le filtrage par application est actif.")]
     [InlineData(
         "es",
-        "¿Desactivar el filtrado y levantar todos los bloqueos de WinSight? La máquina vuelve a solo auditoría.",
-        "Punto de servicio accesible, solo auditoría. Las políticas se registran pero no se bloquea nada.",
-        "Punto de servicio accesible; el filtrado por aplicación está activo.")]
+        "¿Desactivar el filtrado y levantar todos los bloqueos de WinSight? No se bloqueará nada hasta que vuelva a activar el filtrado.",
+        "El servicio responde y el filtrado está desactivado: las reglas se guardan pero no se bloquea nada.",
+        "El servicio responde y el filtrado por aplicación está activo.")]
     public void FirewallTrustBoundaryText_UsesFilteringAndReachabilitySemantics(
         string culture,
         string expectedEmergencyConfirmation,
@@ -338,6 +360,27 @@ public sealed class LocalizationTests
             Assert.DoesNotContain("installed", localization["OutboundFirewallAuditOnly"], StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("installé", localization["OutboundFirewallAuditOnly"], StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("instalado", localization["OutboundFirewallAuditOnly"], StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            localization.SetCulture(original);
+        }
+    }
+
+    /// <summary>The page says how many checks it runs, so a check added to it must change the sentence.</summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("fr")]
+    [InlineData("es")]
+    public void TheOverviewAnnouncesTheChecksItReallyRuns(string culture)
+    {
+        var localization = LocalizationManager.Instance;
+        var original = localization.CurrentCode;
+        try
+        {
+            localization.SetCulture(culture);
+
+            Assert.Contains($" {Adapters.OverviewCommands.Count} ", localization["ToolOverviewDescription"], StringComparison.Ordinal);
         }
         finally
         {
@@ -394,7 +437,6 @@ public sealed class LocalizationTests
 
             Assert.Equal(expectedButton, localization["VtSave"]);
             Assert.Contains(expectedSavedDetail, localization["VtSaved"], StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("●", localization["LocalAnalysis"], StringComparison.Ordinal);
         }
         finally
         {

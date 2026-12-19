@@ -1,3 +1,82 @@
+## Unreleased
+
+### Added
+
+- **Ask when an unknown application connects.** The firewall can now block every application without a rule and
+  show a window: allow or block until restart, or always. It is off until an administrator turns it on, from a
+  window that lists the applications already seen so you can allow them first. The first attempt always fails;
+  if you allow the application, try again in it. If nobody can answer, applications without a rule are allowed
+  again: 30 seconds after the dashboard closes, or at once if the service stops. An answer that lasts needs an
+  administrator, so Windows asks for approval. See [Asking](docs/WFP_DESIGN.md#asking-about-unknown-applications)
+  for what it does not cover.
+- **A decision when ransomware protection detects something.** A window lists the programs that may be
+  responsible; you can suspend, resume or end one. Nothing is done until you choose.
+- **A decision when an application uses the camera or microphone.** You can stop the alerts for that
+  application, or close it. `winsight rules` lists the choice and `winsight revoke` undoes it.
+- **Start with Windows**, off by default, in the dashboard settings. WinSight then starts in the notification
+  area, without a window.
+
+### Changed
+
+- **A simpler dashboard.** The 23 checks are in five groups: Essentials, Programs and startup, Privacy, Network
+  and firewall, and Windows protection. A number shows where something needs attention. Buttons that do not
+  apply to the selected result are hidden.
+- **The dashboard fits small windows and large text.** Nothing is cut or overlaps down to 660 x 440. In a narrow
+  window, the list of checks opens from a button.
+- **The language is now in Settings**, next to starting with Windows and the VirusTotal key.
+- The state of the real-time protections, the startup item in a Guardian alert and the ransomware notification
+  are now translated. Every dialog follows the high contrast theme of Windows.
+- Recorded alerts, connection states and startup locations are now shown in the language of the dashboard. The
+  alert journal itself stays in English. The explanations on each page are shorter and use plainer words.
+
+### Fixed
+
+- **The firewall could stay "degraded" after one slow second.** When Windows took more than a second to list its
+  filters, on a busy computer for example, WinSight reported the firewall as degraded until it was turned on
+  again, although every block still worked. It now checks again and returns to active once the filters are
+  proven. Filters that were really changed still need you to turn it on again.
+- **A firewall change could be called "unavailable" although it was applied.** The dashboard gave the service two
+  seconds to apply a rule, which a busy computer can exceed. It now waits for the outcome.
+- A long list, such as loaded modules, no longer pushes the actions for the selected result out of view.
+- **The results table no longer traps the keyboard.** Tab went through every cell and moved the selection, so
+  the buttons under the table could only act on its last row. It now leaves the table at once and keeps the
+  selected row. Tab also visits the window in reading order.
+- **A camera that was removed could stay "in use".** When a camera disappeared while an app streamed from it,
+  `av --watch` and the dashboard kept showing that use, often until the app was closed. WinSight now asks
+  Windows whether the camera still exists.
+- **A camera or microphone already in use when monitoring starts is now announced**, as a use in progress.
+  Before, it could pass without an alert.
+- A one-shot `av` run at the moment a camera starts no longer stops at the first report, which comes just
+  before the one that says the camera is streaming.
+- **An elevated launch no longer announces protected scheduled tasks as new each time.** Without administrator
+  rights the Task Scheduler hides some tasks without saying so; Guardian took them for removed and announced
+  them all again at the next elevated launch. An unelevated scan now says its list of tasks is partial. The
+  first elevated launch after this update can still announce them once.
+- **Guardian no longer announces the same Windows services at each sign-in.** Windows copies its per-user
+  services under a new name each time, such as `cbdhsvc_a2ba2`, and each copy passed for a new service, also in
+  `changes` and `diff`. A copy that differs in any way from what Windows writes is still announced. A reference
+  or report saved by an earlier version can still show them once.
+- **The ransomware window could show a program without its name**, as "(pid 8176) is suspended". Windows
+  gives some programs, console ones among them, a blank name; WinSight now names them by their file.
+
+### Security
+
+- **The DLL of a service could be missing from the report.** Windows also loads a service DLL named in the
+  service key itself, as it does for its own `DoSvc`; WinSight read only the `Parameters` subkey. Both are now
+  read, by the scan and by Guardian. At the first launch after this update, Guardian can announce once a DLL
+  that was already there.
+
+### Documentation
+
+- A microphone captured in exclusive mode is seen live; the documentation said it was not.
+
+### Dependencies
+
+- softprops/action-gh-release 3.0.5 → 3.0.6 (release workflow; documentation and tests only).
+- xunit.runner.visualstudio 4.0.1 → 4.0.2. Test-only.
+- ModelContextProtocol stays on 2.4.1: 2.5.0 requires the 11.0 Microsoft.Extensions packages, and the
+  app stays on the .NET 10 servicing line until it moves to .NET 11 as a whole.
+
 ## 0.17.1 - 2026-12-15
 
 ### Fixed

@@ -93,4 +93,26 @@ public sealed class InstallerUninstallContractTests
         Assert.Contains("PASS blocked-service", gate, StringComparison.Ordinal);
         Assert.Contains("Assert-NoWinSightWfpObject", gate, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// The sign-in entry is offered once, unticked, for the user who installs; an upgrade never brings it
+    /// back, and the uninstall removes only the entry that starts this installation.
+    /// </summary>
+    [Fact]
+    public void TheSignInEntryIsAnUntickedFirstInstallChoiceWithTheDashboardsOwnCommand()
+    {
+        var script = Read("installer", "WinSight.iss");
+
+        Assert.Contains("Name: \"startwithwindows\"; Description: \"{cm:StartWithWindows}\"; Flags: unchecked; Check: OffersSignInStartup", script, StringComparison.Ordinal);
+        var offer = Between(script, "function OffersSignInStartup(): Boolean;", "end;");
+        Assert.Contains("not IsAdminInstallMode", offer, StringComparison.Ordinal);
+        Assert.Contains("not RegKeyExists(HKCU,", offer, StringComparison.Ordinal);
+
+        var command = new SignInStartup(@"{app}\winsight-dashboard.exe").Command;
+        Assert.Contains($"ValueName: \"WinSight\"; ValueData: \"{command.Replace("\"", "\"\"", StringComparison.Ordinal)}\"; Tasks: startwithwindows", script, StringComparison.Ordinal);
+
+        var removal = Between(script, "procedure RemoveSignInStartupOfThisInstallation();", "procedure CurUninstallStepChanged");
+        Assert.Contains(@"ExpandConstant('{app}\winsight-dashboard.exe') + '"" --background'", removal, StringComparison.Ordinal);
+        Assert.Contains("exit;", removal, StringComparison.Ordinal);
+    }
 }

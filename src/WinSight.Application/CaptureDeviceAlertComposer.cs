@@ -42,7 +42,10 @@ public sealed class CaptureDeviceAlertComposer
         new CaptureDeviceProcessLocator(new RunningImageSource(), new Win32ProcessInspector()).Locate,
         new PackageNameResolver(new InstalledPackageNameSource()));
 
-    public CaptureDeviceAlert Compose(DeviceEvent deviceEvent, DateTimeOffset when)
+    /// <param name="deviceEvent">What the watch saw.</param>
+    /// <param name="when">When it saw it.</param>
+    /// <param name="allowedBy">The rule that silences this alert; the journal names it.</param>
+    public CaptureDeviceAlert Compose(DeviceEvent deviceEvent, DateTimeOffset when, ResponseRule? allowedBy = null)
     {
         ArgumentNullException.ThrowIfNull(deviceEvent);
         var usage = deviceEvent.Usage;
@@ -54,7 +57,8 @@ public sealed class CaptureDeviceAlertComposer
             usage.App,
             appName,
             named ? ProcessList(match!.Processes, JournalProcesses) : null,
-            named ? null : match?.Reason);
+            named ? null : match?.Reason,
+            allowedBy?.Id.ToString());
         return new CaptureDeviceAlert(
             new SecurityAlert(
                 when, CameraMicJournalDetail.Source, $"{usage.Kind}{deviceEvent.Kind}", detail.Format()),
@@ -79,7 +83,7 @@ public sealed class CaptureDeviceAlertComposer
     /// <c>chrome.exe (pid 10, 30), helper.exe (pid 20)</c>. Every candidate up to
     /// <paramref name="limit"/>, then how many more there are.
     /// </summary>
-    internal static string ProcessList(IReadOnlyList<CaptureDeviceProcess> processes, int limit)
+    public static string ProcessList(IReadOnlyList<CaptureDeviceProcess> processes, int limit)
     {
         var listed = processes
             .Select(process => (Name: Path.GetFileName(process.ImagePath), process.Identity.Pid))

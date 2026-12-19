@@ -37,7 +37,7 @@ Windows Server and x64 emulation on Arm64 remain outside the desktop runtime qua
 From v0.16.5, go directly to v0.17.1: that upgrade
 [failed with the v0.17.0 installer](validation/2026-12-13-v0.17.0-x64-published-qualification.md). Check
 [production readiness](PRODUCTION_READINESS.md) before relying on an in-place upgrade from another
-version. The examples below use v0.17.1.
+version. The examples below use v0.18.0.
 
 1. Download the installer matching the processor architecture.
 2. Verify its checksum using the adjacent `.sha256` file (see below).
@@ -122,7 +122,8 @@ WinSight ships `winsight-firewall-service.exe`, an opt-in LocalSystem service th
 It starts in audit-only mode. An elevated operator may then enable per-application WFP
 filtering through the dashboard's authenticated IPC flow; the dashboard reports desired
 mode separately from effective runtime state and claims filtering only after the running
-service proves every stored block was applied.
+service proves every stored block was applied. An elevated operator can also have applications
+without a rule blocked until you answer; see [ADMINISTRATION.md](ADMINISTRATION.md#asking-about-unknown-applications).
 
 > **The default per-user install directory cannot host this service.** A LocalSystem
 > service whose binary sits where an unprivileged account can rewrite it is a privilege
@@ -191,7 +192,7 @@ unit tests do not qualify this feature for production.
 Verify a download in PowerShell:
 
 ```powershell
-$artifact = "winsight-v0.17.1-win-x64-setup.exe"
+$artifact = "winsight-v0.18.0-win-x64-setup.exe"
 $line = [IO.File]::ReadAllText("$artifact.sha256").TrimEnd("`r", "`n")
 $match = [regex]::Match($line, '^(?<hash>[0-9a-f]{64})  (?<name>[^\\/]+)$')
 if (-not $match.Success -or $match.Groups['name'].Value -cne $artifact) {
@@ -211,10 +212,10 @@ protect integrity and provenance, but they are not a substitute for Authenticode
 
 ```powershell
 # Per-user, silent, no automatic launch
-./winsight-v0.17.1-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+./winsight-v0.18.0-win-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 
 # Explicit language: english, french, or spanish
-./winsight-v0.17.1-win-x64-setup.exe /LANG=french
+./winsight-v0.18.0-win-x64-setup.exe /LANG=french
 ```
 
 Use the architecture-specific artifact in deployment tooling. Do not redistribute

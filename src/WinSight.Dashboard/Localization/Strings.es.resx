@@ -6,11 +6,9 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="WindowTitle" xml:space="preserve"><value>WinSight, seguridad de Windows</value></data>
   <data name="AppTagline" xml:space="preserve"><value>Comprenda lo que ocurre en su PC, sin telemetría</value></data>
-  <data name="LocalAnalysis" xml:space="preserve"><value>Análisis local</value></data>
-  <data name="LanguageLabel" xml:space="preserve"><value>Idioma</value></data>
   <data name="LanguagePickerAutomation" xml:space="preserve"><value>Idioma de la interfaz</value></data>
   <data name="SettingsButton" xml:space="preserve"><value>⚙ Ajustes</value></data>
-  <data name="SettingsAutomation" xml:space="preserve"><value>Abrir los ajustes de servicios opcionales</value></data>
+  <data name="SettingsAutomation" xml:space="preserve"><value>Abrir los ajustes</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>Ajustes de WinSight</value></data>
   <data name="VtSettingsHeading" xml:space="preserve"><value>Reputación de VirusTotal</value></data>
   <data name="VtSettingsDescription" xml:space="preserve"><value>Opcional. WinSight solo envía a VirusTotal el hash SHA-256 de un archivo existente destacable. No se sube ningún archivo. El acceso MCP nunca activa estas solicitudes.</value></data>
@@ -30,8 +28,7 @@
   <data name="VtDisabled" xml:space="preserve"><value>VirusTotal está desactivado para WinSight.</value></data>
   <data name="VtDisabledEnvironment" xml:space="preserve"><value>Clave cifrada eliminada. VirusTotal sigue activado por WINSIGHT_VT_KEY; elimine esa variable para desactivarlo.</value></data>
   <data name="VtSettingsError" xml:space="preserve"><value>No se pudo cambiar el ajuste: {0}</value></data>
-  <data name="ChooseCheckTitle" xml:space="preserve"><value>¿Qué quieres comprobar?</value></data>
-  <data name="ChooseCheckSubtitle" xml:space="preserve"><value>Elige un análisis. La vista general es la opción recomendada para empezar.</value></data>
+  <data name="ChooseCheckTitle" xml:space="preserve"><value>¿Qué quiere comprobar?</value></data>
   <data name="ToolPickerAutomation" xml:space="preserve"><value>Tipo de análisis</value></data>
   <data name="FlaggedOnly" xml:space="preserve"><value>Mostrar solo lo que requiere atención</value></data>
   <data name="FlaggedOnlyTooltip" xml:space="preserve"><value>Oculta los elementos normales para reducir el ruido.</value></data>
@@ -51,12 +48,11 @@
   <data name="StopAnalysis" xml:space="preserve"><value>Detener</value></data>
   <data name="StopAfterStep" xml:space="preserve"><value>Detener después de este paso</value></data>
   <data name="ProgressAutomation" xml:space="preserve"><value>Progreso del análisis</value></data>
-  <data name="ReadySummary" xml:space="preserve"><value>Listo. Selecciona un análisis y pulsa Iniciar.</value></data>
+  <data name="ReadySummary" xml:space="preserve"><value>Listo. Elija un análisis a la izquierda e inícielo.</value></data>
   <data name="RunThisAnalysis" xml:space="preserve"><value>Ejecute «{0}» para mostrar sus propios resultados.</value></data>
   <data name="NoAnalysisForTool" xml:space="preserve"><value>Aquí no se muestran resultados de otra categoría. Inicia esta comprobación o la vista general.</value></data>
-  <data name="NoOverviewResults" xml:space="preserve"><value>Ejecuta una vez la vista general para reutilizar sus resultados en cada categoría incluida.</value></data>
+  <data name="NoOverviewResults" xml:space="preserve"><value>Ejecute una vez la vista general para reutilizar sus resultados en cada categoría incluida.</value></data>
   <data name="NotIncludedInOverview" xml:space="preserve"><value>Este análisis especializado no está incluido en la vista general. Ejecútalo una vez para mostrar y conservar sus resultados.</value></data>
-  <data name="ReportPickerAutomation" xml:space="preserve"><value>Informe mostrado</value></data>
   <data name="ResultsAutomation" xml:space="preserve"><value>Resultados de seguridad</value></data>
   <data name="PriorityHeader" xml:space="preserve"><value>Prioridad</value></data>
   <data name="ObservedItemHeader" xml:space="preserve"><value>Elemento observado</value></data>
@@ -67,23 +63,22 @@
   <data name="CopyDetails" xml:space="preserve"><value>Copiar detalles</value></data>
   <data name="ExportReport" xml:space="preserve"><value>Exportar…</value></data>
   <data name="ReadOnlyFooter" xml:space="preserve"><value>WinSight nunca elimina ni bloquea automáticamente; los cambios del firewall son siempre su elección explícita. VirusTotal es opcional en Ajustes.</value></data>
-  <data name="FirewallControlsTitle" xml:space="preserve"><value>Controles del firewall</value></data>
-  <data name="FirewallControlsHint" xml:space="preserve"><value>Bloquea una app, o selecciona una fila de política abajo para permitirla, bloquearla o quitarla. Desmarca «Mostrar solo lo que merece atención» para ver todas las políticas.</value></data>
+  <data name="FirewallControlsHint" xml:space="preserve"><value>Bloquee una aplicación, o seleccione una en la lista de abajo para permitirla, bloquearla o quitar su regla. Desmarque «Mostrar solo lo que requiere atención» para ver todas las reglas.</value></data>
   <data name="FirewallBlockApp" xml:space="preserve"><value>Bloquear una app…</value></data>
   <data name="FirewallAllowSelected" xml:space="preserve"><value>Permitir</value></data>
   <data name="FirewallBlockSelected" xml:space="preserve"><value>Bloquear</value></data>
   <data name="FirewallRemoveSelected" xml:space="preserve"><value>Quitar</value></data>
   <data name="FirewallEmergencyDisable" xml:space="preserve"><value>Desactivación de emergencia</value></data>
-  <data name="FirewallEmergencyConfirm" xml:space="preserve"><value>¿Desactivar el filtrado y levantar todos los bloqueos de WinSight? La máquina vuelve a solo auditoría.</value></data>
-  <data name="FirewallSelectAppTitle" xml:space="preserve"><value>Selecciona una aplicación para bloquear</value></data>
+  <data name="FirewallEmergencyConfirm" xml:space="preserve"><value>¿Desactivar el filtrado y levantar todos los bloqueos de WinSight? No se bloqueará nada hasta que vuelva a activar el filtrado.</value></data>
+  <data name="FirewallSelectAppTitle" xml:space="preserve"><value>Seleccione una aplicación para bloquear</value></data>
   <data name="FirewallExeFilter" xml:space="preserve"><value>Ejecutables (*.exe)|*.exe|Todos los archivos (*.*)|*.*</value></data>
   <data name="FirewallActionApplied" xml:space="preserve"><value>Cambio del firewall aplicado.</value></data>
-  <data name="FirewallActionAppliedNotEnforced" xml:space="preserve"><value>Guardado. Este bloqueo solo filtra el tráfico cuando se activa el filtrado del firewall (acción con privilegios).</value></data>
-  <data name="FirewallActionUnavailable" xml:space="preserve"><value>El servicio de firewall no está disponible. Instálalo e inícialo, luego inténtalo de nuevo.</value></data>
-  <data name="FirewallActionUnauthorized" xml:space="preserve"><value>No tiene autorización para cambiar la política del firewall en esta máquina.</value></data>
+  <data name="FirewallActionAppliedNotEnforced" xml:space="preserve"><value>Guardado. No se bloquea nada hasta que se active el filtrado, lo que requiere permisos de administrador.</value></data>
+  <data name="FirewallActionUnavailable" xml:space="preserve"><value>El servicio de firewall no está disponible. Instálelo e inícielo, luego inténtelo de nuevo.</value></data>
+  <data name="FirewallActionUnauthorized" xml:space="preserve"><value>No tiene permiso para cambiar las reglas del firewall en este PC.</value></data>
   <data name="FirewallEnableEnforcement" xml:space="preserve"><value>Activar el filtrado</value></data>
   <data name="FirewallEnforcementActiveLabel" xml:space="preserve"><value>Filtrado activo</value></data>
-  <data name="FirewallEnableEnforcementConfirm" xml:space="preserve"><value>¿Empezar a filtrar el tráfico saliente ahora? Cada bloqueo guardado surte efecto en la siguiente conexión de la aplicación - las que ya están abiertas no se cortan - y su tráfico local (loopback) también se filtra, lo que puede romper la comunicación entre partes de una misma aplicación. La desactivación de emergencia devuelve la máquina a solo auditoría en cualquier momento.</value></data>
+  <data name="FirewallEnableEnforcementConfirm" xml:space="preserve"><value>¿Empezar a filtrar el tráfico saliente ahora? Cada bloqueo guardado surte efecto en la siguiente conexión de la aplicación - las que ya están abiertas no se cortan - y su tráfico local (loopback) también se filtra, lo que puede romper la comunicación entre partes de una misma aplicación. La desactivación de emergencia levanta todos los bloqueos en cualquier momento.</value></data>
   <data name="FirewallEnforcementEnabled" xml:space="preserve"><value>El filtrado está activado. Los bloqueos guardados ya filtran el tráfico saliente.</value></data>
   <data name="FirewallEnforcementNotActive" xml:space="preserve"><value>La solicitud terminó, pero no se observó filtrado activo. Compruebe el estado del firewall antes de confiar en los bloqueos guardados.</value></data>
   <data name="FirewallActionNotSupported" xml:space="preserve"><value>Esta máquina no tiene un motor de filtrado saliente utilizable, por lo que el filtrado no se puede activar. No se cambió nada.</value></data>
@@ -120,7 +115,7 @@
   <data name="AttentionCountSingle" xml:space="preserve"><value>{0} requiere atención</value></data>
   <data name="AttentionCountPlural" xml:space="preserve"><value>{0} requieren atención</value></data>
   <data name="NoItems" xml:space="preserve"><value>Ningún elemento coincide con el filtro actual. Esto no garantiza que el sistema esté libre de amenazas.</value></data>
-  <data name="SelectFinding" xml:space="preserve"><value>Selecciona una fila para ver las acciones seguras disponibles.</value></data>
+  <data name="SelectFinding" xml:space="preserve"><value>Seleccione una fila para ver las acciones seguras disponibles.</value></data>
   <data name="FindingSelectionFormat" xml:space="preserve"><value>{0}, {1}&#xA;{2}</value></data>
   <data name="Copied" xml:space="preserve"><value>Detalles copiados al portapapeles.</value></data>
   <data name="ExportDialogTitle" xml:space="preserve"><value>Exportar informe de WinSight</value></data>
@@ -151,12 +146,12 @@
 
   <data name="ToolOverviewLabel" xml:space="preserve"><value>Vista general</value></data>
   <data name="ToolOverviewShort" xml:space="preserve"><value>La comprobación recomendada en un clic</value></data>
-  <data name="ToolOverviewDescription" xml:space="preserve"><value>Ejecuta 10 comprobaciones recomendadas: inicio automático, antivirus, conexiones, DNS, extensiones, hosts, certificados, dispositivos de entrada, integridad del código y secuestros del sistema.</value></data>
+  <data name="ToolOverviewDescription" xml:space="preserve"><value>Ejecuta de una vez las 12 comprobaciones recomendadas: inicio, cámara y micrófono, red, acceso remoto, extensiones, certificados y seguridad de Windows.</value></data>
   <data name="ToolOverviewGuidance" xml:space="preserve"><value>Empiece por las filas «Requiere atención». Una alerta es una pista: compruebe el nombre, la ubicación y el editor antes de actuar.</value></data>
   <data name="ToolPersistenceLabel" xml:space="preserve"><value>Inicio automático</value></data>
   <data name="ToolPersistenceShort" xml:space="preserve"><value>Lo que se inicia con Windows</value></data>
   <data name="ToolPersistenceDescription" xml:space="preserve"><value>Busca programas, servicios y ajustes que pueden reaparecer en cada inicio o inicio de sesión.</value></data>
-  <data name="ToolPersistenceGuidance" xml:space="preserve"><value>Un elemento desconocido o sin firma merece revisión. No elimines una entrada del sistema sin copia de seguridad y confirmación.</value></data>
+  <data name="ToolPersistenceGuidance" xml:space="preserve"><value>Un elemento desconocido o sin firma merece revisión. No elimine una entrada del sistema sin copia de seguridad y confirmación.</value></data>
   <data name="ToolAvLabel" xml:space="preserve"><value>Cámara y micrófono</value></data>
   <data name="ToolAvShort" xml:space="preserve"><value>Aplicaciones que usaron sus sensores</value></data>
   <data name="ToolAvDescription" xml:space="preserve"><value>Muestra las aplicaciones registradas por Windows como usuarias de la cámara o el micrófono, incluidas las activas ahora.</value></data>
@@ -198,20 +193,20 @@
   <data name="ToolDnsLabel" xml:space="preserve"><value>Nombres de dominio (DNS)</value></data>
   <data name="ToolDnsShort" xml:space="preserve"><value>Sitios contactados recientemente</value></data>
   <data name="ToolDnsDescription" xml:space="preserve"><value>Muestra la caché DNS de Windows: nombres de dominio resueltos recientemente por el equipo.</value></data>
-  <data name="ToolDnsGuidance" xml:space="preserve"><value>Una entrada DNS registra una consulta, no necesariamente una visita intencionada. Relaciónala con conexiones y programas activos.</value></data>
+  <data name="ToolDnsGuidance" xml:space="preserve"><value>Una entrada DNS registra una consulta, no necesariamente una visita intencionada. Relaciónela con conexiones y programas activos.</value></data>
   <data name="ToolFirewallLabel" xml:space="preserve"><value>Firewall de Windows</value></data>
   <data name="ToolFirewallShort" xml:space="preserve"><value>Reglas de red activas actualmente</value></data>
   <data name="ToolFirewallDescription" xml:space="preserve"><value>Inventaría las reglas del Firewall de Microsoft Defender sin modificarlas. El filtrado por aplicación se controla por separado mediante el servicio de salida opcional.</value></data>
-  <data name="ToolFirewallGuidance" xml:space="preserve"><value>Usa la herramienta de Windows para cambiar una regla. Conserva una vía de recuperación antes de bloquear un servicio del sistema.</value></data>
+  <data name="ToolFirewallGuidance" xml:space="preserve"><value>Use la herramienta de Windows para cambiar una regla. Conserve una vía de recuperación antes de bloquear un servicio del sistema.</value></data>
   <data name="ToolOutboundFirewallLabel" xml:space="preserve"><value>Firewall de salida</value></data>
   <data name="ToolOutboundFirewallShort" xml:space="preserve"><value>Control del filtrado saliente por aplicación</value></data>
-  <data name="ToolOutboundFirewallDescription" xml:space="preserve"><value>El servicio de firewall de salida de WinSight informa del modo solicitado, el estado efectivo en tiempo de ejecución y las políticas guardadas por aplicación.</value></data>
-  <data name="ToolOutboundFirewallGuidance" xml:space="preserve"><value>Antes de confiar en el estado del firewall, verifica en Windows el registro del servicio, que esté en ejecución y su identidad LocalSystem. Las políticas solo filtran tras la activación por un usuario elevado; el filtrado degradado nunca informa un bloqueo como activo.</value></data>
+  <data name="ToolOutboundFirewallDescription" xml:space="preserve"><value>Elige qué aplicaciones pueden conectarse a Internet. Muestra el modo solicitado, el estado efectivo y la regla guardada de cada aplicación.</value></data>
+  <data name="ToolOutboundFirewallGuidance" xml:space="preserve"><value>Una regla solo bloquea con el filtrado activado, lo que requiere permisos de administrador; un estado degradado nunca cuenta como bloqueo. Antes de confiar en él, compruebe el registro del servicio en Windows: debe ejecutarse como LocalSystem. Si algo deja de funcionar, «Desactivación de emergencia» levanta todos los bloqueos.</value></data>
   <data name="OutboundFirewallServiceTitle" xml:space="preserve"><value>Firewall de salida WinSight</value></data>
   <data name="OutboundFirewallUnavailable" xml:space="preserve"><value>Servicio de firewall no disponible. No se pudo verificar su estado de instalación y WinSight no informa de filtrado saliente activo.</value></data>
-  <data name="OutboundFirewallAuditOnly" xml:space="preserve"><value>Punto de servicio accesible, solo auditoría. Las políticas se registran pero no se bloquea nada.</value></data>
+  <data name="OutboundFirewallAuditOnly" xml:space="preserve"><value>El servicio responde y el filtrado está desactivado: las reglas se guardan pero no se bloquea nada.</value></data>
   <data name="OutboundFirewallPending" xml:space="preserve"><value>Contactó {0}, {1} conexión(es). Nunca ha permitido ni bloqueado esta aplicación.</value></data>
-  <data name="OutboundFirewallEnforcing" xml:space="preserve"><value>Punto de servicio accesible; el filtrado por aplicación está activo.</value></data>
+  <data name="OutboundFirewallEnforcing" xml:space="preserve"><value>El servicio responde y el filtrado por aplicación está activo.</value></data>
   <data name="OutboundFirewallDegraded" xml:space="preserve"><value>Servicio accesible, pero filtrado degradado. Los bloqueos guardados no se informan como activos.</value></data>
   <data name="OutboundFirewallObservationGaps" xml:space="preserve"><value>Al menos {0} observación(es) saliente(s) no pudieron representarse; esta lista está incompleta.</value></data>
   <data name="OutboundActionAllow" xml:space="preserve"><value>Permitir</value></data>
@@ -233,7 +228,7 @@
   <data name="ToolCertificatesLabel" xml:space="preserve"><value>Certificados de confianza</value></data>
   <data name="ToolCertificatesShort" xml:space="preserve"><value>Autoridades capaces de validar HTTPS</value></data>
   <data name="ToolCertificatesDescription" xml:space="preserve"><value>Busca certificados raíz con señales de riesgo: clave privada local, firma débil o clave demasiado corta.</value></data>
-  <data name="ToolCertificatesGuidance" xml:space="preserve"><value>No elimines un certificado empresarial sin consultar al administrador. Compara el emisor y el uso esperado.</value></data>
+  <data name="ToolCertificatesGuidance" xml:space="preserve"><value>No elimine un certificado empresarial sin consultar al administrador. Compare el emisor y el uso esperado.</value></data>
   <data name="ToolHostsLabel" xml:space="preserve"><value>Archivo hosts</value></data>
   <data name="ToolHostsShort" xml:space="preserve"><value>Redirecciones locales de sitios</value></data>
   <data name="ToolHostsDescription" xml:space="preserve"><value>Detecta redirecciones que podrían secuestrar un sitio o bloquear servicios de seguridad y actualización.</value></data>
@@ -260,8 +255,8 @@
   <data name="NetConfigConcernLocalProxySigned" xml:space="preserve"><value>en este equipo, a cargo de {0}, firmado por {1}</value></data>
   <data name="ToolAlertsLabel" xml:space="preserve"><value>Alertas recientes</value></data>
   <data name="ToolAlertsShort" xml:space="preserve"><value>Lo detectado mientras no estabas</value></data>
-  <data name="ToolAlertsDescription" xml:space="preserve"><value>El historial de detecciones en tiempo real: nuevos elementos de inicio, actividad propia de ransomware, uso de la cámara o el micrófono y aplicaciones nuevas en la red si lo ha pedido. Cada alerta se registra aquí en cuanto salta, para que una que te perdiste no se pierda.</value></data>
-  <data name="ToolAlertsGuidance" xml:space="preserve"><value>Windows puede ocultar los avisos emergentes (No molestar, o tras varios seguidos), así que esta lista es el registro fiable, no los avisos. Se guarda solo en este PC.</value></data>
+  <data name="ToolAlertsDescription" xml:space="preserve"><value>Todo lo que WinSight notó mientras estaba en marcha: nuevos elementos de inicio, actividad propia de ransomware, uso de la cámara o el micrófono y aplicaciones nuevas en la red si lo ha pedido.</value></data>
+  <data name="ToolAlertsGuidance" xml:space="preserve"><value>Windows puede ocultar notificaciones (No molestar, o varias seguidas): confíe en esta lista más que en las notificaciones. Se queda en este PC.</value></data>
   <data name="UnknownValue" xml:space="preserve"><value>Desconocido</value></data>
   <data name="NoImage" xml:space="preserve"><value>Ruta de imagen no disponible</value></data>
   <data name="SensorWebcam" xml:space="preserve"><value>Cámara</value></data>
@@ -276,6 +271,10 @@
   <data name="SensorEndUnknown" xml:space="preserve"><value>fin no registrado</value></data>
   <data name="IncompleteReadTitle" xml:space="preserve"><value>Datos incompletos</value></data>
   <data name="IncompleteReadDetail" xml:space="preserve"><value>No se pudo leer una parte de los datos: pueden faltar entradas en esta lista.</value></data>
+  <data name="SignatureCoverageTitle" xml:space="preserve"><value>Firmas sin comprobar</value></data>
+  <data name="SignatureCoverageDetail" xml:space="preserve"><value>No se pudo comprobar la firma de {0} archivo(s).</value></data>
+  <data name="EvaluationMethodTitle" xml:space="preserve"><value>Permisos de escritura comprobados solo para los grupos habituales</value></data>
+  <data name="EvaluationMethodDetail" xml:space="preserve"><value>WinSight se ejecuta aquí sin una sesión de usuario estándar: se leyeron los permisos de las carpetas para Usuarios, Usuarios autentificados, Todos e Interactivo. Un permiso concedido a un solo usuario no se ve: ejecute WinSight sin derechos de administrador para la comprobación completa.</value></data>
   <data name="ProcessWithPid" xml:space="preserve"><value>{0} (PID {1})</value></data>
   <data name="ModuleLoadedByProcess" xml:space="preserve"><value>{0} (PID {1}) ← {2}</value></data>
   <data name="StaticMapping" xml:space="preserve"><value>Asignación estática</value></data>
@@ -336,37 +335,37 @@
   <data name="PersistenceVectorBrowserHelperObject" xml:space="preserve"><value>Objeto auxiliar del navegador</value></data>
   <data name="PersistenceVectorWindowsLoadRun" xml:space="preserve"><value>Valor Windows Load/Run</value></data>
   <data name="PersistenceVectorPrintProvider" xml:space="preserve"><value>Proveedor de impresión</value></data>
-  <data name="GuardianLiveTitle" xml:space="preserve"><value>Supervisión de persistencia en tiempo real</value></data>
-  <data name="GuardianWatching" xml:space="preserve"><value>Vigilando nuevos elementos de inicio…</value></data>
-  <data name="AlertPendingDecisions" xml:space="preserve"><value>Decisiones pendientes ({0}). Cierra esta ventana para ver la siguiente alerta.</value></data>
+  <data name="AlertPendingDecisions" xml:space="preserve"><value>Decisiones pendientes ({0}). Cierre esta ventana para ver la siguiente alerta.</value></data>
   <data name="GuardianBalloonTitle" xml:space="preserve"><value>Nuevo elemento de inicio</value></data>
   <data name="GuardianDetectedNotable" xml:space="preserve"><value>Se agregó un nuevo elemento de inicio que no es de confianza (sin firma, no confiable o con su archivo ausente). Revíselo.</value></data>
   <data name="GuardianDetectedSigned" xml:space="preserve"><value>Se agregó un nuevo elemento de inicio firmado.</value></data>
   <data name="RansomwareProtectionToggle" xml:space="preserve"><value>Protección contra ransomware</value></data>
   <data name="ToolIntegrityLabel" xml:space="preserve"><value>Seguridad de Windows</value></data>
   <data name="ToolIntegrityShort" xml:space="preserve"><value>Estados independientes de las protecciones de Windows</value></data>
-  <data name="ToolIntegrityDescription" xml:space="preserve"><value>Comprueba por separado los controles de seguridad de Windows: firma de controladores, test signing, integridad de memoria, Arranque seguro, depuración del núcleo, antivirus y Acceso controlado a carpetas de Defender. Que un control esté activo nunca implica que los demás lo estén.</value></data>
-  <data name="ToolIntegrityGuidance" xml:space="preserve"><value>Revise cada línea por separado. El Aislamiento del núcleo y la Integridad de memoria protegen el núcleo; el Acceso controlado a carpetas protege determinadas carpetas frente a aplicaciones no confiables; el Arranque seguro protege la cadena de arranque. El test signing activado exige actuar. Un ajuste desactivado debilita la postura sin probar una vulneración, pero investigue cualquier cambio inesperado.</value></data>
+  <data name="ToolIntegrityDescription" xml:space="preserve"><value>Comprueba las protecciones integradas en Windows: antivirus, arranque seguro, integridad de memoria, firma de controladores, firma de prueba, depuración del núcleo y acceso controlado a carpetas.</value></data>
+  <data name="ToolIntegrityGuidance" xml:space="preserve"><value>Lea cada línea por separado: que una protección esté activa no dice nada de las demás. El Aislamiento del núcleo protege el corazón de Windows y el Acceso controlado a carpetas protege sus carpetas. Una protección desactivada debilita el PC sin probar un ataque. Desactive la firma de prueba si no la eligió e investigue cualquier cambio que no haya hecho.</value></data>
   <data name="ToolInputLabel" xml:space="preserve"><value>Intercepción de teclado</value></data>
   <data name="ToolInputShort" xml:space="preserve"><value>Qué puede leer sus pulsaciones</value></data>
-  <data name="ToolInputDescription" xml:space="preserve"><value>Enumera los controladores de núcleo situados en la ruta del teclado y del ratón. Un controlador aquí ve cada tecla que pulsa, antes que cualquier aplicación: es exactamente donde se instala un keylogger serio.</value></data>
-  <data name="ToolInputGuidance" xml:space="preserve"><value>Solo se espera el controlador que instala Windows. Los controladores de panel táctil y de escritorio remoto también aparecen aquí legítimamente: compruebe el editor en lugar de suponer lo peor, pero un controlador sin firmar en esta lista merece atención inmediata.</value></data>
+  <data name="ToolInputDescription" xml:space="preserve"><value>Muestra los controladores que pueden ver cada tecla que pulsa, antes que cualquier aplicación. Ahí se escondería un registrador de teclas avanzado.</value></data>
+  <data name="ToolInputGuidance" xml:space="preserve"><value>El controlador de Windows es normal aquí, igual que los de un panel táctil o de un programa de escritorio remoto: compruebe el editor. Un controlador sin firmar en esta lista merece atención inmediata.</value></data>
   <data name="ToolDriversLabel" xml:space="preserve"><value>Controladores de núcleo</value></data>
   <data name="ToolDriversShort" xml:space="preserve"><value>Qué se ejecuta dentro del propio Windows</value></data>
-  <data name="ToolDriversDescription" xml:space="preserve"><value>Enumera todos los controladores en modo núcleo registrados en esta máquina, cuándo los carga Windows y quién los firmó. Un controlador tiene la misma autoridad que Windows: puede ocultar archivos, leer la memoria de cualquier programa y volverse invisible para todo lo que está por encima de él, que es justamente lo que deja tras de sí un rootkit.</value></data>
-  <data name="ToolDriversGuidance" xml:space="preserve"><value>Varios cientos de controladores es lo normal: cada disco, tarjeta gráfica, adaptador de red y VPN registra uno. Dos cosas no lo son, y son las únicas que se señalan: un controlador cuya firma falta o no se valida, y un registro cuyo archivo ha sido eliminado. Empiece por los que se cargan más temprano. Si muchos indican que no se pudo verificar la firma, lo que está roto es la propia comprobación de firmas en esta máquina, no es que la máquina esté limpia.</value></data>
+  <data name="ToolDriversDescription" xml:space="preserve"><value>Muestra todos los controladores registrados en Windows, cuándo se cargan y quién los firmó. Un controlador puede hacer todo lo que hace Windows: por eso uno malicioso es tan grave.</value></data>
+  <data name="ToolDriversGuidance" xml:space="preserve"><value>Varios cientos de controladores es lo normal. Solo se señalan dos casos: una firma ausente o no válida y un controlador registrado cuyo archivo ha desaparecido. Si muchas firmas no se pudieron comprobar, lo que falla es la comprobación: no significa que el PC esté limpio.</value></data>
   <data name="ToolHijackLabel" xml:space="preserve"><value>Secuestro de servicios</value></data>
   <data name="ToolHijackShort" xml:space="preserve"><value>Servicios que otro programa podría suplantar</value></data>
-  <data name="ToolHijackDescription" xml:space="preserve"><value>Windows registra un servicio como una línea de comandos, no como una ruta. Cuando esa línea no lleva comillas y contiene un espacio, Windows prueba antes cada ruta más corta: un servicio registrado como C:\Program Files\My App\svc.exe se intenta como C:\Program.exe antes que el programa real. Quien pueda crear ese archivo anterior consigue que su propio código lo ejecute la cuenta del servicio: normalmente SYSTEM, al arrancar, antes de que nadie inicie sesión.</value></data>
-  <data name="ToolHijackGuidance" xml:space="preserve"><value>Las rutas de servicio sin comillas son habituales y casi siempre inofensivas, porque la ruta anterior está en una carpeta donde ningún usuario corriente puede escribir. Esas se listan solo a título informativo. Lo que importa es todo lo marcado como explotable u ocupado: explotable significa que el archivo podría crearse ahora mismo en esta máquina, ocupado que ya existe. Ambos indican la ruta exacta: vaya a mirarla. La solución es poner la ruta del servicio entre comillas, algo que corresponde al fabricante del software.</value></data>
+  <data name="ToolHijackDescription" xml:space="preserve"><value>Busca servicios que Windows podría iniciar desde el archivo equivocado, porque su ruta es ambigua o porque cualquiera puede modificar su carpeta. Un programa colocado ahí se ejecutaría con los permisos del servicio.</value></data>
+  <data name="ToolHijackGuidance" xml:space="preserve"><value>La mayoría de las líneas son inofensivas: un usuario corriente no puede escribir en la carpeta. Mire primero las marcadas como explotables, o cuyo archivo ya existe: cada una da la ruta exacta. La solución suele llegar con una actualización del editor del programa.</value></data>
   <data name="ToolPresenceLabel" xml:space="preserve"><value>Acceso físico</value></data>
   <data name="ToolPresenceShort" xml:space="preserve"><value>Cuándo despertó este equipo, y si había alguien presente</value></data>
-  <data name="ToolPresenceDescription" xml:space="preserve"><value>Cada vez que el equipo sale de la suspensión, Windows registra cuándo ocurrió y qué lo causó. Esa cronología responde a una pregunta que ninguna otra herramienta aquí cubre: ¿estuvo mi equipo activo mientras yo no estaba? Un despertar causado por un teclado, un ratón o el botón de encendido significa que alguien estuvo físicamente ante la máquina.</value></data>
-  <data name="ToolPresenceGuidance" xml:space="preserve"><value>La mayoría de los despertares no los provoca una persona. Windows a menudo no registra causa alguna, y un despertar atribuido a un dispositivo suele venir de un adaptador de red que recibe un paquete, no de una mano sobre un teclado: esta herramienta indica cuál es cuál y nunca presenta uno como el otro. Solo las entradas marcadas como indicio de presencia física significan que alguien tocó el equipo. Contrástelas con las horas en que estuvo ausente; un despertar en un momento en el que sabe que no estaba merece tomarse en serio.</value></data>
+  <data name="ToolPresenceDescription" xml:space="preserve"><value>Muestra cuándo salió este PC de la suspensión y por qué. Un despertar con el teclado, el ratón o el botón de encendido significa que había alguien delante.</value></data>
+  <data name="ToolPresenceGuidance" xml:space="preserve"><value>La mayoría de los despertares no los causa una persona: Windows no suele indicar la causa, o fue la tarjeta de red. Compare los marcados como presencia física con las horas en que no estaba: uno durante su ausencia merece tomarse en serio.</value></data>
   <data name="AvBalloonTitle" xml:space="preserve"><value>Cámara o micrófono en uso</value></data>
   <data name="AvWebcamActivated" xml:space="preserve"><value>ha activado su cámara</value></data>
   <data name="AvMicrophoneActivated" xml:space="preserve"><value>ha activado su micrófono</value></data>
-  <data name="RansomwareProtectionShort" xml:space="preserve"><value>Protección</value></data>
+  <data name="AvWebcamInUse" xml:space="preserve"><value>está usando su cámara</value></data>
+  <data name="AvMicrophoneInUse" xml:space="preserve"><value>está usando su micrófono</value></data>
+  <data name="RansomwareProtectionShort" xml:space="preserve"><value>Antiransomware</value></data>
   <data name="RansomwareProtectionTooltip" xml:space="preserve"><value>Coloca archivos señuelo visibles en Documentos, Escritorio, Imágenes, Descargas, Vídeos y Música cuando esas carpetas están disponibles, y avisa si alguno cambia. No se escribe nada hasta activar la opción, y los señuelos intactos se eliminan al desactivarla o cerrar WinSight.</value></data>
   <data name="RansomwareBalloonTitle" xml:space="preserve"><value>Posible actividad de ransomware</value></data>
   <data name="RansomwareCanaryTouched" xml:space="preserve"><value>Se acaba de modificar un archivo señuelo protegido. Nada legítimo lo toca: así se comporta el ransomware. Desconecte este equipo de la red y revise qué se está ejecutando.</value></data>
@@ -400,25 +399,24 @@
   <data name="CfaDefenderNotRunningSignaturesOutOfDate" xml:space="preserve"><value>Microsoft Defender indica que no se está ejecutando. {0} figura como activo con firmas desactualizadas. Actualice ese producto; la protección del Acceso controlado a carpetas no está establecida.</value></data>
   <data name="CfaDefenderNotRunningInconsistent" xml:space="preserve"><value>Las pruebas de ejecución de Microsoft Defender y del Centro de seguridad de Windows son incoherentes. No se deduce ninguna causa; la protección del Acceso controlado a carpetas no está establecida.</value></data>
   <data name="CfaDefenderNotRunningNoOnAntivirus" xml:space="preserve"><value>Microsoft Defender indica que no se está ejecutando y el Centro de seguridad de Windows no indica ningún antivirus activo. La protección del Acceso controlado a carpetas no está establecida.</value></data>
-  <data name="ProtectionHealthSummary" xml:space="preserve"><value>Tiempo real {0}/{1}</value></data>
   <data name="ProtectionHealthAutomation" xml:space="preserve"><value>Estado de la protección en tiempo real</value></data>
   <data name="SignatureStateSignedTrusted" xml:space="preserve"><value>Firmado y de confianza</value></data>
   <data name="SignatureStateSignedUntrusted" xml:space="preserve"><value>Firmado, cadena no confiable</value></data>
-  <data name="SignatureStateUnsigned" xml:space="preserve"><value>SIN FIRMAR</value></data>
+  <data name="SignatureStateUnsigned" xml:space="preserve"><value>sin firmar</value></data>
   <data name="SignatureStateMissing" xml:space="preserve"><value>Archivo ausente</value></data>
   <data name="SignatureStateUnknown" xml:space="preserve"><value>No se pudo verificar la firma</value></data>
   <data name="TrustUserInstalledRoot" xml:space="preserve"><value>válida SOLO gracias a una raíz instalada por el usuario</value></data>
-  <data name="TrustCertificateRevoked" xml:space="preserve"><value>certificado REVOCADO</value></data>
+  <data name="TrustCertificateRevoked" xml:space="preserve"><value>certificado revocado</value></data>
   <data name="InputConcernExpected" xml:space="preserve"><value>controlador de clase de Windows, esperado</value></data>
   <data name="InputConcernThirdParty" xml:space="preserve"><value>controlador de terceros en la ruta de entrada</value></data>
-  <data name="InputConcernUntrusted" xml:space="preserve"><value>SIN FIRMAR o no confiable, y ve cada pulsación de tecla</value></data>
+  <data name="InputConcernUntrusted" xml:space="preserve"><value>Sin firmar o no confiable, y ve cada pulsación de tecla</value></data>
   <data name="InputConcernMissing" xml:space="preserve"><value>filtro registrado cuyo archivo de controlador falta</value></data>
   <data name="InputConcernUnresolvable" xml:space="preserve"><value>imagen registrada fuera de toda ruta local, por lo que no se pudo verificar</value></data>
   <data name="InputConcernUnverified" xml:space="preserve"><value>no se pudo verificar la firma, y ve cada pulsación de tecla</value></data>
-  <data name="InputConcernImpersonating" xml:space="preserve"><value>USA EL NOMBRE del controlador de clase de Windows, pero su imagen no es el archivo de Windows</value></data>
+  <data name="InputConcernImpersonating" xml:space="preserve"><value>Usa el nombre del controlador de clase de Windows, pero su imagen no es el archivo de Windows</value></data>
   <data name="DriverConcernWindowsProvided" xml:space="preserve"><value>suministrado por Windows</value></data>
   <data name="DriverConcernThirdParty" xml:space="preserve"><value>firmado por un tercero</value></data>
-  <data name="DriverConcernUntrusted" xml:space="preserve"><value>código de núcleo SIN FIRMAR o no confiable</value></data>
+  <data name="DriverConcernUntrusted" xml:space="preserve"><value>código de núcleo sin firmar o no confiable</value></data>
   <data name="DriverConcernUnverified" xml:space="preserve"><value>no se pudo verificar la firma</value></data>
   <data name="DriverConcernMissing" xml:space="preserve"><value>controlador registrado cuyo archivo de imagen falta</value></data>
   <data name="DriverConcernUnresolvable" xml:space="preserve"><value>imagen registrada fuera de toda ruta local, por lo que no se pudo verificar</value></data>
@@ -426,9 +424,9 @@
   <data name="HijackKindWritableServiceDirectory" xml:space="preserve"><value>Directorio de servicio escribible</value></data>
   <data name="HijackKindWritablePathEntry" xml:space="preserve"><value>Entrada de PATH escribible</value></data>
   <data name="HijackKindPhantomImport" xml:space="preserve"><value>Importación de DLL fantasma</value></data>
-  <data name="HijackExposureLatent" xml:space="preserve"><value>anticipable, pero no por un usuario sin privilegios</value></data>
-  <data name="HijackExposureExploitable" xml:space="preserve"><value>EXPLOTABLE: un usuario sin privilegios podría colocar el archivo ahora</value></data>
-  <data name="HijackExposureOccupied" xml:space="preserve"><value>el archivo que se anticipa ya existe</value></data>
+  <data name="HijackExposureLatent" xml:space="preserve"><value>otro programa podría ocupar su lugar, pero un usuario sin privilegios no puede colocarlo</value></data>
+  <data name="HijackExposureExploitable" xml:space="preserve"><value>Explotable: un usuario sin privilegios podría colocar el archivo ahora</value></data>
+  <data name="HijackExposureOccupied" xml:space="preserve"><value>ya existe un archivo que se ejecutaría en su lugar</value></data>
   <data name="PresenceCauseUnknown" xml:space="preserve"><value>Windows no registró ninguna causa</value></data>
   <data name="PresenceCausePhysicalInput" xml:space="preserve"><value>entrada física: alguien estaba ante la máquina</value></data>
   <data name="PresenceCauseNetwork" xml:space="preserve"><value>un adaptador de red: un paquete, no una persona</value></data>
@@ -491,9 +489,9 @@
   <data name="IntegrityProtectionFlightSigning" xml:space="preserve"><value>Firma «flight» (versiones de prueba)</value></data>
   <data name="IntegrityStateDriverSignatureEnforcementUnreadable" xml:space="preserve"><value>El núcleo no comunicó sus opciones de integridad de código, por lo que el control de firma de controladores queda indeterminado: no es lo mismo que desactivado.</value></data>
   <data name="IntegrityStateDriverSignatureEnforcementEnforced" xml:space="preserve"><value>El control de firma de controladores está activo: el núcleo rechaza los controladores sin firmar.</value></data>
-  <data name="IntegrityStateDriverSignatureEnforcementOff" xml:space="preserve"><value>El control de firma de controladores está DESACTIVADO: el núcleo cargará controladores sin firmar. Cualquier controlador sin firmar detectado en otro lugar debe leerse a esa luz.</value></data>
+  <data name="IntegrityStateDriverSignatureEnforcementOff" xml:space="preserve"><value>El control de firma de controladores está desactivado: el núcleo cargará controladores sin firmar. Cualquier controlador sin firmar detectado en otro lugar debe leerse a esa luz.</value></data>
   <data name="IntegrityStateTestSigningUnreadable" xml:space="preserve"><value>No se pudo establecer si la firma de prueba está activada.</value></data>
-  <data name="IntegrityStateTestSigningOn" xml:space="preserve"><value>La FIRMA DE PRUEBA está activada: esta máquina cargará un controlador firmado por cualquiera, incluido un certificado generado por un atacante. Salvo que esté desarrollando controladores, esto debería estar desactivado.</value></data>
+  <data name="IntegrityStateTestSigningOn" xml:space="preserve"><value>La firma de prueba está activada: esta máquina cargará un controlador firmado por cualquiera, incluido un certificado generado por un atacante. Salvo que esté desarrollando controladores, esto debería estar desactivado.</value></data>
   <data name="IntegrityStateTestSigningOff" xml:space="preserve"><value>La firma de prueba está desactivada, por lo que un controlador debe llevar una firma en la que Windows confíe.</value></data>
   <data name="IntegrityStateMemoryIntegrityUnreadable" xml:space="preserve"><value>No se pudo establecer si la integridad de la memoria está en funcionamiento.</value></data>
   <data name="IntegrityStateMemoryIntegrityOff" xml:space="preserve"><value>La integridad de la memoria (HVCI) no está en funcionamiento. Está desactivada en muchas máquinas sanas, pero con ella activa, eludir la firma de controladores ya no basta para ejecutar código en el núcleo.</value></data>
@@ -709,4 +707,139 @@
   <data name="RemoteConfigured_off" xml:space="preserve"><value>no responde</value></data>
   <data name="RemoteState_on" xml:space="preserve"><value>activado</value></data>
   <data name="RemoteState_off" xml:space="preserve"><value>desactivado</value></data>
+  <data name="StartupOption" xml:space="preserve"><value>Iniciar con Windows, en el área de notificación</value></data>
+  <data name="StartupStateOff" xml:space="preserve"><value>WinSight se inicia solo cuando usted lo abre.</value></data>
+  <data name="StartupStateOn" xml:space="preserve"><value>WinSight se iniciará al abrir su sesión, sin mostrar su ventana.</value></data>
+  <data name="StartupStateDisabledByWindows" xml:space="preserve"><value>Windows lo tiene desactivado. Vuelva a activarlo en el Administrador de tareas, Aplicaciones de arranque.</value></data>
+  <data name="StartupStateOtherCommand" xml:space="preserve"><value>Otro programa u otra carpeta de WinSight usa esta entrada de inicio. Marque la casilla para sustituirla por esta.</value></data>
+  <data name="StartupStateUnknown" xml:space="preserve"><value>No se pudo leer la lista de inicio de Windows.</value></data>
+  <data name="StartupChangeFailed" xml:space="preserve"><value>Windows rechazó el cambio. No se modificó nada.</value></data>
+  <data name="RansomwareWindowTitle" xml:space="preserve"><value>WinSight — ¿archivos atacados?</value></data>
+  <data name="RansomwareWindowFolder" xml:space="preserve"><value>Dónde: {0}</value></data>
+  <data name="RansomwareSuspectsLabel" xml:space="preserve"><value>Programas posiblemente responsables</value></data>
+  <data name="RansomwareSuspectItem" xml:space="preserve"><value>{0} (proceso {1}) — {2}</value></data>
+  <data name="RansomwareEvidenceWroteTheFile" xml:space="preserve"><value>escribió en el archivo</value></data>
+  <data name="RansomwareEvidenceHoldsTheFile" xml:space="preserve"><value>tiene el archivo abierto</value></data>
+  <data name="RansomwareEvidenceOpenInTheFolder" xml:space="preserve"><value>solo tiene abierto otro archivo de esta carpeta; puede ser un programa normal</value></data>
+  <data name="RansomwareNoSuspect" xml:space="preserve"><value>Ningún programa identificado: ya había cerrado el archivo. Solo WinSight ejecutado como administrador registra quién escribe en los señuelos. Si los archivos siguen cambiando, desconecte la red y apague el PC.</value></data>
+  <data name="RansomwareNoSuspectWatched" xml:space="preserve"><value>Ningún programa identificado, aunque WinSight registraba las escrituras. Si los archivos siguen cambiando, desconecte la red y apague el PC.</value></data>
+  <data name="RansomwareWriterGone" xml:space="preserve"><value>Este programa escribió en el archivo y ya terminó: {0}</value></data>
+  <data name="RansomwareSuspendHint" xml:space="preserve"><value>Suspender congela el programa sin perder nada; puede reanudarlo. WinSight no hace nada sin su clic.</value></data>
+  <data name="RansomwareIgnore" xml:space="preserve"><value>No hacer nada</value></data>
+  <data name="RansomwareClose" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="RansomwareSuspend" xml:space="preserve"><value>Suspender</value></data>
+  <data name="RansomwareResume" xml:space="preserve"><value>Reanudar</value></data>
+  <data name="RansomwareTerminate" xml:space="preserve"><value>Finalizar</value></data>
+  <data name="RansomwareTerminateConfirm" xml:space="preserve"><value>¿Finalizar {0}? Se perderá su trabajo sin guardar. No se puede deshacer.</value></data>
+  <data name="RansomwareSuspended" xml:space="preserve"><value>{0} está suspendido. Revise sus archivos y después reanúdelo o finalícelo.</value></data>
+  <data name="RansomwareResumed" xml:space="preserve"><value>{0} vuelve a funcionar.</value></data>
+  <data name="RansomwareTerminated" xml:space="preserve"><value>{0} ha sido finalizado.</value></data>
+  <data name="RansomwareTargetGone" xml:space="preserve"><value>{0} ya no se ejecuta, o ya no es el mismo programa. No se hizo nada.</value></data>
+  <data name="RansomwareTargetProtected" xml:space="preserve"><value>{0} es un componente de Windows que WinSight nunca detiene. No se hizo nada.</value></data>
+  <data name="RansomwareActionRefused" xml:space="preserve"><value>Windows lo rechazó: {0} no ha cambiado. Si se ejecuta como administrador, ejecute también WinSight como administrador o use el Administrador de tareas.</value></data>
+  <data name="RansomwareActionNotRecorded" xml:space="preserve"><value>No realizado: WinSight no pudo registrar la acción antes. {0} no ha cambiado; use el Administrador de tareas.</value></data>
+  <data name="RansomwareActionPartial" xml:space="preserve"><value>{0} puede haber cambiado solo en parte. Compruébelo en el Administrador de tareas.</value></data>
+  <data name="RansomwareStillSuspended" xml:space="preserve"><value>Sigue suspendido: {0}. Cierre otra vez para dejarlo así. Para reanudarlo más tarde: {1}</value></data>
+  <data name="RansomwareExitSuspended" xml:space="preserve"><value>Un programa sigue suspendido y quedará congelado al salir de WinSight: {0}. ¿Salir de todos modos?</value></data>
+  <data name="RansomwareMoreDetections" xml:space="preserve"><value>Más archivos tocados desde que se abrió esta ventana: {0}</value></data>
+  <data name="AlertKindSuspects" xml:space="preserve"><value>programas posiblemente responsables</value></data>
+  <data name="CaptureWindowTitle" xml:space="preserve"><value>WinSight — cámara o micrófono en uso</value></data>
+  <data name="CaptureHeadingWebcam" xml:space="preserve"><value>Una aplicación está usando la cámara</value></data>
+  <data name="CaptureHeadingMicrophone" xml:space="preserve"><value>Una aplicación está usando el micrófono</value></data>
+  <data name="CaptureAllowHint" xml:space="preserve"><value>Permitir siempre: WinSight deja de avisar de esta aplicación para este dispositivo. Sigue en el registro de alertas.</value></data>
+  <data name="CaptureBrowserNote" xml:space="preserve"><value>Es un navegador: Permitir siempre vale para todos los sitios abiertos en él.</value></data>
+  <data name="CaptureCloseHint" xml:space="preserve"><value>Cerrar la aplicación no le impide volver a usar el dispositivo más tarde. La configuración de privacidad de Windows sí.</value></data>
+  <data name="CaptureLater" xml:space="preserve"><value>Más tarde</value></data>
+  <data name="CaptureAllow" xml:space="preserve"><value>Permitir siempre</value></data>
+  <data name="CaptureClose" xml:space="preserve"><value>Cerrar la aplicación</value></data>
+  <data name="CapturePrivacy" xml:space="preserve"><value>Configuración de privacidad</value></data>
+  <data name="CaptureCloseConfirm" xml:space="preserve"><value>¿Cerrar {0}? Se perderá el trabajo sin guardar. Procesos que se finalizarán: {1}</value></data>
+  <data name="CaptureClosed" xml:space="preserve"><value>La aplicación se ha cerrado.</value></data>
+  <data name="CaptureNotRunning" xml:space="preserve"><value>La aplicación ya no se ejecuta, o Windows no permitió a WinSight identificarla. No se hizo nada.</value></data>
+  <data name="CapturePartlyClosed" xml:space="preserve"><value>Solo se cerró una parte de la aplicación. Compruébelo en el Administrador de tareas.</value></data>
+  <data name="CaptureSettingsFailed" xml:space="preserve"><value>No se pudo abrir la configuración de Windows.</value></data>
+  <data name="FirewallAskStart" xml:space="preserve"><value>Preguntar por apps desconocidas…</value></data>
+  <data name="FirewallAskStop" xml:space="preserve"><value>Dejar de preguntar</value></data>
+  <data name="FirewallAskStarted" xml:space="preserve"><value>WinSight bloquea ahora las aplicaciones sin regla y le pregunta. Deje el panel en ejecución: sin él, vuelven a permitirse.</value></data>
+  <data name="FirewallAskStopped" xml:space="preserve"><value>WinSight ya no pregunta. Las aplicaciones sin regla se permiten; las que bloqueó siguen bloqueadas.</value></data>
+  <data name="FirewallAskActive" xml:space="preserve"><value>Las aplicaciones sin regla se bloquean hasta que responda.</value></data>
+  <data name="FirewallAskStarting" xml:space="preserve"><value>La pregunta se está iniciando; las aplicaciones sin regla aún se permiten.</value></data>
+  <data name="FirewallAskPausedNobody" xml:space="preserve"><value>La pregunta está en pausa: no había ningún panel abierto para responder, así que las aplicaciones sin regla se permiten.</value></data>
+  <data name="FirewallAskPausedNotReported" xml:space="preserve"><value>La pregunta está en pausa: Windows no informa de las conexiones bloqueadas, así que las aplicaciones sin regla se permiten.</value></data>
+  <data name="FirewallAskPausedNotExact" xml:space="preserve"><value>La pregunta está en pausa: no se pudo confirmar que los filtros de Windows sean los que instaló WinSight. Las aplicaciones sin regla se permiten hasta que detenga la pregunta y la inicie de nuevo.</value></data>
+  <data name="FirewallAskPausedNotConfirmed" xml:space="preserve"><value>La pregunta está en pausa: Windows tarda demasiado en confirmar sus filtros, así que las aplicaciones sin regla se permiten. WinSight sigue comprobando y volverá a preguntar en cuanto pueda.</value></data>
+  <data name="FirewallAskUnshown" xml:space="preserve"><value>Conexiones bloqueadas sin pregunta (ruta no utilizable o demasiadas a la vez): {0}.</value></data>
+  <data name="FirewallAskTitle" xml:space="preserve"><value>Preguntar cuando una aplicación desconocida se conecta</value></data>
+  <data name="FirewallAskExplain" xml:space="preserve"><value>Las aplicaciones sin regla se bloquearán y una ventana le preguntará qué hacer. El primer intento siempre falla: si permite la aplicación, vuelva a intentarlo en ella. Sus reglas se conservan y el filtrado se activa.</value></data>
+  <data name="FirewallAskLimits" xml:space="preserve"><value>Nunca se pregunta por Windows (servicios del sistema, actualizaciones, direcciones de red). Si el panel se cierra durante 30 segundos, las aplicaciones desconocidas vuelven a permitirse para que el equipo nunca quede sin conexión. Se vuelve a preguntar por una aplicación que cambia de carpeta en cada actualización.</value></data>
+  <data name="FirewallAskLoading" xml:space="preserve"><value>Leyendo las aplicaciones ya vistas…</value></data>
+  <data name="FirewallAskSeen" xml:space="preserve"><value>Ya vistas usando la red. Marque las que se permitirán siempre; se le preguntará por las demás.</value></data>
+  <data name="FirewallAskNoneSeen" xml:space="preserve"><value>Todavía no se ha visto ninguna aplicación sin regla usando la red.</value></data>
+  <data name="FirewallAskAll" xml:space="preserve"><value>Todas</value></data>
+  <data name="FirewallAskCancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="FirewallAskConfirm" xml:space="preserve"><value>Empezar a preguntar</value></data>
+  <data name="FirewallPromptTitle" xml:space="preserve"><value>WinSight — conexión bloqueada</value></data>
+  <data name="FirewallPromptHeading" xml:space="preserve"><value>{0} intentó conectarse y fue bloqueada</value></data>
+  <data name="FirewallPromptRow" xml:space="preserve"><value>Bloqueada, a la espera de su respuesta. Destino: {0}. Intentos: {1}.</value></data>
+  <data name="FirewallPromptFirstAttempt" xml:space="preserve"><value>Este intento ya falló. Si permite la aplicación, vuelva a intentarlo en ella.</value></data>
+  <data name="FirewallPromptHint" xml:space="preserve"><value>Hasta el reinicio: se olvida cuando se reinicia el servicio de firewall o Windows. Siempre: se guarda como regla y Windows pide un administrador.</value></data>
+  <data name="FirewallPromptKeep" xml:space="preserve"><value>Mantener bloqueada, decidir después</value></data>
+  <data name="FirewallPromptClose" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="FirewallPromptAllowOnce" xml:space="preserve"><value>Permitir hasta el reinicio</value></data>
+  <data name="FirewallPromptAllowAlways" xml:space="preserve"><value>Permitir siempre</value></data>
+  <data name="FirewallPromptBlockOnce" xml:space="preserve"><value>Bloquear hasta el reinicio</value></data>
+  <data name="FirewallPromptBlockAlways" xml:space="preserve"><value>Bloquear siempre</value></data>
+  <data name="FirewallPromptAllowed" xml:space="preserve"><value>Permitida. Vuelva a intentarlo en la aplicación.</value></data>
+  <data name="FirewallPromptBlocked" xml:space="preserve"><value>Bloqueada. WinSight no volverá a preguntar por ella mientras esta respuesta se aplique.</value></data>
+  <data name="FirewallPromptNotApproved" xml:space="preserve"><value>No se cambió nada: se canceló o un administrador no lo aprobó.</value></data>
+  <data name="FirewallPromptGone" xml:space="preserve"><value>No se cambió nada: el servicio de firewall ya no tiene esta pregunta o rechazó la respuesta.</value></data>
+  <data name="FirewallTemporaryAllowRow" xml:space="preserve"><value>Permitida hasta que se reinicie el servicio de firewall</value></data>
+  <data name="FirewallTemporaryBlockRow" xml:space="preserve"><value>Bloqueada hasta que se reinicie el servicio de firewall</value></data>
+  <data name="ToolGroupEssentials" xml:space="preserve"><value>Lo esencial</value></data>
+  <data name="ToolGroupPrograms" xml:space="preserve"><value>Programas e inicio</value></data>
+  <data name="ToolGroupPrivacy" xml:space="preserve"><value>Privacidad</value></data>
+  <data name="ToolGroupNetwork" xml:space="preserve"><value>Red y firewall</value></data>
+  <data name="ToolGroupWindows" xml:space="preserve"><value>Protección de Windows</value></data>
+  <data name="NavigationAttention" xml:space="preserve"><value>{0}, {1} por revisar</value></data>
+  <data name="NavigationOpen" xml:space="preserve"><value>Lista de análisis</value></data>
+  <data name="FirewallFilteringTitle" xml:space="preserve"><value>Filtrado</value></data>
+  <data name="FirewallRulesTitle" xml:space="preserve"><value>Reglas por aplicación</value></data>
+  <data name="ProtectionHealthOff" xml:space="preserve"><value>Protección inactiva</value></data>
+  <data name="ProtectionHealthActive" xml:space="preserve"><value>Protección activa</value></data>
+  <data name="ProtectionHealthPartial" xml:space="preserve"><value>Protección parcial</value></data>
+  <data name="ProtectionHealthFailed" xml:space="preserve"><value>Protección con fallo</value></data>
+  <data name="MonitorGuardian" xml:space="preserve"><value>Inicio automático (Guardian)</value></data>
+  <data name="MonitorCameraMic" xml:space="preserve"><value>Cámara y micrófono</value></data>
+  <data name="MonitorRansomware" xml:space="preserve"><value>Ransomware (señuelos)</value></data>
+  <data name="MonitorNetworkApps" xml:space="preserve"><value>Nuevas aplicaciones de red</value></data>
+  <data name="MonitorAttribution" xml:space="preserve"><value>Identificación del programa</value></data>
+  <data name="MonitorLineOff" xml:space="preserve"><value>{0}: desactivado</value></data>
+  <data name="MonitorLineActive" xml:space="preserve"><value>{0}: activo - {1}/{2}</value></data>
+  <data name="MonitorLinePartial" xml:space="preserve"><value>{0}: parcial - {1}/{2}</value></data>
+  <data name="MonitorLinePartialLost" xml:space="preserve"><value>{0}: parcial - {1}/{2}, se perdieron eventos</value></data>
+  <data name="MonitorLineFailed" xml:space="preserve"><value>{0}: fallo - no se vigila nada de {2}</value></data>
+  <data name="PersistenceOtherAccounts" xml:space="preserve"><value>Otras cuentas</value></data>
+  <data name="AlertKindCoverageGain" xml:space="preserve"><value>elementos leídos por primera vez</value></data>
+  <data name="AlertKindMonitorFault" xml:space="preserve"><value>una vigilancia tuvo un problema</value></data>
+  <data name="AlertKindCleanupIncomplete" xml:space="preserve"><value>archivos señuelo restantes</value></data>
+  <data name="AlertCleanupIncomplete" xml:space="preserve"><value>Algunos archivos señuelo no se pudieron quitar al detener la protección. WinSight lo intenta de nuevo la próxima vez que se active.</value></data>
+  <data name="AlertOwnStart" xml:space="preserve"><value>no anunciado: inicio de WinSight al iniciar sesión</value></data>
+  <data name="AlertAllowedByRule" xml:space="preserve"><value>no anunciado: permitido por la regla {0}</value></data>
+  <data name="AlertWrittenBy" xml:space="preserve"><value>escrito por {0} (PID {1})</value></data>
+  <data name="AlertAuthorUnknown" xml:space="preserve"><value>programa de origen desconocido: {0}</value></data>
+  <data name="AlertAuthorOff" xml:space="preserve"><value>programa de origen desconocido (identificación inactiva)</value></data>
+  <data name="AlertAuthorNeedsAdministrator" xml:space="preserve"><value>programa de origen desconocido (la identificación requiere permisos de administrador)</value></data>
+  <data name="AlertAuthorUnavailable" xml:space="preserve"><value>programa de origen desconocido (identificación no disponible)</value></data>
+  <data name="AlertAuthorStopped" xml:space="preserve"><value>programa de origen desconocido (identificación detenida)</value></data>
+  <data name="AlertAuthorIncomplete" xml:space="preserve"><value>programa de origen desconocido (la identificación perdió eventos)</value></data>
+  <data name="AlertAuthorNotSeen" xml:space="preserve"><value>programa de origen desconocido (no se vio ninguna escritura correspondiente)</value></data>
+  <data name="AlertCoverageGain" xml:space="preserve"><value>{0} elemento(s) de inicio ya presente(s), leído(s) por primera vez ({1}). WinSight no puede decir desde cuándo: revíselos una vez.</value></data>
+  <data name="AlertMoreItems" xml:space="preserve"><value>y {0} más</value></data>
+  <data name="AlertAlreadyEnded" xml:space="preserve"><value>ya finalizado: {0}</value></data>
+  <data name="ConnectionStateListening" xml:space="preserve"><value>a la espera de conexiones</value></data>
+  <data name="ConnectionStateEstablished" xml:space="preserve"><value>conectado</value></data>
+  <data name="ConnectionStateOpening" xml:space="preserve"><value>conectando</value></data>
+  <data name="ConnectionStateClosing" xml:space="preserve"><value>cerrando</value></data>
+  <data name="ConnectionStateClosed" xml:space="preserve"><value>cerrada</value></data>
+  <data name="AlertWrittenByNameOnly" xml:space="preserve"><value>escrito por {0} (PID {1}, ruta completa desconocida)</value></data>
 </root>

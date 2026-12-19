@@ -19,7 +19,7 @@ namespace WinSight.Dashboard.Tests;
 [Collection(LocalizationCollection.Name)]
 public sealed class SignatureWindowTests
 {
-    private static FileSignatureReport Report(
+    internal static FileSignatureReport Report(
         SignatureState state = SignatureState.SignedTrusted,
         string? signer = "CN=Microsoft Windows, O=Microsoft Corporation",
         SignatureTrustAnchor anchor = SignatureTrustAnchor.MachineRoot,
@@ -113,7 +113,7 @@ public sealed class SignatureWindowTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
 
-        // A hang detector, not a performance bound (see VirusTotalSettingsWindowTests).
+        // A hang detector, not a performance bound (see SettingsWindowTests).
         Assert.True(thread.Join(TimeSpan.FromSeconds(90)), "The signature window test did not finish.");
         Assert.Null(failure);
     }

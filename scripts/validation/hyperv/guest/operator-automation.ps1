@@ -173,7 +173,7 @@ switch ($Name) {
         Wait-OperatorEnabled $window 'FirewallEnableEnforcementButton'
         Invoke-UiButton $window 'FirewallEnableEnforcementButton'
         Confirm-OperatorYes $operated.Id
-        Write-OperatorLog 'Enable enforcement -> Yes'
+        Write-OperatorLog 'Turn on filtering -> Yes'
         Start-Sleep -Seconds 10
     }
     'ROLLBACK' {

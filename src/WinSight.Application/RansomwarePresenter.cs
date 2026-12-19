@@ -29,15 +29,11 @@ public static class RansomwarePresenter
         kind == RansomwareSignalKind.CanaryTouched;
 
     /// <summary>
-    /// A short, human line naming what tripped the detector, appended to the localized message. The
-    /// file name alone is shown, not the full path, so an alert never leaks a directory tree into a
-    /// screenshot or a balloon that may be shoulder-surfed.
+    /// The file that tripped the detector, shown under the localized message, which already says what
+    /// happened to it. The name alone, not the full path, so an alert never leaks a directory tree into
+    /// a screenshot or a balloon that may be shoulder-surfed. Empty when the file is not known.
     /// </summary>
-    public static string Detail(RansomwareSignalKind kind, string? path)
-    {
-        var name = string.IsNullOrWhiteSpace(path) ? "(unknown)" : System.IO.Path.GetFileName(path);
-        return string.IsNullOrWhiteSpace(name) ? kind.ToString() : $"{kind}: {name}";
-    }
+    public static string BalloonFile(string? path) => System.IO.Path.GetFileName(path) ?? string.Empty;
 
     /// <summary>
     /// The journal line for a ransomware detection: what tripped it, and — when attribution was

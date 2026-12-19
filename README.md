@@ -50,17 +50,17 @@ traffic at the kernel filtering layer.
 > non-elevated token exists, it reads the directory ACL for the well-known unprivileged groups
 > instead and says so in the report.
 >
-> The firewall blocks only what you tell it to.
+> The firewall blocks only what you tell it to, or, if you turn that on, every application without a
+> rule until you answer.
 
 <p align="center">
   <img src="assets/screenshots/persistence.webp" width="800" alt="WinSight dashboard listing Windows startup entries with their file path and signature verdict" />
 </p>
 <p align="center">
-  <img src="assets/screenshots/outbound-firewall.webp" width="800" alt="WinSight outbound firewall screen reporting that the service is unavailable" />
+  <img src="assets/screenshots/outbound-firewall.webp" width="800" alt="WinSight outbound firewall page with its filtering buttons and two blocked applications" />
 </p>
 
-<p align="center"><sub>Real scans from a development build after v0.14.2, with real-time monitors off. The startup list
-hides third-party and personal entries; its totals count the whole scan. Setup does not install the
+<p align="center"><sub>Version 0.18.0 with example data and the real-time monitors off. Setup does not install the
 firewall service. More, in English, French and Spanish: <a href="https://winsight.edeveloppe.com/">winsight.edeveloppe.com</a>.</sub></p>
 
 ---
@@ -70,10 +70,10 @@ firewall service. More, in English, French and Spanish: <a href="https://winsigh
 | Tool | Objective-See equivalent | What it tells you |
 |---|---|---|
 | **Persistence scanner** | KnockKnock | 36 autostart surfaces, catalog-aware Authenticode verdicts, command-line triage for signed interpreters handed someone else's payload, optional VirusTotal enrichment |
-| **Outbound firewall** | LuLu | Per-application block/allow enforced through the Windows Filtering Platform; audit-only until you arm it. Applications seen connecting without a policy are listed; unlike LuLu, nothing asks before a first connection |
+| **Outbound firewall** | LuLu | Per-application block/allow enforced through the Windows Filtering Platform; audit-only until you arm it. Optionally blocks applications without a rule and asks you; the first attempt fails, and you try again after allowing. Without it, they are only listed |
 | **Guardian** | BlockBlock | While the dashboard is running, a decision window when a new startup item appears - Allow, Block (quarantined, restorable) or decide later. What changed while WinSight was not running is reported at its next start |
-| **Ransomware detection** | RansomWhere? | Visible machine-varied decoys, rename/delete bursts, entropy-on-write, and bounded container-signature integrity checks |
-| **Camera & mic monitor** | OverSight | ConsentStore activation history/transitions plus live mic (Core Audio sessions) and camera (Media Foundation activity monitor) capture with the process id, per-store read coverage, readable Store app names, best-effort process naming in alerts and a timeline of past uses |
+| **Ransomware detection** | RansomWhere? | Visible machine-varied decoys, rename/delete bursts, entropy-on-write, and bounded container-signature integrity checks. A window lists the programs that may be responsible; you can suspend, resume or end one |
+| **Camera & mic monitor** | OverSight | ConsentStore activation history/transitions plus live mic (Core Audio sessions) and camera (Media Foundation activity monitor) capture with the process id, per-store read coverage, readable Store app names, best-effort process naming in alerts and a timeline of past uses. From the alert, stop being told about an application or close it |
 | **Connections & DNS** | Netiquette, DNSMonitor | TCP/UDP connection-table snapshots plus live DNS queries, attributed to processes where Windows exposes an owner |
 | **Network usage** | - | What each application received and sent, per day or per hour, as a list and a chart, from the history Windows already keeps. Nothing is captured, and there is no address or content in it. Optional alert when an application uses the network for the first time |
 | **Network settings** | - | DNS servers, DNS rules, proxies and proxy scripts, with the program behind a proxy that runs on this computer |
@@ -97,8 +97,8 @@ Full detection inventory: [`docs/DETECTIONS.md`](docs/DETECTIONS.md). Tool-by-to
 
 ## Three ways to use it
 
-- **Dashboard** - a WPF desktop and tray application, in **English, French and Spanish**. Every check
-  explains what it observes and what an alert means.
+- **Dashboard** - a WPF desktop and tray application, in **English, French and Spanish**. The
+  checks are in five groups. Each explains what it observes and what an alert means.
 - **Command line** - 34 verbs, with `--flagged` and `--json`. Exits non-zero when anything is
   notable, so it drops straight into a scheduled task. `--json` emits a versioned envelope -
   `{ "schemaVersion": 1, "generatedAt": ..., "reports": [...] }` - so a stored report says when it
@@ -207,6 +207,9 @@ service and mutates WFP, which should be an explicit decision. See
 - **Enforcement is opt-in and starts audit-only.** Nothing is filtered until an elevated operator
   arms it, and there is no command-line path to arming - that is the security property, not a missing
   feature.
+- **Asking never leaves the computer offline.** With nobody to answer, applications without a rule are
+  allowed again and the ones you blocked stay blocked. An answer until restart needs no administrator;
+  one that lasts does.
 - **Desired intent and effective state are reported separately, and never conflated.** WinSight
   distinguishes the *desired* mode you persisted from the *effective* runtime state it can actually
   prove against the live filtering engine. If it cannot verify enforcement exactly, it reports

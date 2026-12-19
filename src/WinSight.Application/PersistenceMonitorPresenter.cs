@@ -69,6 +69,13 @@ public static class PersistenceMonitorPresenter
         return $"not announced: allowed by rule {ruleId} (winsight revoke {ruleId} --confirm) — {alertDetail}";
     }
 
+    /// <summary>The journal line for WinSight's own sign-in entry: recorded, not announced.</summary>
+    public static string OwnEntryDetail(string alertDetail)
+    {
+        ArgumentNullException.ThrowIfNull(alertDetail);
+        return $"not announced: WinSight's own start at sign-in, turned on in its settings — {alertDetail}";
+    }
+
     /// <summary>
     /// The command-line reason, appended to the signature verdict rather than replacing it.
     /// </summary>
@@ -92,7 +99,8 @@ public static class PersistenceMonitorPresenter
         return detection.IsNotable ? "GuardianDetectedNotable" : "GuardianDetectedSigned";
     }
 
-    private static string StatusLabel(PersistenceStatus status) => status switch
+    /// <summary>The words the journal uses for a status. A recorded line keeps them, so they must not change.</summary>
+    public static string StatusLabel(PersistenceStatus status) => status switch
     {
         PersistenceStatus.FileMissing => "file missing, signature not checked",
         PersistenceStatus.SignatureValid => "signature valid",

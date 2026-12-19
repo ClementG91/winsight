@@ -38,6 +38,7 @@ public sealed class GuardianAlertPresenter
 {
     private readonly PersistenceResponder _responder;
     private readonly RuleStore _rules;
+    private readonly AllowRuleRecorder _allow;
     private readonly IActionJournal _journal;
     private readonly Func<DateTimeOffset> _clock;
 
@@ -57,6 +58,7 @@ public sealed class GuardianAlertPresenter
         _responder = new PersistenceResponder(
             mutator ?? new RegistryAndFilePersistenceMutator(), quarantine, _journal, _clock);
         _rules = rules ?? new RuleStore(clock: _clock);
+        _allow = new AllowRuleRecorder(_rules, _journal, _clock);
     }
 
     /// <summary>
@@ -112,71 +114,14 @@ public sealed class GuardianAlertPresenter
             // Fall back to the image path when the vector has no actionable item key, so an Allow on an
             // unsupported vector still silences that exact program rather than nothing.
             ImagePath: target is null ? entry.ImagePath : null);
-        var targetDescription = $"allow {entry.Vector}/{entry.Name}";
-        var prepared = Prepare(ResponseActionKind.AddRule, rule.Id, targetDescription);
-        if (!prepared.Durable)
-        {
-            result = RuleResult(rule.Id, ResponseActionKind.AddRule, ResponseOutcome.Failed, targetDescription,
-                "action was not attempted because its audit intent could not be written; " + prepared.Detail) with
-            {
-                Diagnostics = new() { AuditIntent = prepared },
-            };
-            return null;
-        }
-        var stored = _rules.Add(rule, out var storage);
-        var completed = Journal(
-            ResponseActionKind.AddRule,
-            stored is null ? ResponseOutcome.Failed : ResponseOutcome.Succeeded,
-            rule.Id,
-            targetDescription,
-            reversible: stored is not null);
-        result = RuleResult(rule.Id, ResponseActionKind.AddRule,
-            stored is null ? ResponseOutcome.Failed : ResponseOutcome.Succeeded, targetDescription,
-            stored is null || storage.IgnoredEntries > 0 ? storage.Detail : null) with
-        {
-            Diagnostics = new() { AuditIntent = prepared, RuleMutation = storage, AuditCompletion = completed },
-        };
-        if (completed.Durable || stored is null)
-        {
-            if (!completed.Durable)
-            {
-                result = result with { Detail = result.Detail + "; " + completed.Detail };
-            }
-            return stored;
-        }
-        // A suppression whose completion cannot be audited must not silently remain active. Roll it
-        // back only if it is still the exact object we added. The store checks its byte version and
-        // activity under the same writer lock as removal; an ID or WriteFailed alone proves neither.
-        // Prepared keeps the audit gap visible, including a replacement that we must preserve.
-        var rollback = _rules.RemoveIfUnchanged(rule, out var rollbackStorage, out var activeConfirmed);
-        var rolledBack = rollback is ResponseOutcome.Succeeded or ResponseOutcome.TargetNotFound;
-        result = result with
-        {
-            Outcome = rolledBack ? ResponseOutcome.Failed : ResponseOutcome.PartiallyApplied,
-            Reversible = activeConfirmed,
-            Diagnostics = result.Diagnostics! with
-            {
-                AllowRollback = new(rollback, rollbackStorage,
-                    rolledBack ? AllowRollbackState.ConfirmedAbsent
-                    : activeConfirmed ? AllowRollbackState.ConfirmedActive
-                    : rollback == ResponseOutcome.TargetChanged ? AllowRollbackState.TargetChanged
-                    : AllowRollbackState.Unconfirmed),
-            },
-            Detail = "Allow completion could not be journalled; " + completed.Detail
-                + (rolledBack ? "; the new rule is confirmed absent after rollback"
-                    : activeConfirmed ? "; rollback failed and the rule remains active"
-                    : rollback == ResponseOutcome.TargetChanged ? "; the rollback target changed; the replacement was preserved; the original rule's active state is unconfirmed; inspect winsight rules"
-                    : "; rollback could not be verified; the rule's active state is unconfirmed; inspect winsight rules when storage is readable")
-                + "; " + rollbackStorage.Detail,
-        };
-        return activeConfirmed ? stored : null;
+        return _allow.Allow(rule, $"allow {entry.Vector}/{entry.Name}", out result);
     }
 
-    /// <summary>The persistence Allow rules currently in force, so no Allow is invisible.</summary>
-    public IReadOnlyList<ResponseRule> AllowRules() => _rules.ActiveRules(RuleScopeKind.Persistence);
+    /// <summary>Every Allow rule in force, whichever monitor it silences, so no Allow is invisible.</summary>
+    public IReadOnlyList<ResponseRule> AllowRules() => AllowRules(out _);
 
-    /// <summary>Active persistence rules plus precise store availability and ignored-entry coverage.</summary>
-    public IReadOnlyList<ResponseRule> AllowRules(out RuleStoreResult result) => _rules.ActiveRules(RuleScopeKind.Persistence, out result);
+    /// <summary>Every active rule plus precise store availability and ignored-entry coverage.</summary>
+    public IReadOnlyList<ResponseRule> AllowRules(out RuleStoreResult result) => _rules.ActiveRules(out result);
 
     /// <summary>Removes an Allow rule, so its item alerts again. Journalled as the undo of the Allow.</summary>
     public ResponseOutcome Revoke(Guid ruleId) => Revoke(ruleId, out _);

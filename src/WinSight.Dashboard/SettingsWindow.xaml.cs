@@ -5,24 +5,75 @@ using System.Runtime.InteropServices;
 using System.Security;
 using System.Security.Cryptography;
 using System.Windows;
+using System.Windows.Controls;
+using WinSight.Application;
 using WinSight.Core;
 
 namespace WinSight.Dashboard;
 
-public partial class VirusTotalSettingsWindow : Window
+/// <summary>What is set once: the language, starting with Windows, and the optional VirusTotal key.</summary>
+public partial class SettingsWindow : Window
 {
     private readonly VirusTotalSettingsStore _store;
+    private readonly SignInStartup? _startup;
 
-    public VirusTotalSettingsWindow()
+    /// <summary>Set while the box shows what was read back, which is not a choice to apply.</summary>
+    private bool _showingStartup;
+
+    public SettingsWindow()
         : this(VirusTotalSettingsStore.Default)
     {
     }
 
-    internal VirusTotalSettingsWindow(VirusTotalSettingsStore store)
+    internal SettingsWindow(VirusTotalSettingsStore store, SignInStartup? startup = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
+        _startup = startup;
         InitializeComponent();
+        LanguagePicker.ItemsSource = Text.SupportedLanguages;
+        LanguagePicker.SelectedValue = Text.CurrentCode;
         RefreshStatus();
+        RefreshStartup(changed: true);
+    }
+
+    /// <summary>Applied at once, here and in the main window.</summary>
+    private void LanguagePicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (LanguagePicker.SelectedItem is UiLanguage language && language.Code != Text.CurrentCode)
+        {
+            Text.SetCulture(language.Code, remember: true);
+            RefreshStatus();
+            RefreshStartup(changed: true);
+        }
+    }
+
+    /// <summary>
+    /// Applied at once, unlike the key below: there is nothing to type or validate. Checked and
+    /// Unchecked rather than Click: assistive tools tick the box without clicking it.
+    /// </summary>
+    private void StartWithWindows_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_startup is not null && !_showingStartup)
+        {
+            RefreshStartup(StartWithWindows.IsChecked == true ? _startup.TryEnable() : _startup.TryDisable());
+        }
+    }
+
+    /// <summary>Shows what Windows will really do, read back rather than assumed from the click.</summary>
+    private void RefreshStartup(bool changed)
+    {
+        var state = _startup?.Read() ?? SignInStartupState.Unknown;
+        StartWithWindows.IsEnabled = _startup is not null;
+        _showingStartup = true;
+        try
+        {
+            StartWithWindows.IsChecked = state is SignInStartupState.On or SignInStartupState.DisabledByWindows;
+        }
+        finally
+        {
+            _showingStartup = false;
+        }
+        StartupStatus.Text = changed ? Text[$"StartupState{state}"] : Text["StartupChangeFailed"];
     }
 
     private static LocalizationManager Text => LocalizationManager.Instance;
@@ -37,6 +88,9 @@ public partial class VirusTotalSettingsWindow : Window
                 ? Text["VtStatusEnabled"]
                 : Text["VtStatusDisabled"];
     }
+
+    private void ApiKeyBox_PasswordChanged(object sender, RoutedEventArgs e) =>
+        SaveSettingsButton.IsEnabled = ApiKeyBox.SecurePassword.Length > 0;
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)
     {

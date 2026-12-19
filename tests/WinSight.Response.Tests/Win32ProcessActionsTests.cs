@@ -119,6 +119,50 @@ public sealed class Win32ProcessActionsTests : IDisposable
     }
 
     [Fact]
+    public void AProgramWhoseThreadsComeAndGoIsStillSuspended()
+    {
+        // VM gate 41: a thread that was ending refused to be suspended (access denied), and the whole
+        // suspension was undone, so a busy program kept running. Measured: 131 refusals in 200 tries.
+        using var child = StartChurn();
+        try
+        {
+            Assert.Equal("ready", child.StandardOutput.ReadLine());
+            var captured = new Win32ProcessInspector().Capture(child.Id)!;
+            var controller = new Win32ProcessController();
+            for (var attempt = 0; attempt < 40; attempt++)
+            {
+                Assert.Equal(ProcessControlOutcome.Succeeded, controller.SuspendThreads(captured));
+                Assert.Equal(ProcessControlOutcome.Succeeded, controller.ResumeThreads(captured));
+            }
+        }
+        finally
+        {
+            child.Kill();
+        }
+    }
+
+    private static Process StartChurn()
+    {
+        var tests = typeof(Win32ProcessActionsTests).Assembly.Location;
+        var start = new ProcessStartInfo("dotnet")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        };
+        foreach (var arg in new[]
+        {
+            "exec", "--runtimeconfig", Path.ChangeExtension(tests, ".runtimeconfig.json"),
+            "--depsfile", Path.ChangeExtension(tests, ".deps.json"),
+            typeof(LockProbe.Program).Assembly.Location, "churn",
+        })
+        {
+            start.ArgumentList.Add(arg);
+        }
+        return Process.Start(start)!;
+    }
+
+    [Fact]
     public void SuspendResumeTerminateDriveARealChildProcess()
     {
         using var child = StartChild();

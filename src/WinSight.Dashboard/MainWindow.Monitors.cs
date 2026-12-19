@@ -1,6 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Shapes;
 using WinSight.Application;
 using WinSight.Attribution;
 using WinSight.AvMonitor;
@@ -146,20 +147,26 @@ public partial class MainWindow
         var usage = e.Usage;
         // On this detection thread, not the UI thread: naming the process enumerates them all. The
         // composer never throws for a failed lookup, so the alert below always goes out.
-        var composed = _avAlerts.Compose(e, DateTimeOffset.Now);
+        var allowedBy = e.Kind == AvEventKind.Activated ? _captureDecision.SuppressingRule(usage) : null;
+        var composed = _avAlerts.Compose(e, DateTimeOffset.Now, allowedBy);
         // Journal before the balloon, for the same reason as every other detection: Windows may drop
         // the balloon and a detection that leaves no trace is indistinguishable from no detection.
         var alert = composed.Journal;
         _ = AlertJournal.TryAppend(alert); // a failed write is counted and shown in protection health
 
-        if (e.Kind != AvEventKind.Activated)
+        // An allowed application stays in the journal, which names the rule that kept it off the screen.
+        if (e.Kind != AvEventKind.Activated || allowedBy is not null)
         {
             return;
         }
 
-        var message = usage.Kind == DeviceKind.Webcam
-            ? Text["AvWebcamActivated"]
-            : Text["AvMicrophoneActivated"];
+        var message = (usage.Kind, e.AlreadyInUse) switch
+        {
+            (DeviceKind.Webcam, true) => Text["AvWebcamInUse"],
+            (DeviceKind.Webcam, false) => Text["AvWebcamActivated"],
+            (_, true) => Text["AvMicrophoneInUse"],
+            (_, false) => Text["AvMicrophoneActivated"],
+        };
         // Asynchronous: the detection thread must not wait for the UI thread, which during shutdown
         // is itself waiting for that detection thread to stop.
         Dispatcher.BeginInvoke(() =>
@@ -178,6 +185,7 @@ public partial class MainWindow
                 $"{UntrustedDisplayText.Neutralize(composed.AppLabel)} — {message}"
                     + $"{Environment.NewLine}{UntrustedDisplayText.Neutralize(process)}",
                 Forms.ToolTipIcon.Warning);
+            OfferCaptureDecision(usage, composed);
         });
     }
 
@@ -278,20 +286,10 @@ public partial class MainWindow
         }
 
         var health = new RealTimeProtectionHealth(monitors);
-        ProtectionHealthDot.Fill = new System.Windows.Media.SolidColorBrush(
-            health.Overall switch
-            {
-                ProtectionState.Active => System.Windows.Media.Color.FromRgb(0x4A, 0xDE, 0x80),
-                ProtectionState.Partial => System.Windows.Media.Color.FromRgb(0xFB, 0xBF, 0x24),
-                ProtectionState.Failed => System.Windows.Media.Color.FromRgb(0xF8, 0x71, 0x71),
-                _ => System.Windows.Media.Color.FromRgb(0x94, 0xA3, 0xB8),
-            });
-        ProtectionHealthText.Text = string.Format(
-            System.Globalization.CultureInfo.CurrentCulture,
-            Text["ProtectionHealthSummary"],
-            health.HealthyCount,
-            health.RunningCount);
-        var tooltip = health.Lines().ToList();
+        ProtectionHealthDot.SetResourceReference(Shape.FillProperty, ProtectionHealthPresenter.DotBrushKey(health.Overall));
+        ProtectionHealthText.Text = ProtectionHealthPresenter.Heading(health.Overall);
+        // A translated line per monitor, then the counters a fault report needs, the same in every language.
+        var tooltip = health.Monitors.Select(ProtectionHealthPresenter.Line).ToList();
         if (GuardianHost.DiagnosticsLine(guardianDiagnostics) is { } guardianLine)
         {
             tooltip.Add(guardianLine);
@@ -390,8 +388,9 @@ public partial class MainWindow
                 10000,
                 Text["RansomwareBalloonTitle"],
                 $"{Text[RansomwarePresenter.AlertMessageKey(e.Kind)]}\n"
-                + UntrustedDisplayText.Neutralize(RansomwarePresenter.Detail(e.Kind, e.Path)),
+                + UntrustedDisplayText.Neutralize(RansomwarePresenter.BalloonFile(e.Path)),
                 RansomwarePresenter.IsCritical(e.Kind) ? Forms.ToolTipIcon.Error : Forms.ToolTipIcon.Warning);
+            OfferRansomwareDecision(e, alert.TimeUtc);
         });
     }
 
@@ -431,15 +430,19 @@ public partial class MainWindow
         // way, naming the rule, so a rule planted by software running as this user cannot make a
         // persistence item vanish. The rule store fails open, so an unreadable store announces.
         var allowedBy = _alertPresenter.SuppressingRule(detection.Entry);
+        var ownEntry = _signInStartup?.IsOwnEntry(detection.Entry) == true;
         var alert = new SecurityAlert(
             DateTimeOffset.Now,
             "Guardian",
             detection.Entry.Vector.ToString(),
-            allowedBy is null ? detail : PersistenceMonitorPresenter.SuppressedDetail(detail, allowedBy.Id));
+            ownEntry ? PersistenceMonitorPresenter.OwnEntryDetail(detail)
+                : allowedBy is null ? detail
+                : PersistenceMonitorPresenter.SuppressedDetail(detail, allowedBy.Id));
         var journaled = AlertJournal.TryAppend(alert);
 
-        // The operator already decided on an allowed item: it is recorded above and not announced.
-        if (allowedBy is null)
+        // The operator already decided on an allowed item, and on WinSight's own start at sign-in: they
+        // are recorded above and not announced.
+        if (allowedBy is null && !ownEntry)
         {
             Dispatcher.BeginInvoke(() =>
             {
@@ -528,8 +531,8 @@ public partial class MainWindow
         }
 
         var body = batch.IsSingle
-            ? $"{batch.Single!.Entry.Vector}/"
-                + UntrustedDisplayText.Neutralize(batch.Single.Entry.Name) + " — "
+            ? UntrustedDisplayText.Neutralize(DashboardFindingPresenter.StartupItem(
+                batch.Single!.Entry.Vector.ToString(), batch.Single.Entry.Name, Text)) + " — "
                 + Text[GuardianAlertBatcher.BalloonMessageKey(batch)]
             : string.Format(
                 System.Globalization.CultureInfo.CurrentCulture,

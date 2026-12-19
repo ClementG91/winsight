@@ -74,6 +74,12 @@ Verified end to end on real hardware - an unprivileged token reads status and is
 Defeated by the capability model above. The pipe is reachable (an interactive user must be able to
 read status for the dashboard to work) but mutation is refused before dispatch.
 
+One exception, by design: when an administrator turned on asking about unknown applications, an interactive
+user can allow or block, until restart, an application the service just blocked. The answer names a ticket the
+service issued, not a path, and a stored rule always wins. This is a convenience for the person at the
+computer, **not a barrier against a program running as that person**: such a program can answer its own
+question, or close the dashboard, after which unknown applications are allowed again.
+
 ### 2. Local user planting a binary
 
 *Goal: get the LocalSystem service to execute code they control.*
@@ -263,7 +269,9 @@ as follows.
   local file before anything opens it: a UNC path (which would authenticate to a share) or a device
   path is refused.
 - **No automatic action.** Every action is operator-initiated. Termination is offered but never
-  automatic, and automatic suspension on a ransomware decoy touch is not built.
+  automatic, and automatic suspension on a ransomware decoy touch is not built: the alert offers it, and
+  nothing happens without a click. Blocking unknown applications is the one standing choice: an
+  administrator turns it on, and each block is shown as a question.
 
 ## Explicitly out of scope
 
