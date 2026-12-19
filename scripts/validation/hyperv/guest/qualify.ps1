@@ -805,7 +805,8 @@ function Stop-Ask {
 $SoakStepLimit = 600        # the most one sample can add, whatever the clocks say
 $SoakGrace = 180            # seconds Windows and WinSight have to reconnect after a pause
 $SoakPatience = 180         # the longest interruption a working soak may have
-$SoakOutage = 7200          # without a network outside WinSight, there is nothing left to observe
+$SoakOutage = 7200          # without a network, there is nothing left to observe
+$SoakIpconfig = Join-Path $env:SystemRoot 'System32\ipconfig.exe'
 
 # Running time, which stands still while the machine is saved, and the time of day, which does not.
 function Get-SoakClock {
@@ -821,7 +822,8 @@ function New-SoakState([int]$Service, [int]$Dashboard) {
 }
 
 # One sample added to the state, or the reason why the soak has failed. A block by WinSight is always
-# AccessDenied: any other failure to connect comes from the network around it, and is not its fault.
+# AccessDenied. Any other failure to connect is a missing network: it proves nothing either way, so that
+# time does not count, and too much of it leaves the soak without a verdict.
 function Add-SoakSample([hashtable]$State, $Sample) {
     $next = $State.Clone()
     $seconds = [math]::Min($Sample.measured, $SoakStepLimit)
@@ -836,7 +838,7 @@ function Add-SoakSample([hashtable]$State, $Sample) {
     if ($Sample.allowed -cne 'Connected') {
         if ($next.outage -eq 0) { $next.outages++ }
         $next.outage += $seconds
-        if ($next.outage -gt $SoakOutage) { throw "NOT_RUN: no network outside WinSight for $([math]::Round($next.outage / 60)) minutes." }
+        if ($next.outage -gt $SoakOutage) { throw "NOT_RUN: no network for $([math]::Round($next.outage / 60)) minutes, although new addresses were asked for." }
         return $next
     }
     $next.outage = 0.0
@@ -871,6 +873,14 @@ function Get-SoakGrowth([object[]]$Samples) {
     return @{ failures = $failures; text = $text -join ', ' }
 }
 
+# The virtual switch may hold another network once the host has restarted, and a saved guest is not told:
+# it keeps its old address. Giving it up first makes Windows look for the network, as on a new one.
+function Update-SoakAddress {
+    $ErrorActionPreference = 'Continue'
+    foreach ($step in '/release', '/renew') { & $SoakIpconfig $step *> $null }
+    @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object IPAddress -ne '127.0.0.1' | ForEach-Object IPAddress) -join ','
+}
+
 function Measure-Soak([hashtable]$Programs, [int]$Dashboard) {
     Clear-DnsClientCache
     $address = Resolve-TestAddress
@@ -879,6 +889,8 @@ function Measure-Soak([hashtable]$Programs, [int]$Dashboard) {
     $sample.ask = try { Get-AskState } catch { $_.Exception.Message }
     $sample.allowed = Test-Connect $Programs.allowed
     $sample.blocked = Test-Connect $Programs.blocked
+    # This sample keeps its result: the new address is for the next one.
+    if ($sample.allowed -cnotin 'Connected', 'AccessDenied') { $sample.address = Update-SoakAddress }
     $ids = @{ service = (Get-CimInstance Win32_Service -Filter "Name='WinSightFirewall'").ProcessId; dashboard = $Dashboard }
     foreach ($name in $ids.Keys) {
         $process = if ($ids[$name]) { Get-Process -Id $ids[$name] -ErrorAction SilentlyContinue }
@@ -918,11 +930,12 @@ function Invoke-SoakQuestion([int]$Dashboard, [int]$Number) {
 }
 
 # The host shows it, and pauses the machine only once the soak has begun.
-function Publish-SoakProgress([int]$Minutes) {
+function Publish-SoakProgress([int]$Minutes, [int]$Outage) {
     try {
         $pool = 'HKLM:\SOFTWARE\Microsoft\Virtual Machine\Guest'
         if (-not (Test-Path -LiteralPath $pool)) { New-Item -Path $pool -Force | Out-Null }
         Set-ItemProperty -LiteralPath $pool -Name 'WinSightQualificationSoakMinutes' -Value "$Minutes" -Type String
+        Set-ItemProperty -LiteralPath $pool -Name 'WinSightQualificationSoakOutage' -Value "$Outage" -Type String
     }
     catch { }
 }
@@ -944,7 +957,7 @@ function Invoke-Soak([hashtable]$Programs, [int]$Service, [int]$Dashboard, [doub
     $samples = New-Object Collections.Generic.List[object]
     $questions = 0
     $script:SoakClock = Get-SoakClock
-    Publish-SoakProgress 0
+    Publish-SoakProgress 0 0
     while ($state.credited -lt $Hours * 3600) {
         Start-Sleep -Seconds 50
         $sample = Measure-Soak $Programs $Dashboard
@@ -952,7 +965,7 @@ function Invoke-Soak([hashtable]$Programs, [int]$Service, [int]$Dashboard, [doub
         [pscustomobject]@{ before = $state.credited; sample = $sample } | ConvertTo-Json -Compress -Depth 5 | Add-Content -LiteralPath $log -Encoding UTF8
         $state = Add-SoakSample $state $sample
         $samples.Add([pscustomobject]@{ credited = $state.credited; service = $sample.service; dashboard = $sample.dashboard })
-        Publish-SoakProgress ([math]::Floor($state.credited / 60))
+        Publish-SoakProgress ([math]::Floor($state.credited / 60)) ([math]::Floor($state.outage / 60))
         if ($state.waiting -eq 0 -and $state.outage -eq 0 -and $state.grace -eq 0 -and $state.credited -ge 3600 * ($questions + 1)) {
             $questions++
             Invoke-SoakQuestion $Dashboard $questions

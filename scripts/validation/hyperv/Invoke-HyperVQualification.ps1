@@ -189,10 +189,10 @@ while ((Get-WinSightVmState $Name) -ne 'Off' -and [DateTime]::UtcNow -lt $deadli
         elseif ($guestStart -ceq 'logon-missing') { $stopReason = 'guest-logon-missing'; break }
     }
     if (-not $soak) { Start-Sleep -Seconds 60; continue }
-    $reported = (Get-WinSightGuestKvp $Name).SoakMinutes
-    if ($null -ne $reported) { $soakMinutes = $reported }
+    $reported = Get-WinSightGuestKvp $Name
+    if ($null -ne $reported.SoakMinutes) { $soakMinutes = $reported.SoakMinutes }
     if ($null -ne $soakMinutes -and ([DateTime]::UtcNow - $soakLogged).TotalMinutes -ge 15) {
-        Write-HostLog ('soak: {0} h {1:00} of 24 h' -f [math]::Floor($soakMinutes / 60),($soakMinutes % 60)); $soakLogged = [DateTime]::UtcNow
+        Write-HostLog (Get-WinSightSoakText $soakMinutes $reported.SoakOutage); $soakLogged = [DateTime]::UtcNow
     }
     # Before the soak itself, the guest's waits follow the time of day: a pause would make them expire.
     $begun = $Resume -or $null -ne $soakMinutes -or ((Get-Date) - $started).TotalMinutes -ge 45

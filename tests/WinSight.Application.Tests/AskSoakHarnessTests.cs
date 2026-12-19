@@ -86,6 +86,7 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
                 $state=Add-SoakSample $state (New-Sample @{allowed='HostUnreachable';dns=$false})
             }
             if ($message -cnotlike 'NOT_RUN:*' -or $minute -lt 60) {throw "ASSERT: an outside outage ended with '$message' after $minute minutes"}
+            if ($message -clike '*outside WinSight*') {throw 'ASSERT: the cause of the outage is claimed without a proof'}
             """, GuestScript);
     }
 
@@ -105,6 +106,55 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
             if (-not $message) {throw 'ASSERT: Ask never came back after a pause and nothing failed'}
             if (-not (Fails $start (New-Sample @{wall=30000;allowed='AccessDenied'}))) {throw 'ASSERT: a pause excuses blocking an allowed program'}
             """, GuestScript);
+    }
+
+    /// <summary>
+    /// The virtual switch of the host may hold another network after a restart. The saved guest still has
+    /// its old address, and nothing tells Windows to ask for a new one.
+    /// </summary>
+    [Theory]
+    [InlineData("TimedOut", 1)]
+    [InlineData("HostUnreachable", 1)]
+    [InlineData("Connected", 0)]
+    [InlineData("AccessDenied", 0)]
+    public async Task AGuestWithoutNetworkAsksForANewAddress(string allowed, int expected)
+    {
+        await Run("$allowed='" + allowed + "'; $expected=" + expected + ";" + SoakLimits + """
+            $script:renewed=0; $script:SoakClock=Get-SoakClock
+            function Clear-DnsClientCache {}
+            function Resolve-TestAddress {}
+            function Get-AskState {'Asking'}
+            function Get-CimInstance {[pscustomobject]@{ProcessId=$PID}}
+            function Test-Connect([string]$Probe) {if ($Probe -ceq 'allowed') {$allowed} else {'AccessDenied'}}
+            function Update-SoakAddress {$script:renewed++; '172.20.0.2'}
+            $sample=Measure-Soak @{allowed='allowed';blocked='blocked'} $PID
+            if ($script:renewed -ne $expected) {throw "ASSERT: $allowed asked for $script:renewed new addresses"}
+            if ($sample.allowed -cne $allowed) {throw 'ASSERT: the minute without a network is not recorded as it was'}
+            if ([bool]$sample.address -ne [bool]$expected) {throw 'ASSERT: the new address is not in the evidence'}
+            """, GuestScript);
+    }
+
+    [Fact]
+    public async Task ANewAddressIsAskedForOnlyOnceTheOldOneIsGivenUp()
+    {
+        await Run(SoakLimits + """
+            $script:calls=@()
+            function Invoke-Recorder {$script:calls+="$args"}
+            $SoakIpconfig='Invoke-Recorder'
+            function Get-NetIPAddress {[pscustomobject]@{IPAddress='127.0.0.1'},[pscustomobject]@{IPAddress='172.20.0.2'}}
+            $address=Update-SoakAddress
+            if (($script:calls -join ',') -cne '/release,/renew') {throw "ASSERT: $($script:calls -join ',')"}
+            if ($address -cne '172.20.0.2') {throw "ASSERT: address '$address'"}
+            """, GuestScript);
+    }
+
+    [Theory]
+    [InlineData("1118", "0", "soak: 18 h 38 of 24 h")]
+    [InlineData("18", "47", "soak: 0 h 18 of 24 h, no network in the guest for 47 min")]
+    public async Task TheLogSaysWhenTheGuestHasNoNetwork(string minutes, string outage, string expected)
+    {
+        await Run("$text=Get-WinSightSoakText " + minutes + " " + outage + "; if ($text -cne '" + expected + "') {throw \"ASSERT: $text\"}",
+            "Invoke-HyperVQualification.ps1");
     }
 
     [Fact]

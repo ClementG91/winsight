@@ -809,7 +809,7 @@ function ConvertFrom-WinSightKvpItems([AllowNull()][AllowEmptyCollection()][stri
 }
 
 function Get-WinSightGuestKvp([Parameter(Mandatory)][string]$Name) {
-    $probe = [pscustomobject]@{ Booted = $false; LogonValue = $null; SoakMinutes = $null }
+    $probe = [pscustomobject]@{ Booted = $false; LogonValue = $null; SoakMinutes = $null; SoakOutage = $null }
     try {
         # Filtered here rather than in a WQL string built from the VM name.
         $vm = @(Get-CimInstance -Namespace 'root\virtualization\v2' -ClassName Msvm_ComputerSystem -ErrorAction Stop | Where-Object { $_.ElementName -ceq $Name })
@@ -820,6 +820,7 @@ function Get-WinSightGuestKvp([Parameter(Mandatory)][string]$Name) {
         $published = ConvertFrom-WinSightKvpItems -Items @($kvp[0].GuestExchangeItems)
         $probe.LogonValue = $published[$script:GuestLogonKey]
         $probe.SoakMinutes = ConvertTo-WinSightSoakMinutes $published['WinSightQualificationSoakMinutes']
+        $probe.SoakOutage = ConvertTo-WinSightSoakMinutes $published['WinSightQualificationSoakOutage']
     }
     catch { Write-WinSightDiagnostic 'Guest key-value exchange unavailable; the run keeps its deadline.' }
     $probe
@@ -828,6 +829,12 @@ function Get-WinSightGuestKvp([Parameter(Mandatory)][string]$Name) {
 # Written by the guest, and shown only: no decision about the result depends on it.
 function ConvertTo-WinSightSoakMinutes([AllowNull()][string]$Value) {
     if ($Value -cmatch '^\d{1,5}$') { return [int]$Value }
+}
+
+function Get-WinSightSoakText([int]$Minutes, [int]$Outage) {
+    $text = 'soak: {0} h {1:00} of 24 h' -f [math]::Floor($Minutes / 60), ($Minutes % 60)
+    if ($Outage -gt 0) { $text += ", no network in the guest for $Outage min" }
+    $text
 }
 
 # Saves the memory of a running VM when its run was asked to pause. True when the VM is saved, also by
@@ -1278,7 +1285,7 @@ function Confirm-WinSightQualificationSeal([string]$RunDir) {
 
 Export-ModuleMember -Function Set-AdministratorsDefaultOwner, Set-WinSightVmStorageRootAcl, Assert-ProtectedPath, Assert-ProtectedAncestors, New-ProtectedDirectory, Assert-NoReparseBetween, Copy-ListedFile,
     Get-GitBlobId, Get-FileManifest, Get-SharedFileHash, Mount-WinSightData, Dismount-WinSightData, Clear-WinSightDataVolume,
-    Copy-GuestResults, Get-WinSightVmState, ConvertFrom-WinSightKvpItems, Get-WinSightGuestKvp, Get-WinSightGuestStartVerdict, ConvertTo-WinSightSoakMinutes, Suspend-WinSightVm, Resume-WinSightVm,
+    Copy-GuestResults, Get-WinSightVmState, ConvertFrom-WinSightKvpItems, Get-WinSightGuestKvp, Get-WinSightGuestStartVerdict, ConvertTo-WinSightSoakMinutes, Get-WinSightSoakText, Suspend-WinSightVm, Resume-WinSightVm,
     Send-WinSightOperatorAlert, Get-WinSightGuestLogonAlert, Remove-WinSightDataDisk, Assert-WinSightHostMemory, Write-SharedText, Add-SharedLine,
     Invoke-WinSightVmRetry, Write-WinSightDriverHeartbeat, Read-WinSightDriverHeartbeat,
     Test-WinSightCompletion, Get-WinSightQualificationStatus, Get-WinSightQualificationExitCode, Get-WinSightTextDigest, Write-WinSightAtomicText, Read-WinSightBoundedText, Assert-WinSightJsonMembers, Read-WinSightQualificationResult, Initialize-WinSightCampaignOwnership, Enter-WinSightCampaign, Set-WinSightCampaignStage, Get-WinSightCampaignContext, Close-WinSightCampaign, Write-WinSightQualificationSeal, Write-WinSightDiagnostic, Confirm-WinSightQualificationSeal, Write-WinSightImmutableText, New-WinSightSourceContext

@@ -205,8 +205,9 @@ be paused and resumed as often as needed, and the same WinSight processes go on 
 3. To resume, queue `{"action":"collect","runName":"<run>"}` and `{"action":"stop"}`, and start the runner
    again. Repeat until the run ends by itself. It has 14 days in all, pauses included.
 
-The log shows the running time every 15 minutes. If the host shuts down without a pause, Windows saves the
-VM and the same resume applies. Fast startup does not always count as a shutdown, so pause first.
+The log shows the running time every 15 minutes, and how long the guest has had no network. If the host
+shuts down without a pause, Windows saves the VM and the same resume applies. Fast startup does not always
+count as a shutdown, so pause first.
 
 Once a minute the guest records, in `ask-soak.jsonl`, the result of a connection by an allowed and by a
 blocked program, name resolution, the state of Ask, and the memory, handles and threads of the service and
@@ -217,8 +218,9 @@ works count. The gate fails when:
 - Ask, a block or name resolution stays wrong for more than 3 minutes, outside the 3 minutes that follow a pause;
 - the last hour uses over 100 MB or 500 handles more than the second one.
 
-A lost network that WinSight did not cause is told apart by its socket error. That time does not count, and
-two hours of it in a row end the gate as `NOT_RUN`.
+A block by WinSight has its own socket error. Any other failure to connect is a missing network: that time
+does not count, and two hours of it in a row end the gate as `NOT_RUN`. After a host restart the Default
+Switch often holds another network, so the guest then asks for a new address, with Ask still on.
 
 ## Interrupted network campaigns
 
