@@ -15,14 +15,15 @@ namespace WinSight.Dashboard;
 /// </summary>
 public partial class MainWindow
 {
-    private readonly FirewallPromptGate _promptGate = new();
-    private readonly List<FirewallPromptWindow> _promptWindows = [];
+    private FirewallPromptWindows? _promptWindows;
     private FirewallAskView? _latestAsk;
     private DispatcherTimer? _askTimer;
     private bool _askPolling;
 
     private void StartAskPolling()
     {
+        _promptWindows = new FirewallPromptWindows(
+            (ticket, answer) => FirewallElevation.AnswerAsync(_firewallGateway, ticket, answer), window => window.Show());
         _askTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1) };
         _askTimer.Tick += AskTimer_Tick;
         _askTimer.Start();
@@ -36,10 +37,7 @@ public partial class MainWindow
             _askTimer.Tick -= AskTimer_Tick;
             _askTimer = null;
         }
-        foreach (var window in _promptWindows.ToList())
-        {
-            window.Close();
-        }
+        _promptWindows?.CloseAll();
     }
 
     private async void AskTimer_Tick(object? sender, EventArgs e) => await PollAskAsync();
@@ -59,7 +57,7 @@ public partial class MainWindow
             {
                 return;
             }
-            ShowPrompts(_latestAsk?.Prompts ?? []);
+            _promptWindows?.Follow(_latestAsk);
             if (Changed(previous, _latestAsk) && IsFirewallPageIdle())
             {
                 await RefreshFirewallAsync();
@@ -71,36 +69,6 @@ public partial class MainWindow
             if (_askTimer is { } timer)
             {
                 timer.Interval = FirewallPromptGate.NextPoll(_latestAsk);
-            }
-        }
-    }
-
-    private void ShowPrompts(IReadOnlyList<FirewallPrompt> prompts)
-    {
-        foreach (var window in _promptWindows.ToList())
-        {
-            // Answered from the page, by another dashboard, or forgotten by the service.
-            window.Update(prompts.FirstOrDefault(prompt => prompt.Ticket == window.Ticket));
-        }
-        foreach (var prompt in _promptGate.TakeNext(prompts, DateTimeOffset.UtcNow))
-        {
-            try
-            {
-                var window = new FirewallPromptWindow(
-                    prompt, answer => FirewallElevation.AnswerAsync(_firewallGateway, prompt.Ticket, answer));
-                window.Closed += (_, _) =>
-                {
-                    _promptWindows.Remove(window);
-                    _promptGate.Closed(window.Ticket, window.Attempts, DateTimeOffset.UtcNow);
-                };
-                _promptWindows.Add(window);
-                window.Show();
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or IOException
-                                         or System.Windows.Markup.XamlParseException)
-            {
-                // Still in the list of the outbound firewall page.
-                _promptGate.Closed(prompt.Ticket, prompt.Attempts, DateTimeOffset.UtcNow);
             }
         }
     }

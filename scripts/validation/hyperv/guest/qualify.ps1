@@ -265,8 +265,10 @@ function Invoke-UiButton($Parent, [string]$AutomationId) {
 
 function Wait-UiText($Parent, [string]$AutomationId, [string]$Pattern, [int]$TimeoutSeconds = 30) {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $present = $false
     do {
         $element = $Parent.FindFirst($Scope::Descendants, (New-Condition $UIA::AutomationIdProperty $AutomationId))
+        $present = $null -ne $element
         if ($element) {
             $text = $element.Current.Name
             $valuePattern = $null
@@ -275,7 +277,9 @@ function Wait-UiText($Parent, [string]$AutomationId, [string]$Pattern, [int]$Tim
         }
         Start-Sleep -Milliseconds 500
     } while ((Get-Date) -lt $deadline)
-    throw "UI text '$AutomationId' never matched '$Pattern' (last: '$text')."
+    # A window that closed reads like an empty text otherwise.
+    $gone = if ($present) { '' } else { '; it is not on screen any more, did its window close?' }
+    throw "UI text '$AutomationId' never matched '$Pattern' (last: '$text'$gone)."
 }
 
 function Close-UiWindow($Window) {

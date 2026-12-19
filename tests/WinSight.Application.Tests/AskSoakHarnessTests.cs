@@ -133,6 +133,25 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
             """, GuestScript);
     }
 
+    /// <summary>A question that closed under the click was reported as an empty text.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task AWindowThatClosedIsNotReportedAsAnEmptyText(bool onScreen, bool saysItClosed)
+    {
+        await Run("$onScreen=$" + onScreen + ";$saysItClosed=$" + saysItClosed + ";" + """
+            Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+            $UIA=[System.Windows.Automation.AutomationElement]; $Scope=[System.Windows.Automation.TreeScope]
+            $element=[pscustomobject]@{Current=[pscustomobject]@{Name=''}}
+            $element|Add-Member ScriptMethod TryGetCurrentPattern {$false}
+            $window=[pscustomobject]@{}
+            $window|Add-Member ScriptMethod FindFirst {if ($onScreen) {$element}}
+            try {[void](Wait-UiText $window 'StatusText' '^Blocked\.' 1); $said='nothing'} catch {$said=$_.Exception.Message}
+            if ($said -cnotlike "UI text 'StatusText' never matched*") {throw "ASSERT: $said"}
+            if (($said -clike '*did its window close?*') -ne $saysItClosed) {throw "ASSERT: $said"}
+            """, GuestScript);
+    }
+
     /// <summary>
     /// The virtual switch of the host may hold another network after a restart. The saved guest still has
     /// its old address, and nothing tells Windows to ask for a new one.

@@ -1258,6 +1258,38 @@ public sealed class NamedPipeFirewallServerTests : IDisposable
         await serverTask;
     }
 
+    /// <summary>The service finishes a change whether or not somebody waits: giving up early would deny it.</summary>
+    [Theory]
+    [InlineData(FirewallCommand.AnswerPrompt, true)]
+    [InlineData(FirewallCommand.GetStatus, false)]
+    public async Task Client_WaitsForTheOutcomeOfAChangeButNotForARead(FirewallCommand command, bool waits)
+    {
+        var pipeName = UniquePipeName();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var serverTask = ServeRawResponseAsync(pipeName, request =>
+        {
+            Thread.Sleep(TimeSpan.FromSeconds(5));
+            return new FirewallCommandResponse(request.ProtocolVersion, request.RequestId, Success: true);
+        }, cts.Token);
+        var request = new FirewallCommandRequest(FirewallProtocolCodec.CurrentVersion, Guid.NewGuid(), command);
+        if (waits)
+        {
+            request = request with { Ticket = Guid.NewGuid(), Answer = FirewallAnswer.BlockUntilRestart };
+        }
+
+        var sending = TrustedTestClient(pipeName).SendAsync(request, TimeSpan.FromSeconds(3), cts.Token);
+        if (waits)
+        {
+            Assert.True((await sending).Success);
+            await serverTask;
+        }
+        else
+        {
+            await Assert.ThrowsAsync<TimeoutException>(() => sending);
+            await Record.ExceptionAsync(() => serverTask);
+        }
+    }
+
     [Fact]
     public async Task RealClient_ZeroByteResponseEof_IsTypedLegacyClose()
     {

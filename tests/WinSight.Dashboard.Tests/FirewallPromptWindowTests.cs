@@ -101,6 +101,41 @@ public sealed class FirewallPromptWindowTests
         Assert.True(closed);
     });
 
+    /// <summary>One late answer closed every question, even one that was being answered.</summary>
+    [Fact]
+    public void ServiceThatAnswersTooLate_LeavesTheQuestionsOnScreen() => RunSta(() =>
+    {
+        var shown = new List<FirewallPromptWindow>();
+        var windows = new FirewallPromptWindows((_, _) => Task.FromResult(FirewallMutationResult.Applied), shown.Add);
+        windows.Follow(Asking(Prompt));
+        var window = Assert.Single(windows.Open);
+
+        windows.Follow(null);
+        Assert.Same(window, Assert.Single(windows.Open));
+        windows.Follow(Asking(Prompt));
+        Assert.Same(window, Assert.Single(shown));
+
+        windows.Follow(Asking());
+        Assert.Empty(windows.Open);
+    });
+
+    [Fact]
+    public void ServiceThatAnswersTooLate_DoesNotBringBackAClosedQuestion() => RunSta(() =>
+    {
+        var shown = new List<FirewallPromptWindow>();
+        var windows = new FirewallPromptWindows((_, _) => Task.FromResult(FirewallMutationResult.Applied), shown.Add);
+        windows.Follow(Asking(Prompt));
+        windows.Open[0].Close();
+
+        windows.Follow(null);
+        windows.Follow(Asking(Prompt with { Attempts = 2 }));
+        Assert.Single(shown);
+        Assert.Empty(windows.Open);
+    });
+
+    private static FirewallAskView Asking(params FirewallPrompt[] prompts) =>
+        new(FirewallAskState.Asking, FirewallAskPause.None, prompts, []);
+
     [Fact]
     public void Arming_AllowsTheTickedApplicationsBeforeBlockingTheOthers() => RunSta(() =>
     {
