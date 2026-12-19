@@ -205,14 +205,16 @@ public sealed class PersistentResponseLockTests : IDisposable
         {
             Assert.True(read.IsCurrent);
             Assert.False(AutomaticFileAccess.TryAppendFile(Journal, "x"u8));
-            write = Task.Run(() => new ActionJournal(Journal, TimeSpan.FromSeconds(2)).TryAppendWithStatus(Entry()));
+            // The budget of the product. With 2 s, a loaded machine that resumed this test late found
+            // the writer gone, its budget spent on a read that the test itself still held.
+            write = Task.Run(() => new ActionJournal(Journal, TimeSpan.FromSeconds(30)).TryAppendWithStatus(Entry()));
             await Task.Delay(50);
             Assert.False(write.IsCompleted);
             Assert.False(File.Exists(LockPath(Journal)));
             Assert.True(read.IsCurrent);
         }
-        var written = await write.WaitAsync(TimeSpan.FromSeconds(3));
-        Assert.True(written.Durable, $"Append after the read ended (2 s lock budget): {written.Status}");
+        var written = await write.WaitAsync(TimeSpan.FromSeconds(40));
+        Assert.True(written.Durable, $"Append after the read ended (30 s lock budget): {written.Status}");
         Assert.Equal(2, new ActionJournal(Journal).ReadWithCoverage().Entries.Count);
     }
 
