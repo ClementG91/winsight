@@ -112,7 +112,16 @@ public sealed partial class EnforcementCoordinator
             .ToHashSet(StringComparer.OrdinalIgnoreCase));
     }
 
-    private async Task<bool> VerifyRuntimeStatusAsync(
+    /// <summary>What one check of the installed filters established.</summary>
+    private enum FilterProof
+    {
+        /// <summary>No answer in time, or an answer about a set that may have been replaced since.</summary>
+        Unconfirmed,
+        Exact,
+        Different,
+    }
+
+    private async Task<FilterProof> VerifyRuntimeStatusAsync(
         IWinSightWfpReconciler reconciler,
         IReadOnlyList<AppFirewallPolicy> policies,
         CancellationToken cancellationToken)
@@ -133,6 +142,7 @@ public sealed partial class EnforcementCoordinator
         Task<bool> verification;
         var effective = Effective(policies);
         var blockUnknown = BlocksUnknown;
+        var joined = false;
         lock (_lifetimeLock)
         {
             // A timed-out native read can be unabortable. Until it completes, fail closed
@@ -143,9 +153,8 @@ public sealed partial class EnforcementCoordinator
                 cancellationToken.ThrowIfCancellationRequested();
                 // Joined rather than refused. Returning false here meant that a verification which
                 // had exceeded its one-second deadline and was still running in the background made
-                // the *next* status read fail immediately - and a failed verification downgrades
-                // the machine to Degraded until the next explicit successful transition. A slow
-                // native read was therefore reported as a firewall that had stopped filtering.
+                // the *next* status read fail immediately. A slow native read was therefore
+                // reported as a firewall that had stopped filtering.
                 //
                 // Joining keeps the property this branch exists for - no second detached read
                 // against the shared reconciler - while answering with the verification's actual
@@ -155,11 +164,13 @@ public sealed partial class EnforcementCoordinator
                 // which may no longer be this caller's. That is safe in the only direction that
                 // matters: the verification is exact, so a list that has since gained a policy
                 // cannot match a WFP state that has gained the matching filter, and the answer is
-                // false - Degraded, fail-closed. It cannot report exact for a policy set whose
+                // false - Degraded, but unconfirmed: it is about the older list, so the next read
+                // checks again. It cannot report exact for a policy set whose
                 // filters are missing, because the missing filter is precisely what exactness
                 // tests. A transition that failed to install has already set Degraded anyway, and
-                // this whole branch is only reached while the state is still Active.
+                // this whole branch is only reached while nothing has proved the filters wrong.
                 verification = inFlight;
+                joined = true;
             }
             else
             {
@@ -173,12 +184,16 @@ public sealed partial class EnforcementCoordinator
         TrackRuntimeVerification(verification);
         try
         {
-            return await verification.WaitAsync(verificationToken).ConfigureAwait(false);
+            if (await verification.WaitAsync(verificationToken).ConfigureAwait(false))
+            {
+                return FilterProof.Exact;
+            }
+            return joined ? FilterProof.Unconfirmed : FilterProof.Different;
         }
         catch (OperationCanceledException) when (
             deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            return false;
+            return FilterProof.Unconfirmed;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -217,6 +232,7 @@ public sealed partial class EnforcementCoordinator
     private void SetEffectiveState(FirewallEnforcementState state)
     {
         Volatile.Write(ref _effectiveState, (int)state);
+        _unconfirmed = false;
         // Any change to the effective state makes a cached status a statement about the past.
         InvalidateStatus();
     }

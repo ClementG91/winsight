@@ -139,6 +139,8 @@ without proof.
 - Objects present but incomplete → emergency disable, then re-arm.
 - Objects absent → the machine is not filtering despite the persisted intent. Re-arm from the
   dashboard, and treat it as worth reporting.
+- `Degraded` for a moment on a busy computer → Windows did not answer in time. WinSight checks again at the
+  next read, and returns to `Active` only with proof.
 
 Never assume `Degraded` means "probably fine".
 

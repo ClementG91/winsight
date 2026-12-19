@@ -103,6 +103,8 @@ process ids or display names, which are transient or ambiguous.
   effective state independently: `Active` is set only after a fresh native inventory exactly
   matches the complete enabled-block set during the current service lifetime. Status re-verifies
   that inventory, so BFE loss, missing/extra filters or unreadable state becomes `Degraded`.
+  A check that gets no answer in time also reads `Degraded`, and the next read checks again; filters that were
+  read and found different stay `Degraded` until a transition replaces them.
   Startup, transition, rollback, or persistence failure also becomes
   `Degraded` and never reports a block as active. Success and failure states are published inside
   the same serialized transition as the associated WFP and persistence work, before a status reader
@@ -322,7 +324,9 @@ never a path, so a caller can only decide about an application the service saw.
 
 **It fails open.** Applications without a rule are allowed again when no dashboard has read the questions for
 30 seconds, when Windows stops reporting blocked connections, or when the filters in Windows are not the ones
-WinSight installed. In the last case it stays paused until asking is stopped and started again. Applications the user blocked
+WinSight installed. In the last case it stays paused until asking is stopped and started again. Filters that
+Windows does not confirm in time are not taken for changed ones: after 30 seconds without an answer asking
+pauses, and it resumes by itself with the next one. Applications the user blocked
 stay blocked. If the filters cannot be brought back to a known state, all of them are removed and the state is
 `Degraded`. The filters end with the service.
 

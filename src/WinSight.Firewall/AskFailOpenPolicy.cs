@@ -29,6 +29,9 @@ public enum FirewallAskPause
 
     /// <summary>The filters in Windows were not the ones WinSight installed.</summary>
     FiltersNotExact,
+
+    /// <summary>Windows has not said in time which filters it holds. Asking resumes once it does.</summary>
+    FiltersNotConfirmed,
 }
 
 /// <summary>
@@ -44,7 +47,8 @@ public static class AskFailOpenPolicy
         DateTimeOffset? lastDashboardContact,
         DateTimeOffset now,
         bool blocksReported,
-        bool filtersExact)
+        bool filtersExact,
+        bool filtersConfirmed)
     {
         if (!armed)
         {
@@ -53,6 +57,10 @@ public static class AskFailOpenPolicy
         if (!filtersExact)
         {
             return (FirewallAskState.Paused, FirewallAskPause.FiltersNotExact);
+        }
+        if (!filtersConfirmed)
+        {
+            return (FirewallAskState.Paused, FirewallAskPause.FiltersNotConfirmed);
         }
         if (!blocksReported)
         {

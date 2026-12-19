@@ -770,6 +770,7 @@
   <data name="FirewallAskPausedNobody" xml:space="preserve"><value>Ask is paused: no dashboard was open to answer, so applications without a rule are allowed.</value></data>
   <data name="FirewallAskPausedNotReported" xml:space="preserve"><value>Ask is paused: Windows does not report blocked connections, so applications without a rule are allowed.</value></data>
   <data name="FirewallAskPausedNotExact" xml:space="preserve"><value>Ask is paused: the Windows filters could not be confirmed to be the ones WinSight installed. Applications without a rule are allowed until you stop asking and start again.</value></data>
+  <data name="FirewallAskPausedNotConfirmed" xml:space="preserve"><value>Ask is paused: Windows is too slow to confirm its filters, so applications without a rule are allowed. WinSight keeps checking and asks again as soon as it can.</value></data>
   <data name="FirewallAskUnshown" xml:space="preserve"><value>Connections blocked without a question (no usable path, or too many at once): {0}.</value></data>
   <data name="FirewallAskTitle" xml:space="preserve"><value>Ask when an unknown application connects</value></data>
   <data name="FirewallAskExplain" xml:space="preserve"><value>Applications without a rule will be blocked and a window will ask you what to do. The first attempt always fails: if you allow the application, try again in it. Your existing rules are kept and filtering is turned on.</value></data>

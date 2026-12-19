@@ -108,6 +108,31 @@ public sealed partial class NetworkQualificationLifecycleRegressionTests
             """, GuestScript);
     }
 
+    /// <summary>A soak once ended because Ask had paused, and nothing in its evidence said why.</summary>
+    [Fact]
+    public async Task TheReasonWhyAskPausedIsKept()
+    {
+        await Run("""
+            $Evidence=$env:TEMP; $file=Join-Path $Evidence 'ask-service-log.txt'
+            $Results=[ordered]@{startedUtc='2026-12-19T10:00:00.0000000Z'}
+            function New-Event([string]$Text) {[pscustomobject]@{TimeCreated=[DateTime]::new(2026,12,19,11,0,0,0,'Utc').ToLocalTime();Properties=@([pscustomobject]@{Value=$Text})}}
+            $script:events=@((New-Event "Category: Ask`r`n`r`n[FW_ASK_PAUSED] FiltersNotExact."),(New-Event 'Another program'))
+            function Get-WinEvent {param($FilterHashtable,[switch]$Oldest)
+                if ($FilterHashtable.StartTime -ne [DateTime]::new(2026,12,19,10,0,0,0,'Utc').ToLocalTime()) {throw 'ASSERT: the log is not read from the start of the run'}
+                if (-not $script:events) {throw 'No events were found'}
+                $script:events}
+            try {
+                $said=Save-AskServiceLog
+                if ($said) {throw "ASSERT: $said"}
+                $kept=@(Get-Content -LiteralPath $file)
+                if ($kept.Count -ne 1 -or $kept[0] -cne '2026-12-19T11:00:00.0000000Z Category: Ask [FW_ASK_PAUSED] FiltersNotExact.') {throw "ASSERT: kept '$kept'"}
+                $script:events=$null
+                if ((Save-AskServiceLog) -cnotlike '*not saved*') {throw 'ASSERT: a log that cannot be read stops the cleanup or says nothing'}
+            }
+            finally {Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue}
+            """, GuestScript);
+    }
+
     /// <summary>
     /// The virtual switch of the host may hold another network after a restart. The saved guest still has
     /// its old address, and nothing tells Windows to ask for a new one.

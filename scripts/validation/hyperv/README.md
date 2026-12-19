@@ -218,6 +218,8 @@ works count. The gate fails when:
 - Ask, a block or name resolution stays wrong for more than 3 minutes, outside the 3 minutes that follow a pause;
 - the last hour uses over 100 MB or 500 handles more than the second one.
 
+`ask-service-log.txt` holds what the service wrote in the Windows log, such as the reason why Ask paused.
+
 A block by WinSight has its own socket error. Any other failure to connect is a missing network: that time
 does not count, and two hours of it in a row end the gate as `NOT_RUN`. After a host restart the Default
 Switch often holds another network, so the guest then asks for a new address, with Ask still on.

@@ -150,6 +150,22 @@ public sealed class AskMonitorTests
     }
 
     [Fact]
+    public void FiltersNotConfirmed_FailOpenAndResumeByThemselves()
+    {
+        var monitor = Ready();
+        monitor.FiltersConfirmed = false;
+        Assert.Equal((FirewallAskState.Paused, FirewallAskPause.FiltersNotConfirmed), monitor.Evaluate(true));
+
+        // Filters known to be wrong are the more serious of the two.
+        monitor.SetFiltersExact(false);
+        Assert.Equal((FirewallAskState.Paused, FirewallAskPause.FiltersNotExact), monitor.Evaluate(true));
+
+        monitor.SetFiltersExact(true);
+        monitor.FiltersConfirmed = true;
+        Assert.Equal(FirewallAskState.Asking, monitor.Evaluate(true).State);
+    }
+
+    [Fact]
     public void OneAppGetsOnePrompt_HoweverOftenItRetries()
     {
         var monitor = Ready();

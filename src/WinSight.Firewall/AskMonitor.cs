@@ -36,6 +36,7 @@ public sealed class AskMonitor
     private DateTimeOffset? _lastContact;
     private bool _blocksReported;
     private bool _filtersExact = true;
+    private bool _filtersConfirmed = true;
     private int _unshown;
 
     public AskMonitor(TimeProvider? time = null) => _time = time ?? TimeProvider.System;
@@ -51,7 +52,7 @@ public sealed class AskMonitor
         lock (_gate)
         {
             return AskFailOpenPolicy.Evaluate(
-                armed, _lastContact, _time.GetUtcNow(), _blocksReported, _filtersExact);
+                armed, _lastContact, _time.GetUtcNow(), _blocksReported, _filtersExact, _filtersConfirmed);
         }
     }
 
@@ -70,6 +71,16 @@ public sealed class AskMonitor
     public void SetFiltersExact(bool exact)
     {
         lock (_gate) _filtersExact = exact;
+    }
+
+    /// <summary>
+    /// Whether Windows still says which filters it holds. Unlike a set that was changed, silence
+    /// ends by itself, so asking resumes with the next answer.
+    /// </summary>
+    public bool FiltersConfirmed
+    {
+        get { lock (_gate) return _filtersConfirmed; }
+        set { lock (_gate) _filtersConfirmed = value; }
     }
 
     /// <summary>Records a blocked connection. False when it could not be added to the prompts.</summary>

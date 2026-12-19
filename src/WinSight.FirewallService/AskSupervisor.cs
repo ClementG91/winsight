@@ -17,6 +17,13 @@ public sealed partial class AskSupervisor : BackgroundService
 {
     internal const int QueueCapacity = 256;
     private const int ProofEveryTicks = 10;
+
+    /// <summary>
+    /// How many checks in a row Windows may leave without an answer, 30 seconds in all, before
+    /// unknown applications pass: one slow second on a busy computer is no reason to stop asking.
+    /// </summary>
+    internal const int LateProofs = 3;
+
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan PromptSpacing = TimeSpan.FromMilliseconds(100);
 
@@ -31,6 +38,7 @@ public sealed partial class AskSupervisor : BackgroundService
     private IBlockedConnectionSource? _source;
     private FirewallAskPause _reported = FirewallAskPause.None;
     private int _ticks;
+    private int _late;
     private int _overflow;
     private bool _failing;
 
@@ -109,7 +117,7 @@ public sealed partial class AskSupervisor : BackgroundService
         {
             var armed = _coordinator.AskArmed;
             Subscribe(armed);
-            if (_coordinator.BlocksUnknown && ++_ticks % ProofEveryTicks == 0)
+            if ((_coordinator.BlocksUnknown || !_monitor.FiltersConfirmed) && ++_ticks % ProofEveryTicks == 0)
             {
                 await ProveAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -187,10 +195,33 @@ public sealed partial class AskSupervisor : BackgroundService
 
     private async Task ProveAsync(CancellationToken cancellationToken)
     {
-        var status = await _coordinator.GetRuntimeStatusAsync(cancellationToken).ConfigureAwait(false);
-        if (status.EffectiveState != FirewallEnforcementState.Active)
+        var (active, unconfirmed) = await ReadProofAsync(cancellationToken).ConfigureAwait(false);
+        if (active)
+        {
+            _late = 0;
+            _monitor.FiltersConfirmed = true;
+        }
+        else if (!unconfirmed)
         {
             _monitor.SetFiltersExact(false);
+        }
+        else if (++_late >= LateProofs)
+        {
+            _monitor.FiltersConfirmed = false;
+        }
+    }
+
+    private async Task<(bool Active, bool Unconfirmed)> ReadProofAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var status = await _coordinator.GetRuntimeStatusAsync(cancellationToken).ConfigureAwait(false);
+            return (status.EffectiveState == FirewallEnforcementState.Active, status.Unconfirmed);
+        }
+        catch (Win32Exception)
+        {
+            // Windows could not be asked, which says nothing about its filters.
+            return (false, true);
         }
     }
 

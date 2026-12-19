@@ -31,6 +31,10 @@
 
 ### Fixed
 
+- **The firewall could stay "degraded" after one slow second.** When Windows took more than a second to list its
+  filters, on a busy computer for example, WinSight reported the firewall as degraded until it was turned on
+  again, although every block still worked. It now checks again and returns to active once the filters are
+  proven. Filters that were really changed still need you to turn it on again.
 - A long list, such as loaded modules, no longer pushes the actions for the selected result out of view.
 - **The results table no longer traps the keyboard.** Tab went through every cell and moved the selection, so
   the buttons under the table could only act on its last row. It now leaves the table at once and keeps the

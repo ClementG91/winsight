@@ -59,6 +59,11 @@ public sealed partial class EnforcementCoordinator : IFirewallMutationAuthority,
     private bool _disposed;
     private int _effectiveState = (int)FirewallEnforcementState.AuditOnly;
 
+    /// <summary>
+    /// Degraded only because a check got no answer. Read and written under the transition lock.
+    /// </summary>
+    private bool _unconfirmed;
+
     public EnforcementCoordinator(
         FirewallPolicyStore store,
         IWinSightWfpReconciler reconciler,
@@ -116,12 +121,12 @@ public sealed partial class EnforcementCoordinator : IFirewallMutationAuthority,
             }
             var configuration = (await TrustedLoadAsync(cancellationToken).ConfigureAwait(false)).Configuration;
             var state = EffectiveState;
-            if (state == FirewallEnforcementState.Active)
+            if (state == FirewallEnforcementState.Active || _unconfirmed)
             {
-                var exactlyVerified = false;
+                var proof = FilterProof.Unconfirmed;
                 try
                 {
-                    exactlyVerified = await VerifyRuntimeStatusAsync(
+                    proof = await VerifyRuntimeStatusAsync(
                         GetReconciler(), configuration.Policies, cancellationToken)
                         .ConfigureAwait(false);
                 }
@@ -130,15 +135,20 @@ public sealed partial class EnforcementCoordinator : IFirewallMutationAuthority,
                     // Exact success is the only exit which may leave Active observable. This
                     // invariant is independent of exception type and mutable cancellation state;
                     // any original failure continues to propagate after the fail-closed write.
-                    if (!exactlyVerified)
+                    // A check without an answer is made again by the next read; a set that was
+                    // read and found different stays degraded until a transition replaces it.
+                    state = proof == FilterProof.Exact
+                        ? FirewallEnforcementState.Active
+                        : FirewallEnforcementState.Degraded;
+                    if (state != EffectiveState)
                     {
-                        SetEffectiveState(FirewallEnforcementState.Degraded);
-                        state = FirewallEnforcementState.Degraded;
+                        SetEffectiveState(state);
                     }
+                    _unconfirmed = proof == FilterProof.Unconfirmed;
                 }
             }
             result = new FirewallRuntimeStatus(
-                configuration.Mode, EngineSupported, state, AskArmed, BlocksUnknown);
+                configuration.Mode, EngineSupported, state, AskArmed, BlocksUnknown, _unconfirmed);
             PublishStatus(result);
         }, cancellationToken).ConfigureAwait(false);
         return result!;

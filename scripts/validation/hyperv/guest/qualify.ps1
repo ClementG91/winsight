@@ -791,10 +791,24 @@ function Invoke-PromptAnswer([int]$ProcessId, [string]$Probe, [string]$Button) {
     Invoke-UiButton $prompt 'KeepButton'
 }
 
+# Why Ask paused is only in the Windows log, which goes away with the machine.
+function Save-AskServiceLog {
+    try {
+        $since = [DateTime]::Parse($Results.startedUtc, [Globalization.CultureInfo]::InvariantCulture, 'RoundtripKind').ToLocalTime()
+        Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $since } -Oldest -ErrorAction Stop |
+            ForEach-Object {
+                $text = ($_.Properties | ForEach-Object { $_.Value }) -join ' '
+                if ($text -cmatch '\[FW_') { "$($_.TimeCreated.ToUniversalTime().ToString('o')) $(($text -replace '\s+', ' ').Trim())" }
+            } | Set-Content -LiteralPath (Join-Path $Evidence 'ask-service-log.txt') -Encoding UTF8
+    }
+    catch { "The log of the service was not saved: $($_.Exception.Message)" }
+}
+
 # Whatever a gate did, the guest leaves it with no filter, no service and no dashboard.
 function Stop-Ask {
     Stop-Dashboards
     Remove-ServiceIfPresent
+    Save-AskServiceLog
     $leaf = Join-Path $env:ProgramData 'WinSight\Firewall'
     if (Test-Path -LiteralPath $leaf) { Get-ChildItem -LiteralPath $leaf -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue }
 }

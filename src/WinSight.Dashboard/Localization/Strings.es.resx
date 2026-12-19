@@ -767,6 +767,7 @@
   <data name="FirewallAskPausedNobody" xml:space="preserve"><value>La pregunta está en pausa: no había ningún panel abierto para responder, así que las aplicaciones sin regla se permiten.</value></data>
   <data name="FirewallAskPausedNotReported" xml:space="preserve"><value>La pregunta está en pausa: Windows no informa de las conexiones bloqueadas, así que las aplicaciones sin regla se permiten.</value></data>
   <data name="FirewallAskPausedNotExact" xml:space="preserve"><value>La pregunta está en pausa: no se pudo confirmar que los filtros de Windows sean los que instaló WinSight. Las aplicaciones sin regla se permiten hasta que detenga la pregunta y la inicie de nuevo.</value></data>
+  <data name="FirewallAskPausedNotConfirmed" xml:space="preserve"><value>La pregunta está en pausa: Windows tarda demasiado en confirmar sus filtros, así que las aplicaciones sin regla se permiten. WinSight sigue comprobando y volverá a preguntar en cuanto pueda.</value></data>
   <data name="FirewallAskUnshown" xml:space="preserve"><value>Conexiones bloqueadas sin pregunta (ruta no utilizable o demasiadas a la vez): {0}.</value></data>
   <data name="FirewallAskTitle" xml:space="preserve"><value>Preguntar cuando una aplicación desconocida se conecta</value></data>
   <data name="FirewallAskExplain" xml:space="preserve"><value>Las aplicaciones sin regla se bloquearán y una ventana le preguntará qué hacer. El primer intento siempre falla: si permite la aplicación, vuelva a intentarlo en ella. Sus reglas se conservan y el filtrado se activa.</value></data>

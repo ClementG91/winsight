@@ -56,6 +56,7 @@ public static class FirewallControlPresenter
         nameof(FirewallAskPause.NobodyToAsk) => "FirewallAskPausedNobody",
         nameof(FirewallAskPause.BlocksNotReported) => "FirewallAskPausedNotReported",
         nameof(FirewallAskPause.FiltersNotExact) => "FirewallAskPausedNotExact",
+        nameof(FirewallAskPause.FiltersNotConfirmed) => "FirewallAskPausedNotConfirmed",
         _ => null,
     };
 
