@@ -809,7 +809,7 @@ function ConvertFrom-WinSightKvpItems([AllowNull()][AllowEmptyCollection()][stri
 }
 
 function Get-WinSightGuestKvp([Parameter(Mandatory)][string]$Name) {
-    $probe = [pscustomobject]@{ Booted = $false; LogonValue = $null }
+    $probe = [pscustomobject]@{ Booted = $false; LogonValue = $null; SoakMinutes = $null }
     try {
         # Filtered here rather than in a WQL string built from the VM name.
         $vm = @(Get-CimInstance -Namespace 'root\virtualization\v2' -ClassName Msvm_ComputerSystem -ErrorAction Stop | Where-Object { $_.ElementName -ceq $Name })
@@ -817,10 +817,35 @@ function Get-WinSightGuestKvp([Parameter(Mandatory)][string]$Name) {
         $kvp = @(Get-CimAssociatedInstance -InputObject $vm[0] -ResultClassName Msvm_KvpExchangeComponent -ErrorAction Stop)
         if ($kvp.Count -ne 1) { return $probe }
         $probe.Booted = @($kvp[0].GuestIntrinsicExchangeItems | Where-Object { $_ }).Count -gt 0
-        $probe.LogonValue = (ConvertFrom-WinSightKvpItems -Items @($kvp[0].GuestExchangeItems))[$script:GuestLogonKey]
+        $published = ConvertFrom-WinSightKvpItems -Items @($kvp[0].GuestExchangeItems)
+        $probe.LogonValue = $published[$script:GuestLogonKey]
+        $probe.SoakMinutes = ConvertTo-WinSightSoakMinutes $published['WinSightQualificationSoakMinutes']
     }
     catch { Write-WinSightDiagnostic 'Guest key-value exchange unavailable; the run keeps its deadline.' }
     $probe
+}
+
+# Written by the guest, and shown only: no decision about the result depends on it.
+function ConvertTo-WinSightSoakMinutes([AllowNull()][string]$Value) {
+    if ($Value -cmatch '^\d{1,5}$') { return [int]$Value }
+}
+
+# Saves the memory of a running VM when its run was asked to pause. True when the VM is saved, also by
+# hand or by Windows on its way down: the guest goes on from there once the VM is started again.
+function Suspend-WinSightVm([Parameter(Mandatory)][string]$Name, [AllowEmptyString()][string]$Marker) {
+    $state = Get-WinSightVmState $Name
+    if ($state -ceq 'Running' -and $Marker -and (Test-Path -LiteralPath $Marker)) {
+        Save-VM -Name $Name
+        $state = Get-WinSightVmState $Name
+    }
+    $state -ceq 'Saved'
+}
+
+function Resume-WinSightVm([Parameter(Mandatory)][string]$Name) {
+    if ((Get-WinSightVmState $Name) -cne 'Saved') { return $false }
+    Assert-WinSightHostMemory -Bytes ([int64](Get-VMMemory -VMName $Name).Startup + 512MB) -Advice 'close applications, then resume again; the paused VM is kept'
+    Start-VM -Name $Name
+    $true
 }
 
 # started: this run's logon task ran. waiting: within the start budget. logon-missing: Windows is up but
@@ -1253,7 +1278,7 @@ function Confirm-WinSightQualificationSeal([string]$RunDir) {
 
 Export-ModuleMember -Function Set-AdministratorsDefaultOwner, Set-WinSightVmStorageRootAcl, Assert-ProtectedPath, Assert-ProtectedAncestors, New-ProtectedDirectory, Assert-NoReparseBetween, Copy-ListedFile,
     Get-GitBlobId, Get-FileManifest, Get-SharedFileHash, Mount-WinSightData, Dismount-WinSightData, Clear-WinSightDataVolume,
-    Copy-GuestResults, Get-WinSightVmState, ConvertFrom-WinSightKvpItems, Get-WinSightGuestKvp, Get-WinSightGuestStartVerdict,
+    Copy-GuestResults, Get-WinSightVmState, ConvertFrom-WinSightKvpItems, Get-WinSightGuestKvp, Get-WinSightGuestStartVerdict, ConvertTo-WinSightSoakMinutes, Suspend-WinSightVm, Resume-WinSightVm,
     Send-WinSightOperatorAlert, Get-WinSightGuestLogonAlert, Remove-WinSightDataDisk, Assert-WinSightHostMemory, Write-SharedText, Add-SharedLine,
     Invoke-WinSightVmRetry, Write-WinSightDriverHeartbeat, Read-WinSightDriverHeartbeat,
     Test-WinSightCompletion, Get-WinSightQualificationStatus, Get-WinSightQualificationExitCode, Get-WinSightTextDigest, Write-WinSightAtomicText, Read-WinSightBoundedText, Assert-WinSightJsonMembers, Read-WinSightQualificationResult, Initialize-WinSightCampaignOwnership, Enter-WinSightCampaign, Set-WinSightCampaignStage, Get-WinSightCampaignContext, Close-WinSightCampaign, Write-WinSightQualificationSeal, Write-WinSightDiagnostic, Confirm-WinSightQualificationSeal, Write-WinSightImmutableText, New-WinSightSourceContext

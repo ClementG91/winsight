@@ -192,6 +192,34 @@ To rebuild it:
    account from `os.vhdx`.
 3. Run `Protect-WinSightVmStorage.ps1` again before the next campaign.
 
+## Soak: 24 hours in several sessions
+
+Gate 49 keeps Ask on for 24 hours of running time. The host does not have to stay on that long: the VM can
+be paused and resumed as often as needed, and the same WinSight processes go on where they were.
+
+1. Queue it alone: `{"action":"qualify","runName":"<run>","gates":["49-ask-soak"],"memoryGB":4}`, then
+   `{"action":"stop"}`.
+2. To pause, write `{"action":"pause","runName":"<run>"}` as a new file. The driver saves the VM, logs
+   `paused` and ends with exit 4, then the runner takes the next request. Wait for it before you shut the
+   host down. A pause asked for before the soak has begun waits for it.
+3. To resume, queue `{"action":"collect","runName":"<run>"}` and `{"action":"stop"}`, and start the runner
+   again. Repeat until the run ends by itself. It has 14 days in all, pauses included.
+
+The log shows the running time every 15 minutes. If the host shuts down without a pause, Windows saves the
+VM and the same resume applies. Fast startup does not always count as a shutdown, so pause first.
+
+Once a minute the guest records, in `ask-soak.jsonl`, the result of a connection by an allowed and by a
+blocked program, name resolution, the state of Ask, and the memory, handles and threads of the service and
+the dashboard. Once an hour a new program asks its question and is answered. Only minutes where everything
+works count. The gate fails when:
+- an allowed program is blocked, even once;
+- the service or the dashboard stops or restarts, or the guest restarts;
+- Ask, a block or name resolution stays wrong for more than 3 minutes, outside the 3 minutes that follow a pause;
+- the last hour uses over 100 MB or 500 handles more than the second one.
+
+A lost network that WinSight did not cause is told apart by its socket error. That time does not count, and
+two hours of it in a row end the gate as `NOT_RUN`.
+
 ## Interrupted network campaigns
 
 Transient observation failures preserve a possibly live campaign for the logged `-Resume` command.
@@ -321,7 +349,8 @@ Failed gates can close safely but cannot produce a successful qualification verd
 Network success requires gates01/36/99 and the paired control to PASS with real UTC completion.
 Full qualification always includes01/99 and all explicitly requested gates; its default runs
 every protected guest gate except36, which needs the separate paired private-network campaign,
-and37, a measurement of Windows that runs only when a request names it.
+37, a measurement of Windows, and49, the [soak](#soak-24-hours-in-several-sessions). The last two run only
+when a request names them.
 Gates 40 to 47 cover starting with Windows, the decision windows and asking about unknown applications.
 They use a small program compiled in the guest, whose socket error tells a WinSight block from a missing
 network, and each has a control before the feature is on. Gates 40 and 46 restart the guest: the script

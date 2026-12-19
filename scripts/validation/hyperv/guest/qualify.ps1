@@ -130,12 +130,12 @@ function Invoke-CliJson([string[]]$Arguments) {
 
 # The dashboard normally runs as the signed-in user, not elevated: start it through a one-shot
 # Limited-run-level task so HKCU, the journals and the windows are exactly an operator's.
-function Start-Unelevated([string]$File, [string]$Arguments) {
+function Start-Unelevated([string]$File, [string]$Arguments, [int]$Hours = 2) {
     Assert-CandidateFiles
     $name = 'WinSightQualLimited-' + [guid]::NewGuid().ToString('N')
     $action = if ($Arguments) { New-ScheduledTaskAction -Execute $File -Argument $Arguments } else { New-ScheduledTaskAction -Execute $File }
     $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours $Hours)
     Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -Settings $settings -Force | Out-Null
     $before = Get-Date
     Start-ScheduledTask -TaskName $name
@@ -618,10 +618,13 @@ function Assert-Connect([string]$Probe, [string]$Expected, [string]$What) {
     if ($actual -cne $Expected) { throw "$What`: expected $Expected, got $actual" }
 }
 
+function Resolve-TestAddress {
+    try { [Net.Dns]::GetHostAddresses('example.com') | Where-Object AddressFamily -eq 'InterNetwork' | Select-Object -First 1 | ForEach-Object IPAddressToString } catch { }
+}
+
 # Nothing about blocking can be concluded on a guest that has no network to begin with.
 function Assert-NetworkBefore([string]$Probe) {
-    $script:NetAddress = $null
-    try { $script:NetAddress = [Net.Dns]::GetHostAddresses('example.com') | Where-Object AddressFamily -eq 'InterNetwork' | Select-Object -First 1 | ForEach-Object IPAddressToString } catch { }
+    $script:NetAddress = Resolve-TestAddress
     if (-not $script:NetAddress) { throw 'NOT_RUN: the guest cannot resolve a name, so blocking would prove nothing.' }
     foreach ($attempt in 1..3) { if ((Test-Connect $Probe) -ceq 'Connected') { return } ; Start-Sleep -Seconds 3 }
     throw 'NOT_RUN: the guest has no outbound network, so blocking would prove nothing.'
@@ -730,9 +733,9 @@ function Start-AskService {
     [void](Wait-Service 'Running')
 }
 
-function Start-AskDashboard([switch]$Elevated) {
+function Start-AskDashboard([switch]$Elevated, [int]$Hours = 2) {
     $dashboard = if ($Elevated) { Assert-CandidateFiles; Start-Process -FilePath $script:Dashboard -ArgumentList '--language', 'en' -PassThru }
-        else { Start-Unelevated $script:Dashboard '--language en' }
+        else { Start-Unelevated $script:Dashboard '--language en' $Hours }
     if (-not (Find-ProcessWindowWith $dashboard.Id 'ToolPicker' 240)) { throw 'The dashboard main window did not open.' }
     return $dashboard
 }
@@ -794,6 +797,168 @@ function Stop-Ask {
     Remove-ServiceIfPresent
     $leaf = Join-Path $env:ProgramData 'WinSight\Firewall'
     if (Test-Path -LiteralPath $leaf) { Get-ChildItem -LiteralPath $leaf -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue }
+}
+
+# --- Soak --------------------------------------------------------------------------------------------
+# Ask stays on for 24 hours of running time. The host may save this machine and start it again as often
+# as it likes: the same WinSight processes go on, and the time in between does not count.
+$SoakStepLimit = 600        # the most one sample can add, whatever the clocks say
+$SoakGrace = 180            # seconds Windows and WinSight have to reconnect after a pause
+$SoakPatience = 180         # the longest interruption a working soak may have
+$SoakOutage = 7200          # without a network outside WinSight, there is nothing left to observe
+
+# Running time, which stands still while the machine is saved, and the time of day, which does not.
+function Get-SoakClock {
+    @{ measured = [Diagnostics.Stopwatch]::GetTimestamp() / [Diagnostics.Stopwatch]::Frequency
+       wall = [DateTime]::UtcNow.Ticks / [TimeSpan]::TicksPerSecond }
+}
+
+function Test-SoakPause([double]$Measured, [double]$Wall) { ($Wall - $Measured) -gt 60 -or $Measured -gt $SoakStepLimit }
+
+function New-SoakState([int]$Service, [int]$Dashboard) {
+    @{ service = $Service; dashboard = $Dashboard; credited = 0.0; grace = 0.0; waiting = 0.0; outage = 0.0
+       pauses = 0; interruptions = 0; outages = 0 }
+}
+
+# One sample added to the state, or the reason why the soak has failed. A block by WinSight is always
+# AccessDenied: any other failure to connect comes from the network around it, and is not its fault.
+function Add-SoakSample([hashtable]$State, $Sample) {
+    $next = $State.Clone()
+    $seconds = [math]::Min($Sample.measured, $SoakStepLimit)
+    if (Test-SoakPause $Sample.measured $Sample.wall) { $next.pauses++; $next.grace = $SoakGrace }
+    else { $next.grace = [math]::Max(0, $State.grace - $seconds) }
+
+    foreach ($name in 'service', 'dashboard') {
+        if ($Sample[$name].id -ne $State[$name]) { throw "The $name stopped or restarted: process $($State[$name]) became '$($Sample[$name].id)'." }
+    }
+    if ($Sample.allowed -ceq 'AccessDenied') { throw 'An allowed program was blocked.' }
+
+    if ($Sample.allowed -cne 'Connected') {
+        if ($next.outage -eq 0) { $next.outages++ }
+        $next.outage += $seconds
+        if ($next.outage -gt $SoakOutage) { throw "NOT_RUN: no network outside WinSight for $([math]::Round($next.outage / 60)) minutes." }
+        return $next
+    }
+    $next.outage = 0.0
+    $problem = if ($Sample.ask -cne 'Asking') { "Ask is not asking: $($Sample.ask)" }
+        elseif ($Sample.blocked -cne 'AccessDenied') { "a blocked program got '$($Sample.blocked)'" }
+        elseif (-not $Sample.dns) { 'names are no longer resolved although the network works' }
+    if (-not $problem) { $next.waiting = 0.0; $next.credited += $seconds; return $next }
+    if ($next.grace -gt 0) { return $next }
+    if ($next.waiting -eq 0) { $next.interruptions++ }
+    $next.waiting += $seconds
+    if ($next.waiting -gt $SoakPatience) { throw "For $([math]::Round($next.waiting)) s, $problem." }
+    return $next
+}
+
+function Get-Median([double[]]$Values) { ($Values | Sort-Object)[[math]::Floor($Values.Count / 2)] }
+
+# The last hour against the second one: the first is still opening windows and filling caches.
+function Get-SoakGrowth([object[]]$Samples) {
+    $end = $Samples[-1].credited
+    $early = @($Samples | Where-Object { $_.credited -ge 3600 -and $_.credited -lt 7200 })
+    $late = @($Samples | Where-Object { $_.credited -gt $end - 3600 })
+    $failures = @(); $text = @()
+    foreach ($name in 'service', 'dashboard') {
+        foreach ($limit in @('privateMB', 100), @('handles', 500)) {
+            $from = Get-Median @($early | ForEach-Object { $_.$name.($limit[0]) })
+            $to = Get-Median @($late | ForEach-Object { $_.$name.($limit[0]) })
+            $line = "$name $($limit[0]) $from -> $to"
+            $text += $line
+            if ($to - $from -gt $limit[1]) { $failures += "$line (more than $($limit[1]) over)" }
+        }
+    }
+    return @{ failures = $failures; text = $text -join ', ' }
+}
+
+function Measure-Soak([hashtable]$Programs, [int]$Dashboard) {
+    Clear-DnsClientCache
+    $address = Resolve-TestAddress
+    if ($address) { $script:NetAddress = $address }
+    $sample = [ordered]@{ utc = [DateTime]::UtcNow.ToString('o'); dns = [bool]$address }
+    $sample.ask = try { Get-AskState } catch { $_.Exception.Message }
+    $sample.allowed = Test-Connect $Programs.allowed
+    $sample.blocked = Test-Connect $Programs.blocked
+    $ids = @{ service = (Get-CimInstance Win32_Service -Filter "Name='WinSightFirewall'").ProcessId; dashboard = $Dashboard }
+    foreach ($name in $ids.Keys) {
+        $process = if ($ids[$name]) { Get-Process -Id $ids[$name] -ErrorAction SilentlyContinue }
+        $sample[$name] = if ($process) {
+            @{ id = $process.Id; privateMB = [math]::Round($process.PrivateMemorySize64 / 1MB); handles = $process.HandleCount; threads = $process.Threads.Count }
+        }
+    }
+    $now = Get-SoakClock
+    $sample.measured = [math]::Round($now.measured - $script:SoakClock.measured, 1)
+    $sample.wall = [math]::Round($now.wall - $script:SoakClock.wall, 1)
+    $script:SoakClock = $now
+    return $sample
+}
+
+# A new program asks, and gets an answer. A pause in the middle makes every wait expire at once, so the
+# question is then asked again, under another name because the answer may have been taken.
+function Invoke-SoakQuestion([int]$Dashboard, [int]$Number) {
+    foreach ($attempt in 1..3) {
+        $probe = New-Probe "ask-soak-$Number-$attempt.exe"
+        $before = Get-SoakClock
+        try {
+            Invoke-PromptAnswer $Dashboard $probe 'AllowOnceButton'
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            while ((Test-Connect $probe) -ceq 'AccessDenied') {
+                if ($watch.Elapsed.TotalSeconds -gt 15) { throw 'A program allowed until restart is still blocked.' }
+                Start-Sleep -Seconds 1
+            }
+            return
+        }
+        catch {
+            $now = Get-SoakClock
+            if (-not (Test-SoakPause ($now.measured - $before.measured) ($now.wall - $before.wall))) { throw "Question ${Number}: $($_.Exception.Message)" }
+            Wait-AskState 'Asking' $SoakGrace
+        }
+    }
+    throw "Question $Number was interrupted by a pause three times."
+}
+
+# The host shows it, and pauses the machine only once the soak has begun.
+function Publish-SoakProgress([int]$Minutes) {
+    try {
+        $pool = 'HKLM:\SOFTWARE\Microsoft\Virtual Machine\Guest'
+        if (-not (Test-Path -LiteralPath $pool)) { New-Item -Path $pool -Force | Out-Null }
+        Set-ItemProperty -LiteralPath $pool -Name 'WinSightQualificationSoakMinutes' -Value "$Minutes" -Type String
+    }
+    catch { }
+}
+
+# A forced restart by Windows Update would end the soak. This is the pause of the Settings page.
+function Suspend-GuestUpdates {
+    $key = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+    $now = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+    $end = [DateTime]::UtcNow.AddDays(30).ToString('yyyy-MM-ddTHH:mm:ssZ')
+    if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
+    foreach ($name in 'PauseUpdatesStartTime', 'PauseFeatureUpdatesStartTime', 'PauseQualityUpdatesStartTime') { Set-ItemProperty -LiteralPath $key -Name $name -Value $now }
+    foreach ($name in 'PauseUpdatesExpiryTime', 'PauseFeatureUpdatesEndTime', 'PauseQualityUpdatesEndTime') { Set-ItemProperty -LiteralPath $key -Name $name -Value $end }
+}
+
+function Invoke-Soak([hashtable]$Programs, [int]$Service, [int]$Dashboard, [double]$Hours) {
+    $log = Join-Path $Evidence 'ask-soak.jsonl'
+    if (Test-Path -LiteralPath $log) { throw 'Windows started again during the soak: ask-soak.jsonl holds the time before, which no longer counts.' }
+    $state = New-SoakState $Service $Dashboard
+    $samples = New-Object Collections.Generic.List[object]
+    $questions = 0
+    $script:SoakClock = Get-SoakClock
+    Publish-SoakProgress 0
+    while ($state.credited -lt $Hours * 3600) {
+        Start-Sleep -Seconds 50
+        $sample = Measure-Soak $Programs $Dashboard
+        # Written before it is judged, so the sample that fails the soak is in the evidence.
+        [pscustomobject]@{ before = $state.credited; sample = $sample } | ConvertTo-Json -Compress -Depth 5 | Add-Content -LiteralPath $log -Encoding UTF8
+        $state = Add-SoakSample $state $sample
+        $samples.Add([pscustomobject]@{ credited = $state.credited; service = $sample.service; dashboard = $sample.dashboard })
+        Publish-SoakProgress ([math]::Floor($state.credited / 60))
+        if ($state.waiting -eq 0 -and $state.outage -eq 0 -and $state.grace -eq 0 -and $state.credited -ge 3600 * ($questions + 1)) {
+            $questions++
+            Invoke-SoakQuestion $Dashboard $questions
+        }
+    }
+    return @{ state = $state; questions = $questions; samples = $samples.ToArray() }
 }
 
 Resume-AfterRestart
@@ -2814,6 +2979,30 @@ Invoke-Gate '48-cloud-decoys' {
         $decoys | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
         Remove-Item -LiteralPath $exchange -Recurse -Force -ErrorAction SilentlyContinue
     }
+}
+
+# Runs only when a request names it, on its own: it takes 24 hours of running time, in one or several
+# sessions of the machine. See "Soak" in README.md.
+Invoke-Gate '49-ask-soak' {
+    $programs = @{ allowed = New-Probe 'ask-soak-allowed.exe'; blocked = New-Probe 'ask-soak-blocked.exe' }
+    Assert-NetworkBefore $programs.allowed
+    try {
+        Suspend-GuestUpdates
+        Start-AskService
+        $dashboard = Start-AskDashboard -Hours 336
+        Set-FirewallRule $programs.allowed 'Allow'
+        Enable-Ask
+        Assert-Connect $programs.allowed 'Connected' 'allowed application'
+        Invoke-PromptAnswer $dashboard.Id $programs.blocked 'BlockOnceButton'
+        Assert-Connect $programs.blocked 'AccessDenied' 'application blocked until restart'
+
+        $soak = Invoke-Soak $programs (Wait-Service 'Running').ProcessId $dashboard.Id 24
+        $growth = Get-SoakGrowth $soak.samples
+        $summary = "$([math]::Round($soak.state.credited / 3600, 1)) h with Ask on, $($soak.state.pauses) pauses, $($soak.state.interruptions) short interruptions, $($soak.state.outages) outages of the network itself, $($soak.questions) questions answered; $($growth.text)"
+        if ($growth.failures.Count) { throw "Memory or handles kept growing: $($growth.failures -join '; '). $summary" }
+        $summary
+    }
+    finally { Stop-Ask }
 }
 
 Invoke-Gate '99-residue' {
