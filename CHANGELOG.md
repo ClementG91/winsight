@@ -72,7 +72,8 @@
 
 ### Dependencies
 
-- softprops/action-gh-release 3.0.5 → 3.0.6 (release workflow; documentation and tests only).
+- softprops/action-gh-release 3.0.5 → 3.1.1 (release workflow only): uploaded files are checked before a
+  release goes live.
 - xunit.runner.visualstudio 4.0.1 → 4.0.2. Test-only.
 - ModelContextProtocol stays on 2.4.1: 2.5.0 requires the 11.0 Microsoft.Extensions packages, and the
   app stays on the .NET 10 servicing line until it moves to .NET 11 as a whole.
