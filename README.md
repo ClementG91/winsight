@@ -17,9 +17,9 @@
   <a href="https://github.com/ClementG91/winsight/actions/workflows/ci.yml"><img src="https://github.com/ClementG91/winsight/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" /></a>
   <a href="https://www.bestpractices.dev/projects/14751"><img src="https://www.bestpractices.dev/projects/14751/badge" alt="OpenSSF Best Practices" /></a>
-  <img src="https://img.shields.io/badge/qualification-Windows%2011%20x64-informational" alt="Qualification scope: Windows 11 x64" />
+  <a href="docs/PRODUCTION_READINESS.md"><img src="https://img.shields.io/badge/qualification%20scope-Windows%2011%20x64-informational" alt="Qualification scope: Windows 11 x64, results per release" /></a>
+  <a href="docs/PRODUCTION_READINESS.md"><img src="https://img.shields.io/badge/Arm64%20firewall-not%20qualified-orange" alt="Arm64: the privileged firewall behaviour is not qualified" /></a>
   <img src="https://img.shields.io/badge/.NET-10.0_LTS-512bd4" alt=".NET 10 LTS" />
-  <img src="https://img.shields.io/badge/production%20readiness-not%20established-critical" alt="Production readiness not established" />
 </p>
 
 WinSight is a suite of small, single-purpose, auditable security tools under one roof - in the spirit
