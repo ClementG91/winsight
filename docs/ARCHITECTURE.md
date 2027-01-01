@@ -96,7 +96,7 @@ Paths, process names, domains and other forensic values are never rewritten.
 - **Firewall (Phase 2)**, **WFP** (Windows Filtering Platform) user-mode filters
   keyed by app id. A user-mode WFP filter cannot hold a connection while a user decides, so an unknown application is recorded as pending after it connects. The pending view is a bounded 128-app
   LRU window: later arrivals cannot be permanently excluded by pre-filling it, while capacity
-  evictions and their aggregated observations are reported as incomplete coverage. A mode that asks before an unknown application connects is on the [roadmap](ROADMAP.md). WFP alone (no driver) covers
+  evictions and their aggregated observations are reported as incomplete coverage. An optional mode blocks unknown applications and asks: the first attempt fails, and the answer applies to the next one ([WFP_DESIGN.md](WFP_DESIGN.md#asking-about-unknown-applications)). WFP alone (no driver) covers
   most of LuLu's outbound-control use case.
 - **Guardian (Phase 3/4)**, real-time persistence + ransomware. Phase 3 persistence
   monitoring is **implemented** (user-mode, in the dashboard): `RegNotifyChangeKeyValue`

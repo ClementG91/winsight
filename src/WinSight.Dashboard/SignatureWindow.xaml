@@ -5,7 +5,7 @@
         Title="{Binding [SignatureWindowTitle], Source={x:Static local:LocalizationManager.Instance}}"
         Icon="Assets/winsight-logo.png" Width="640" SizeToContent="Height"
         MinWidth="560" ResizeMode="NoResize"
-        WindowStartupLocation="CenterScreen" Background="#F8FAFC">
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBrush}">
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -16,10 +16,10 @@
         </Grid.RowDefinitions>
 
         <TextBlock Text="{Binding [SignatureHeading], Source={x:Static local:LocalizationManager.Instance}}"
-                   FontSize="20" FontWeight="SemiBold" Foreground="#0F172A" TextWrapping="Wrap" />
+                   FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
 
         <Border Grid.Row="1" Margin="0,14,0,0" Padding="12,10" CornerRadius="8"
-                Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1">
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SurfaceEdgeBrush}" BorderThickness="1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -32,30 +32,30 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <TextBlock Text="{Binding [SignatureFileLabel], Source={x:Static local:LocalizationManager.Instance}}"
-                           FontWeight="SemiBold" Foreground="#475569" />
-                <TextBlock x:Name="FileText" Grid.Column="2" TextWrapping="Wrap" Foreground="#0F172A" />
+                           FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" />
+                <TextBlock x:Name="FileText" Grid.Column="2" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" />
                 <TextBlock Grid.Row="1" Margin="0,6,0,0"
                            Text="{Binding [SignatureStateLabel], Source={x:Static local:LocalizationManager.Instance}}"
-                           FontWeight="SemiBold" Foreground="#475569" />
+                           FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" />
                 <TextBlock x:Name="StateText" Grid.Row="1" Grid.Column="2" Margin="0,6,0,0"
-                           TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#0F172A" />
+                           TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                 <TextBlock Grid.Row="2" Margin="0,6,0,0"
                            Text="{Binding [SignatureSignerLabel], Source={x:Static local:LocalizationManager.Instance}}"
-                           FontWeight="SemiBold" Foreground="#475569" />
+                           FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" />
                 <TextBlock x:Name="SignerText" Grid.Row="2" Grid.Column="2" Margin="0,6,0,0"
-                           TextWrapping="Wrap" Foreground="#0F172A" />
+                           TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" />
             </Grid>
         </Border>
 
         <Border x:Name="NotePanel" Grid.Row="2" Margin="0,12,0,0" Padding="12,9" CornerRadius="8"
-                Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1" Visibility="Collapsed">
-            <TextBlock x:Name="NoteText" Foreground="#9A3412" FontWeight="SemiBold" TextWrapping="Wrap" />
+                Background="{DynamicResource WarningNoticeBrush}" BorderBrush="{DynamicResource WarningNoticeEdgeBrush}" BorderThickness="1" Visibility="Collapsed">
+            <TextBlock x:Name="NoteText" Foreground="{DynamicResource WarningTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
         </Border>
 
         <!-- Read-only text boxes rather than labels, so a hash can be selected and copied for a lookup. -->
         <StackPanel x:Name="HashesPanel" Grid.Row="3" Margin="0,14,0,0" Visibility="Collapsed">
             <TextBlock Text="{Binding [SignatureHashesLabel], Source={x:Static local:LocalizationManager.Instance}}"
-                       FontWeight="SemiBold" Foreground="#475569" />
+                       FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" />
             <Grid Margin="0,6,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="70" />
@@ -66,12 +66,12 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <TextBlock Text="MD5" VerticalAlignment="Center" Foreground="#64748B" />
+                <TextBlock Text="MD5" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
                 <TextBox x:Name="Md5Box" Grid.Column="1" IsReadOnly="True" FontFamily="Consolas" />
-                <TextBlock Grid.Row="1" Margin="0,4,0,0" Text="SHA-1" VerticalAlignment="Center" Foreground="#64748B" />
+                <TextBlock Grid.Row="1" Margin="0,4,0,0" Text="SHA-1" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
                 <TextBox x:Name="Sha1Box" Grid.Row="1" Grid.Column="1" Margin="0,4,0,0"
                          IsReadOnly="True" FontFamily="Consolas" />
-                <TextBlock Grid.Row="2" Margin="0,4,0,0" Text="SHA-256" VerticalAlignment="Center" Foreground="#64748B" />
+                <TextBlock Grid.Row="2" Margin="0,4,0,0" Text="SHA-256" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
                 <TextBox x:Name="Sha256Box" Grid.Row="2" Grid.Column="1" Margin="0,4,0,0"
                          IsReadOnly="True" FontFamily="Consolas" />
             </Grid>

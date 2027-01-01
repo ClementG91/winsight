@@ -324,6 +324,9 @@ static async Task<int> RunHostAsync()
 
     // Shared by the observer that fills it and the dispatcher that serves and prunes it.
     builder.Services.AddSingleton<PendingOutboundLog>();
+    // Shared by the pipe, which lists and answers prompts, and by the loop that decides whether
+    // asking is still safe.
+    builder.Services.AddSingleton<AskMonitor>(static _ => new AskMonitor());
     builder.Services.AddSingleton<IOutboundConnectionWatcher, OutboundConnectionWatcher>();
     builder.Services.AddSingleton<FirewallDispatchLog>();
 
@@ -331,7 +334,8 @@ static async Task<int> RunHostAsync()
         sp.GetRequiredService<FirewallPolicyStore>(),
         sp.GetRequiredService<IFirewallMutationAuthority>(),
         sp.GetRequiredService<PendingOutboundLog>(),
-        sp.GetRequiredService<FirewallDispatchLog>().Failure));
+        sp.GetRequiredService<FirewallDispatchLog>().Failure,
+        sp.GetRequiredService<AskMonitor>()));
     builder.Services.AddSingleton(sp => new FirewallConnectionHandler(
         sp.GetRequiredService<FirewallRequestDispatcher>()));
     builder.Services.AddSingleton<IFirewallServiceListener>(sp => new NamedPipeFirewallServer(
@@ -354,6 +358,7 @@ static async Task<int> RunHostAsync()
     // Observation is reporting only and runs whatever the mode: telling the operator what reached
     // the network is worth as much in audit-only, where it is the only thing the tool can do.
     builder.Services.AddHostedService<OutboundObserverService>();
+    builder.Services.AddHostedService<AskSupervisor>();
 
     // Disposed, and disposed asynchronously. RunAsync starts and stops the host but never disposes
     // it, so the singletons it owns were being left to process exit: EnforcementCoordinator holds a

@@ -104,7 +104,7 @@ public sealed class PolicyStoreTests : IDisposable
         await File.WriteAllTextAsync(
             PolicyPath,
             """
-            { "schemaVersion": 2, "mode": "AuditOnly", "policies": [] }
+            { "schemaVersion": 3, "mode": "AuditOnly", "policies": [] }
             """);
 
         var exception = await Assert.ThrowsAsync<InvalidDataException>(

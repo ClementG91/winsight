@@ -56,8 +56,8 @@ public static partial class WfpProvisioning
         public ushort Weight;
     }
 
-    // FWP_VALUE0: a tagged 8-byte union. Only FWP_EMPTY (type 0, value 0) is used here,
-    // which asks WFP to auto-assign the filter weight.
+    // FWP_VALUE0: a tagged 8-byte union. As a weight, FWP_UINT8 names one of sixteen bands and
+    // FWP_EMPTY leaves the choice to WFP.
     [StructLayout(LayoutKind.Sequential)]
     private struct FwpValue0
     {

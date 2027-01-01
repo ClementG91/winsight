@@ -15,6 +15,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.Extensions.*"
         update-types: ["version-update:semver-major"]
+      # From 2.5.0 the MCP SDK requires the 11.0 Microsoft.Extensions packages, so it moves with .NET 11.
+      - dependency-name: "ModelContextProtocol"
+        versions: [">= 2.5.0"]
 
   # GitHub Actions used in workflows.
   - package-ecosystem: github-actions

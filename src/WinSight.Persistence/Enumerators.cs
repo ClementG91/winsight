@@ -11,9 +11,10 @@ namespace WinSight.Persistence;
 /// How the process that loads the command sees the machine, when that is not the scanner's own
 /// view: a 32-bit process, or another account (WS-45, WS-46). Null for the scanner's view.
 /// </param>
+/// <param name="UserServiceTemplate">The per-user service this one is the plain copy of, or null.</param>
 public readonly record struct RawAutostart(
     AutostartVector Vector, string Name, string Location, string Command, bool OverridesMachineClass = false,
-    LoaderContext? Loader = null)
+    LoaderContext? Loader = null, string? UserServiceTemplate = null)
 {
     /// <summary>
     /// The loader for something read from <paramref name="view"/> and loaded in-process: a 32-bit
@@ -192,7 +193,7 @@ public sealed class RunKeyEnumerator : IAutostartEnumerator
 /// Auto-start Windows services and drivers (Start type boot/system/auto) read from
 /// the service control database in the registry, keyed by ImagePath. For
 /// svchost-hosted services the ImagePath is just svchost.exe (signed Microsoft), the
-/// REAL payload is the Parameters\ServiceDll, so that DLL is surfaced as its own
+/// REAL payload is the ServiceDll, so that DLL is surfaced as its own
 /// entry; otherwise a malicious service DLL rides invisibly under a trusted host.
 /// </summary>
 public sealed class ServiceEnumerator : IAutostartEnumerator
@@ -238,16 +239,15 @@ public sealed class ServiceEnumerator : IAutostartEnumerator
                     svc.GetValue("Start") is int start && start <= 2)
                 {
                     entries.Add(new RawAutostart(
-                        AutostartVector.Service, name, $"HKLM\\{Root}\\{name}", image));
+                        AutostartVector.Service, name, $"HKLM\\{Root}\\{name}", image,
+                        UserServiceTemplate: ServiceDefinition.Read(svc) is { } definition
+                            ? PerUserServiceCopy.TemplateOf(name, definition, template => Definition(services, template))
+                            : null));
 
                     // svchost payload: the hosted DLL is what actually runs.
                     using var parameters = svc.OpenSubKey("Parameters");
-                    if (parameters?.GetValue("ServiceDll") is string dll && dll.Trim().Length > 0)
-                    {
-                        entries.Add(new RawAutostart(
-                            AutostartVector.Service, $"{name} (ServiceDll)",
-                            $"HKLM\\{Root}\\{name}\\Parameters [ServiceDll]", dll));
-                    }
+                    entries.AddRange(ServiceDlls(
+                        name, parameters?.GetValue("ServiceDll") as string, svc.GetValue("ServiceDll") as string));
                 }
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
@@ -260,6 +260,43 @@ public sealed class ServiceEnumerator : IAutostartEnumerator
             {
                 yield return e;
             }
+        }
+    }
+
+    /// <summary>The DLLs a service names for svchost to load, each under the place it is written in.</summary>
+    /// <remarks>
+    /// svchost takes the DLL from the Parameters subkey, or from the service key itself: Windows' own DoSvc has
+    /// no Parameters and runs from the second. When the two differ, both are reported, as either could be the
+    /// one that loads after the other is removed.
+    /// </remarks>
+    internal static IEnumerable<RawAutostart> ServiceDlls(string service, string? inParameters, string? inService)
+    {
+        if (inParameters?.Trim().Length > 0)
+        {
+            yield return new RawAutostart(
+                AutostartVector.Service, $"{service} (ServiceDll)",
+                $"HKLM\\{Root}\\{service}\\Parameters [ServiceDll]", inParameters);
+        }
+        if (inService?.Trim().Length > 0
+            && !string.Equals(inService.Trim(), inParameters?.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            yield return new RawAutostart(
+                AutostartVector.Service, $"{service} (ServiceDll)",
+                $"HKLM\\{Root}\\{service} [ServiceDll]", inService);
+        }
+    }
+
+    /// <summary>Another service's definition; null when it cannot be read, so nothing is taken for its copy.</summary>
+    private static ServiceDefinition? Definition(RegistryKey services, string name)
+    {
+        try
+        {
+            using var key = services.OpenSubKey(name);
+            return ServiceDefinition.Read(key);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return null;
         }
     }
 }

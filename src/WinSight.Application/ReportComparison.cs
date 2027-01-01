@@ -52,7 +52,8 @@ public static class ReportComparison
             [
                 CommandField, "image", "status", .. Signed, "commandLineConcern", "privilegedHost",
                 "overridesMachineClass",
-            ]),
+            ],
+            KeyField: ServiceField),
         // In use or not is the moment the report was taken, so neither that nor the severity it sets counts.
         ["camera-mic"] = new("av", Key: ["kind", "app"], Compared: [], ComparesSeverity: false),
         ["connections"] = new(
@@ -204,8 +205,24 @@ public static class ReportComparison
     /// <summary>Null for a line that is about the reading and not about an item.</summary>
     private static string? Identity(ReportItem item, Rule rule) =>
         rule.Key.All(item.Fields.ContainsKey)
-            ? string.Join('\0', rule.Key.Select(name => Field(item, name)).Concat(rule.Identify?.Invoke(item) ?? []))
+            ? string.Join('\0', rule.Key.Select(name => (rule.KeyField ?? Field)(item, name))
+                .Concat(rule.Identify?.Invoke(item) ?? []))
             : null;
+
+    /// <summary>
+    /// The copy of a per-user service goes by the service it copies: Windows gives it another name at each
+    /// sign-in.
+    /// </summary>
+    private static string? ServiceField(ReportItem item, string name)
+    {
+        var value = Field(item, name);
+        return name is "name" or "location"
+            && Field(item, "userServiceTemplate") is { } template
+            && Field(item, "name") is { Length: > 0 } copy
+            && value?.EndsWith(copy, StringComparison.Ordinal) == true
+                ? value[..^copy.Length] + template
+                : value;
+    }
 
     private static string? IncompleteIn(ToolReport before, ToolReport after, Rule rule) =>
         (IsIncomplete(before, rule), IsIncomplete(after, rule)) switch
@@ -325,6 +342,7 @@ public static class ReportComparison
     /// <param name="Compared">The fields whose change is a change of the item.</param>
     /// <param name="ComparesSeverity">Whether becoming flagged, or no longer being, counts by itself.</param>
     /// <param name="Identify">What else identifies an item, when it is not a field as it is.</param>
+    /// <param name="KeyField">How a key field is read, when not as it is.</param>
     /// <param name="IsComparable">Whether a field that differs says something here, when that depends.</param>
     private sealed record Rule(
         string Command,
@@ -332,5 +350,6 @@ public static class ReportComparison
         IReadOnlyList<string> Compared,
         bool ComparesSeverity = true,
         Func<ReportItem, IEnumerable<string?>>? Identify = null,
-        Func<string, ReportItem, ReportItem, bool>? IsComparable = null);
+        Func<string, ReportItem, ReportItem, bool>? IsComparable = null,
+        Func<ReportItem, string, string?>? KeyField = null);
 }

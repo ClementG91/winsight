@@ -1,0 +1,54 @@
+<Window x:Class="WinSight.Dashboard.RansomwareWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:WinSight.Dashboard"
+        Title="{Binding [RansomwareWindowTitle], Source={x:Static local:LocalizationManager.Instance}}"
+        Icon="Assets/winsight-logo.png" Width="620" SizeToContent="Height"
+        MinWidth="560" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBrush}"
+        Topmost="True" ShowInTaskbar="True" ShowActivated="False">
+    <StackPanel Margin="24">
+        <TextBlock x:Name="HeadingText" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource DangerTextBrush}" TextWrapping="Wrap" />
+        <TextBlock x:Name="FolderText" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" />
+
+        <StackPanel x:Name="SuspectsPanel" Margin="0,14,0,0">
+            <TextBlock Text="{Binding [RansomwareSuspectsLabel], Source={x:Static local:LocalizationManager.Instance}}"
+                       FontWeight="SemiBold" Foreground="{DynamicResource SubtleTextBrush}" />
+            <ListBox x:Name="SuspectsList" Margin="0,6,0,0" MaxHeight="180" BorderBrush="{DynamicResource SurfaceEdgeBrush}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     SelectionChanged="SuspectsList_SelectionChanged"
+                     AutomationProperties.Name="{Binding [RansomwareSuspectsLabel], Source={x:Static local:LocalizationManager.Instance}}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="2,4">
+                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Path}" TextWrapping="Wrap" FontSize="12" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </StackPanel>
+
+        <TextBlock x:Name="HintText" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" />
+
+        <Border x:Name="StatusPanel" Margin="0,12,0,0" Padding="12,9" CornerRadius="8"
+                Background="{DynamicResource NoticeBrush}" BorderBrush="{DynamicResource NoticeEdgeBrush}" BorderThickness="1" Visibility="Collapsed">
+            <TextBlock x:Name="StatusText" Foreground="{DynamicResource NoticeTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Assertive" />
+        </Border>
+
+        <!-- Enter and Escape both mean "do nothing": no keystroke may stop a program by accident. -->
+        <UniformGrid Rows="1" Margin="-4,20,-4,0">
+            <Button x:Name="CloseButton" Margin="4,0" IsDefault="True" IsCancel="True" Click="CloseButton_Click" />
+            <Button x:Name="SuspendButton" Margin="4,0" Click="SuspendButton_Click"
+                    Content="{Binding [RansomwareSuspend], Source={x:Static local:LocalizationManager.Instance}}" />
+            <Button x:Name="ResumeButton" Margin="4,0" Click="ResumeButton_Click"
+                    Content="{Binding [RansomwareResume], Source={x:Static local:LocalizationManager.Instance}}" />
+            <Button x:Name="TerminateButton" Margin="4,0" Click="TerminateButton_Click"
+                    Content="{Binding [RansomwareTerminate], Source={x:Static local:LocalizationManager.Instance}}" />
+        </UniformGrid>
+
+        <TextBlock x:Name="MoreText" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}" Visibility="Collapsed"
+                   AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+</Window>

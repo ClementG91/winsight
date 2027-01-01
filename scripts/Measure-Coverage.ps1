@@ -138,7 +138,7 @@ $engineExcludedFiles = @{
     "winsight-dashboard" = @(
         "MainWindow.xaml.cs", "MainWindow.Monitors.cs", "MainWindow.Scan.cs", "MainWindow.Firewall.cs",
         "MainWindow.Usage.cs", "UsageChart.cs",
-        "App.xaml.cs", "VirusTotalSettingsWindow.xaml.cs")
+        "App.xaml.cs", "SettingsWindow.xaml.cs")
 }
 
 # The component that runs as SYSTEM and drives WFP. It had no floor at all while the pure detection

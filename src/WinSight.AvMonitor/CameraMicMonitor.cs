@@ -10,7 +10,11 @@ public enum AvEventKind
 }
 
 /// <summary>An app started or stopped using a capture device.</summary>
-public sealed record DeviceEvent(AvEventKind Kind, DeviceUsage Usage);
+public sealed record DeviceEvent(AvEventKind Kind, DeviceUsage Usage)
+{
+    /// <summary>The use was already in progress when the watch started: WinSight did not see it begin.</summary>
+    public bool AlreadyInUse { get; init; }
+}
 
 /// <summary>
 /// OverSight-class real-time monitor: watches the CapabilityAccessManager and raises
@@ -104,13 +108,17 @@ public sealed class CameraMicMonitor(
         {
             var current = ReadSnapshot();
             onSnapshot?.Invoke(current.ToCoverage());
-            // Seed the first readable snapshot silently. An entirely failed startup read provides
-            // no baseline; wait for some observations or a complete read before establishing one.
+            // The first readable snapshot is the baseline. An entirely failed startup read provides none;
+            // wait for some observations or a complete read before establishing one.
             if (known is null)
             {
                 if (current.IsComplete || current.Items.Count > 0)
                 {
                     known = Index(current.Items);
+                    foreach (var usage in Aggregate(LiveOnly(known)).Values)
+                    {
+                        onEvent(new DeviceEvent(AvEventKind.Activated, usage) { AlreadyInUse = true });
+                    }
                 }
             }
             else
@@ -130,6 +138,14 @@ public sealed class CameraMicMonitor(
             }
         }
     }
+
+    /// <summary>
+    /// The uses a live source sees. A device already in use when the watch starts is announced from these
+    /// only: the consent store keeps a record open for an app that ended without a stop, sometimes for
+    /// months, which is no evidence of a use now.
+    /// </summary>
+    private static Dictionary<ObservationKey, DeviceUsage> LiveOnly(Dictionary<ObservationKey, DeviceUsage> observations) =>
+        observations.Where(o => o.Key.Store is { } store && !store.IsConsentStore()).ToDictionary();
 
     /// <summary>
     /// How long to wait before the next fallback read: the slow interval only while the signal

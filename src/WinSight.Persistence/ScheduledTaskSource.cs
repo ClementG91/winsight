@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 
 namespace WinSight.Persistence;
 
@@ -50,9 +51,17 @@ public interface IScheduledTaskSource
 /// Late binding is used deliberately. Task Scheduler's interfaces would otherwise need an interop
 /// assembly or a hand-written set of COM declarations — a large amount of unverifiable P/Invoke
 /// surface in a security tool, to call four methods.
+///
+/// <b>The list is full only for an administrator.</b> The service leaves out the tasks the caller may not
+/// read, without an error. Measured on Windows 11 build 26300: 210 tasks unelevated, and protected tasks
+/// registered more than a year earlier absent from them. An unelevated list is therefore a partial one
+/// whose gap has no known place: what is missing from it is not evidence of a removal.
 /// </remarks>
-public sealed class ComScheduledTaskSource : IScheduledTaskSource
+/// <param name="seesEveryTask">Whether the caller is shown every task; by default, whether it is elevated.</param>
+public sealed class ComScheduledTaskSource(Func<bool>? seesEveryTask = null) : IScheduledTaskSource
 {
+    private readonly Func<bool> _seesEveryTask = seesEveryTask ?? IsElevated;
+
     /// <summary>Include hidden tasks: a task that hides itself is more interesting, not less.</summary>
     private const int IncludeHidden = 1;
 
@@ -96,6 +105,11 @@ public sealed class ComScheduledTaskSource : IScheduledTaskSource
                 {
                     _unreadable = true;
                     _unreadableFolders = gaps.Contains(UnattributedFolder) ? null : gaps;
+                }
+                if (!_seesEveryTask())
+                {
+                    _unreadable = true;
+                    _unreadableFolders = null; // the service does not say what it left out, or where
                 }
             }
             finally
@@ -146,6 +160,12 @@ public sealed class ComScheduledTaskSource : IScheduledTaskSource
     internal static bool IsRecoverable(Exception exception) => Unwrap(exception) is
         COMException or UnauthorizedAccessException or InvalidOperationException or
         MissingMethodException or NotSupportedException or IOException or ArgumentException;
+
+    private static bool IsElevated()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+    }
 
     /// <summary>The exception a late-bound member actually threw, past the reflection wrapper.</summary>
     private static Exception Unwrap(Exception exception) =>

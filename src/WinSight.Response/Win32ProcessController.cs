@@ -43,12 +43,16 @@ public sealed class Win32ProcessController : IProcessController
 {
     private const uint ThreadSuspendResume = 0x0002;
     private const uint ThreadQueryLimitedInformation = 0x0800;
+    private const uint Synchronize = 0x00100000;
     private const uint ProcessTerminate = 0x0001;
     private const uint ProcessQueryLimitedInformation = 0x1000;
     private const uint Th32csSnapThread = 0x00000004;
     private const int ErrorInvalidParameter = 87;
     private const uint StillActive = 259;
     private const int MaxPasses = 8;
+    private const uint WaitObject0 = 0;
+    // How long a thread that refused the call may take to finish ending; ending takes far less.
+    private const uint EndingWaitMilliseconds = 200;
 
     public ProcessControlOutcome SuspendThreads(ProcessIdentity expected) =>
         WithVerifiedProcess(expected, ProcessQueryLimitedInformation, _ => SuspendAll(expected.Pid));
@@ -141,7 +145,7 @@ public sealed class Win32ProcessController : IProcessController
             {
                 continue;
             }
-            var thread = OpenThread(ThreadSuspendResume | ThreadQueryLimitedInformation, false, tid);
+            var thread = OpenThread(ThreadAccess, false, tid);
             if (thread.IsInvalid)
             {
                 thread.Dispose();
@@ -160,7 +164,13 @@ public sealed class Win32ProcessController : IProcessController
             }
             if (SuspendThread(thread) == uint.MaxValue)
             {
+                var ended = HasEnded(thread);
                 thread.Dispose();
+                if (ended)
+                {
+                    seen.Add(tid);
+                    continue;
+                }
                 return new SuspendPassResult(suspended, Failed: true);
             }
             seen.Add(tid);
@@ -206,7 +216,7 @@ public sealed class Win32ProcessController : IProcessController
             {
                 continue;
             }
-            using var thread = OpenThread(ThreadSuspendResume | ThreadQueryLimitedInformation, false, tid);
+            using var thread = OpenThread(ThreadAccess, false, tid);
             if (thread.IsInvalid)
             {
                 if (Marshal.GetLastPInvokeError() == ErrorInvalidParameter)
@@ -225,6 +235,11 @@ public sealed class Win32ProcessController : IProcessController
             }
             if (operation(thread) == uint.MaxValue)
             {
+                if (HasEnded(thread))
+                {
+                    seen.Add(tid);
+                    continue;
+                }
                 return new PassResult(touched, Failed: true);
             }
             seen.Add(tid);
@@ -232,6 +247,16 @@ public sealed class Win32ProcessController : IProcessController
         }
         return new PassResult(touched, Failed: false);
     }
+
+    private const uint ThreadAccess = ThreadSuspendResume | ThreadQueryLimitedInformation | Synchronize;
+
+    /// <summary>
+    /// Whether a thread that refused to be suspended or resumed has ended. A thread on its way out
+    /// refuses with "access denied"; it runs no more code, so it is no reason to give up on the
+    /// others (VM gate 41: a busy program was left running). A live thread that refuses still fails.
+    /// </summary>
+    private static bool HasEnded(SafeThreadHandle thread) =>
+        WaitForSingleObject(thread, EndingWaitMilliseconds) == WaitObject0;
 
     private static long ToTicks(FileTime time) =>
         ((long)time.dwHighDateTime << 32) | (uint)time.dwLowDateTime;
@@ -301,6 +326,9 @@ public sealed class Win32ProcessController : IProcessController
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern uint ResumeThread(SafeThreadHandle thread);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint WaitForSingleObject(SafeThreadHandle handle, uint milliseconds);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

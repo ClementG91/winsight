@@ -75,9 +75,11 @@ public sealed class WfpOutboundFirewallEngineTests
         public void AddBlock(string executablePath) { }
         public void RemoveBlock(string executablePath) { }
 
-        public void ReconcileExact(IReadOnlyList<AppFirewallPolicy> policies) => ReconcileCalls++;
+        public void ReconcileExact(IReadOnlyList<AppFirewallPolicy> policies, bool blockUnknown) => ReconcileCalls++;
 
-        public bool VerifyExact(IReadOnlyList<AppFirewallPolicy> policies)
+        public IReadOnlySet<ulong> UnknownBlockFilterIds() => new HashSet<ulong>();
+
+        public bool VerifyExact(IReadOnlyList<AppFirewallPolicy> policies, bool blockUnknown)
         {
             VerifyCalls++;
             return VerificationResult;

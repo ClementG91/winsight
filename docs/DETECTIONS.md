@@ -8,7 +8,7 @@ VirusTotal lookup, analysis stays on the device.
 
 | Area | Evidence and notable signals | User action |
 |---|---|---|
-| Persistence | 36 Windows autostart families, including registry Run keys, services/drivers and `ServiceDll`, scheduled tasks, Winlogon logon hooks, AppInit, IFEO/SilentProcessExit, WMI subscriptions, startup folders, LSA packages, print monitors/providers, credential providers, network providers, browser helper objects, Windows Load/Run values, COM hijacks, screensavers, .NET profiler injection, logon scripts (`UserInitMprLogonScript`), cmd `AutoRun`, Group Policy scripts, Office add-ins and the `Office test` key, multimedia drivers (`Drivers32`), `SharedTaskScheduler` and the Remote Desktop initial program. Images are Authenticode checked. | Inspect details, reveal the validated file location, or open Windows Startup apps. |
+| Persistence | 36 Windows autostart families, including registry Run keys, services/drivers and `ServiceDll` (in `Parameters` or in the service key), scheduled tasks, Winlogon logon hooks, AppInit, IFEO/SilentProcessExit, WMI subscriptions, startup folders, LSA packages, print monitors/providers, credential providers, network providers, browser helper objects, Windows Load/Run values, COM hijacks, screensavers, .NET profiler injection, logon scripts (`UserInitMprLogonScript`), cmd `AutoRun`, Group Policy scripts, Office add-ins and the `Office test` key, multimedia drivers (`Drivers32`), `SharedTaskScheduler` and the Remote Desktop initial program. Images are Authenticode checked. | Inspect details, reveal the validated file location, or open Windows Startup apps. |
 | Autostart command lines | A Windows-signed interpreter (`rundll32`, `mshta`, `regsvr32`, `powershell`, `wscript`, `msbuild`, … ) handed a payload its signature does not cover: fetched from a URL or share (`RemotePayload`), read from a per-user or temporary location (`PerUserPayload`), carried inline or encoded (`EncodedCommand`), or run through a scriptlet registration (`ScriptletCom`). Reported in `commandLineConcern`. | Read the entry's full command line, and identify what the interpreter is being pointed at. |
 | Camera and microphone | Current and historical Capability Access usage, with the readable name of Store apps beside their package family; live alerts in the CLI and dashboard that name the process when it can be identified; a timeline of past uses (`winsight av --history`). | Identify the application and open Windows privacy settings. |
 | Network connections | IPv4/IPv6 TCP and UDP owner, process image and signature; external established connections with unsigned/untrusted owners, owners trusted only through a user-installed root, or owners whose image cannot be named, are notable. | Inspect the executable and open Resource Monitor. |
@@ -173,8 +173,10 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
   camera activity monitor. A one-shot `av` waits up to 1.5 s for that monitor's first report, which names a
   camera already streaming and its process; with no camera in use none arrives. The 1.5 s is a measured
   heuristic, not a guarantee: a report later than that is missed by a one-shot `av`, though `av --watch`
-  and the dashboard see it. A microphone captured in exclusive mode has no shared-mode session and is
-  seen only through the consent store, where Windows still writes it. A camera use is named after the
+  and the dashboard see it. A report of a camera held but not streaming is given another 250 ms, because a
+  camera being started is reported that way first. A camera that no longer exists is not in use, even when
+  Windows sends no closing report and the app stays open. A device already in use when `av --watch` or the
+  dashboard starts is announced from the live sources as a use in progress. A camera use is named after the
   process that was capturing when the report arrived, bound to its start time: if that process has gone
   and its pid belongs to another, the use is dropped; if its identity cannot be confirmed, it is shown as
   an unidentified process. What has been checked by hand is in
@@ -237,6 +239,15 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
 - **A COM-handler scheduled task whose CLSID resolves to no file is counted, not reported.** Windows
   ships such tasks; reporting the bare GUID would flag them everywhere. They appear in the
   unreadable-locations count instead.
+- **The copies Windows makes of a per-user service are one service.** At each sign-in Windows copies services
+  such as `cbdhsvc` under a new name (`cbdhsvc_a2ba2`). Guardian, `changes` and `diff` treat such a copy as the
+  service it copies. The scan still lists it under its own name, with `userServiceTemplate`. This applies only to
+  a copy that Windows marks as one, that runs the same command and that holds no value or subkey beyond those
+  Windows writes. Any other service with such a name is announced.
+- **Without administrator rights, the list of scheduled tasks is partial.** The Task Scheduler leaves out
+  the tasks the account may not read, without saying so. An unelevated scan therefore always counts
+  scheduled tasks as partly unreadable, and Guardian does not take a task missing from it as removed. A
+  task removed and registered again unchanged is announced again only if an elevated scan saw it missing.
 - **The ransomware burst heuristic has no process attribution and no allowlist.** It counts
   distinct files touched in a sliding window - twelve in three seconds - so a deliberate bulk
   operation by the operator (emptying a folder, a batch rename, a large archive extraction, a
@@ -256,7 +267,8 @@ VirusTotal regardless of the CLI/dashboard opt-in key.
   isolated-VM protocol passes.
 - Real-time persistence blocking and ransomware interception require a separately
   signed and safety-reviewed driver and are not shipped. WinSight's own ransomware
-  feature therefore detects and alerts but does not block. It does, however, **report**
+  feature therefore detects, alerts and offers to suspend or end a program, but does not block. It
+  does, however, **report**
   whether Windows' separate ransomware control - Microsoft Defender **Controlled Folder
   Access** - configured and operational posture can be read. Controlled Folder Access is
   independent from Core isolation, Memory integrity and Secure Boot: one being enabled says

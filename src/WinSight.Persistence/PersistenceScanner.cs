@@ -174,6 +174,7 @@ public sealed class PersistenceScanner
             {
                 Source = source,
                 OverridesMachineClass = raw.OverridesMachineClass,
+                UserServiceTemplate = raw.UserServiceTemplate,
                 AppExecutionAlias = alias?.Path,
                 NamesNoProgram = raw.Vector == AutostartVector.ActiveSetup
                     && resolution.Status == ImageResolutionStatus.Unresolved

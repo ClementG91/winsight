@@ -10,7 +10,7 @@ public static class DashboardWindowsActions
     public static string LabelResource(DashboardWindowsAction action) => action switch
     {
         DashboardWindowsAction.StartupApps => "OpenStartupSettings",
-        DashboardWindowsAction.Privacy => "OpenPrivacySettings",
+        DashboardWindowsAction.Privacy or DashboardWindowsAction.MicrophonePrivacy => "OpenPrivacySettings",
         DashboardWindowsAction.Network => "OpenResourceMonitor",
         DashboardWindowsAction.NetworkSettings => "OpenNetworkSettings",
         DashboardWindowsAction.Firewall => "OpenFirewall",
@@ -43,6 +43,7 @@ public static class DashboardWindowsActions
         {
             DashboardWindowsAction.StartupApps => "ms-settings:startupapps",
             DashboardWindowsAction.Privacy => "ms-settings:privacy-webcam",
+            DashboardWindowsAction.MicrophonePrivacy => "ms-settings:privacy-microphone",
             DashboardWindowsAction.NetworkSettings => "ms-settings:network-status",
             DashboardWindowsAction.InstalledApps => "ms-settings:appsfeatures",
             DashboardWindowsAction.RemoteDesktop => "ms-settings:remotedesktop",

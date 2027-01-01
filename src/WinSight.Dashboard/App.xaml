@@ -3,19 +3,50 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Startup="Application_Startup">
     <Application.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="Styles/ComboBox.xaml" />
+            <ResourceDictionary Source="Styles/Navigation.xaml" />
+            <ResourceDictionary Source="Styles/Table.xaml" />
+        </ResourceDictionary.MergedDictionaries>
+
         <!--
             One place for the surface colours the windows share, so a card, a border and a button
             edge cannot drift apart over time the way five hand-written paddings did.
         -->
-        <SolidColorBrush x:Key="AccentBrush" Color="#2563EB" />
-        <SolidColorBrush x:Key="AccentPressedBrush" Color="#1D4ED8" />
+        <SolidColorBrush x:Key="PageBrush" Color="#F1F5F9" />
         <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
         <SolidColorBrush x:Key="SurfaceEdgeBrush" Color="#CBD5E1" />
+        <SolidColorBrush x:Key="AlternateRowBrush" Color="#F8FAFC" />
         <SolidColorBrush x:Key="TextBrush" Color="#0F172A" />
+        <SolidColorBrush x:Key="SubtleTextBrush" Color="#475569" />
+        <SolidColorBrush x:Key="WarningTextBrush" Color="#92400E" />
+        <SolidColorBrush x:Key="DangerTextBrush" Color="#991B1B" />
+        <!-- The current page in the navigation and the selected row. -->
+        <SolidColorBrush x:Key="SelectionBrush" Color="#DBEAFE" />
+        <SolidColorBrush x:Key="SelectionTextBrush" Color="#0F172A" />
+        <!-- Messages about what WinSight is doing or has just done. -->
+        <SolidColorBrush x:Key="NoticeBrush" Color="#EFF6FF" />
+        <SolidColorBrush x:Key="NoticeEdgeBrush" Color="#BFDBFE" />
+        <SolidColorBrush x:Key="NoticeTextBrush" Color="#1E3A8A" />
+        <SolidColorBrush x:Key="WarningNoticeBrush" Color="#FFF7ED" />
+        <SolidColorBrush x:Key="WarningNoticeEdgeBrush" Color="#FED7AA" />
+        <!-- Fills that carry OnAccentBrush text. -->
+        <SolidColorBrush x:Key="AccentBrush" Color="#2563EB" />
         <SolidColorBrush x:Key="DangerBrush" Color="#B91C1C" />
         <SolidColorBrush x:Key="SuccessBrush" Color="#15803D" />
+        <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
         <!-- Sent traffic, beside AccentBrush for received: told apart by every common colour vision. -->
         <SolidColorBrush x:Key="SentTrafficBrush" Color="#EA580C" />
+        <SolidColorBrush x:Key="HeaderBrush" Color="#0F172A" />
+        <SolidColorBrush x:Key="HeaderControlBrush" Color="#1E293B" />
+        <SolidColorBrush x:Key="HeaderEdgeBrush" Color="#475569" />
+        <SolidColorBrush x:Key="HeaderTextBrush" Color="#F1F5F9" />
+        <SolidColorBrush x:Key="HeaderSubtleTextBrush" Color="#CBD5E1" />
+        <!-- Something on the dark header is switched on and works. -->
+        <SolidColorBrush x:Key="HeaderOnBrush" Color="#4ADE80" />
+        <SolidColorBrush x:Key="HeaderWarningBrush" Color="#FBBF24" />
+        <SolidColorBrush x:Key="HeaderDangerBrush" Color="#F87171" />
 
         <!--
             The gutter every group of buttons uses. Buttons carry it as a right/bottom margin and
@@ -27,9 +58,10 @@
         <Thickness x:Key="ButtonGutterCompensation">0,0,-8,-8</Thickness>
 
         <Style x:Key="AppButton" TargetType="Button">
-            <Setter Property="Height" Value="34" />
+            <!-- A minimum, not a height: a long translation wraps instead of being cut. -->
+            <Setter Property="MinHeight" Value="34" />
             <Setter Property="MinWidth" Value="88" />
-            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="Padding" Value="12,6" />
             <Setter Property="Margin" Value="0" />
             <Setter Property="FontSize" Value="13" />
             <!--
@@ -38,9 +70,9 @@
                 keeps the secondary row narrow enough to leave the guidance text room to breathe.
             -->
             <Setter Property="FontWeight" Value="Normal" />
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource SurfaceEdgeBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceEdgeBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
@@ -61,10 +93,16 @@
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     SnapsToDevicePixels="True">
                                 <Grid>
-                                    <Border x:Name="StateLayer" CornerRadius="7" Background="#0F172A" Opacity="0" />
+                                    <Border x:Name="StateLayer" CornerRadius="7" Background="{DynamicResource TextBrush}" Opacity="0" />
                                     <ContentPresenter Margin="{TemplateBinding Padding}"
-                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                      RecognizesAccessKey="True" />
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <ContentPresenter.Resources>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="TextWrapping" Value="Wrap" />
+                                                <Setter Property="TextAlignment" Value="Center" />
+                                            </Style>
+                                        </ContentPresenter.Resources>
+                                    </ContentPresenter>
                                 </Grid>
                             </Border>
                             <!--
@@ -73,7 +111,7 @@
                                 without a mouse.
                             -->
                             <Border x:Name="FocusRing" CornerRadius="8" Opacity="0" IsHitTestVisible="False"
-                                    BorderBrush="{StaticResource AccentBrush}" BorderThickness="2" />
+                                    BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -100,30 +138,30 @@
 
         <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource AppButton}">
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
             <Setter Property="BorderThickness" Value="0" />
         </Style>
 
         <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource AppButton}">
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Background" Value="{StaticResource DangerBrush}" />
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
             <Setter Property="BorderThickness" Value="0" />
         </Style>
 
         <Style x:Key="SuccessButton" TargetType="Button" BasedOn="{StaticResource AppButton}">
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Background" Value="{StaticResource SuccessBrush}" />
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="{DynamicResource SuccessBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
             <Setter Property="BorderThickness" Value="0" />
         </Style>
 
         <!-- Sits on the dark header bar, where a white button would shout louder than the content. -->
         <Style x:Key="OnDarkButton" TargetType="Button" BasedOn="{StaticResource AppButton}">
-            <Setter Property="Background" Value="#1E293B" />
-            <Setter Property="Foreground" Value="#E2E8F0" />
-            <Setter Property="BorderBrush" Value="#334155" />
+            <Setter Property="Background" Value="{DynamicResource HeaderControlBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource HeaderTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HeaderEdgeBrush}" />
         </Style>
 
         <!--
@@ -145,17 +183,19 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
                         <Grid>
-                            <Border x:Name="Pill" CornerRadius="17" Padding="12,7"
-                                    Background="#1E293B" BorderBrush="#334155" BorderThickness="1">
+                            <Border x:Name="Pill" CornerRadius="17" Padding="12,6"
+                                    MinHeight="34" Background="{DynamicResource HeaderControlBrush}"
+                                    BorderBrush="{DynamicResource HeaderEdgeBrush}" BorderThickness="1">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Path x:Name="Shield" Width="14" Height="15" Stretch="Uniform"
-                                          Fill="#64748B" VerticalAlignment="Center"
+                                          Fill="{DynamicResource HeaderSubtleTextBrush}" VerticalAlignment="Center"
                                           Data="M12 2 L20 5 V11 C20 16 16.5 20.5 12 22 C7.5 20.5 4 16 4 11 V5 Z" />
-                                    <TextBlock x:Name="Label" Margin="8,0,10,0" VerticalAlignment="Center"
-                                               FontSize="13" FontWeight="SemiBold" Foreground="#94A3B8"
+                                    <TextBlock x:Name="Label" Margin="8,0,0,0" VerticalAlignment="Center"
+                                               FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource HeaderSubtleTextBrush}"
                                                Text="{TemplateBinding Content}" />
-                                    <Border x:Name="Track" Width="38" Height="20" CornerRadius="10" Background="#475569">
-                                        <Ellipse x:Name="Knob" Width="14" Height="14" Fill="#CBD5E1"
+                                    <Border x:Name="Track" Width="38" Height="20" Margin="10,0,0,0" CornerRadius="10" BorderThickness="1"
+                                            Background="{DynamicResource HeaderControlBrush}" BorderBrush="{DynamicResource HeaderSubtleTextBrush}">
+                                        <Ellipse x:Name="Knob" Width="12" Height="12" Fill="{DynamicResource HeaderTextBrush}"
                                                  HorizontalAlignment="Left" Margin="3,0,0,0">
                                             <Ellipse.RenderTransform>
                                                 <TranslateTransform x:Name="KnobShift" X="0" />
@@ -165,16 +205,15 @@
                                 </StackPanel>
                             </Border>
                             <Border x:Name="FocusRing" CornerRadius="17" Opacity="0" IsHitTestVisible="False"
-                                    BorderBrush="{StaticResource AccentBrush}" BorderThickness="2" />
+                                    BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Pill" Property="Background" Value="#12351F" />
-                                <Setter TargetName="Pill" Property="BorderBrush" Value="#15803D" />
-                                <Setter TargetName="Label" Property="Foreground" Value="#86EFAC" />
-                                <Setter TargetName="Shield" Property="Fill" Value="#4ADE80" />
-                                <Setter TargetName="Track" Property="Background" Value="#22C55E" />
-                                <Setter TargetName="Knob" Property="Fill" Value="White" />
+                                <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource HeaderOnBrush}" />
+                                <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource HeaderOnBrush}" />
+                                <Setter TargetName="Shield" Property="Fill" Value="{DynamicResource HeaderOnBrush}" />
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource HeaderOnBrush}" />
+                                <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource HeaderBrush}" />
                                 <Trigger.EnterActions>
                                     <BeginStoryboard>
                                         <Storyboard>
@@ -203,5 +242,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

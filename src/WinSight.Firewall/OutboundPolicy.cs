@@ -118,17 +118,40 @@ public interface IFirewallMutationAuthority
     Task<OutboundFirewallConfiguration> EnableEnforcementAsync(CancellationToken cancellationToken = default);
 
     Task<OutboundFirewallConfiguration> EmergencyDisableAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Turns on enforcement and Ask. Unknown applications are only blocked once the service has
+    /// established that somebody can answer.
+    /// </summary>
+    Task EnableAskAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    /// <summary>Lets unknown applications pass again and forgets the temporary answers.</summary>
+    Task DisableAskAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    /// <summary>Applies an answer in memory only. A stored rule for the same application wins.</summary>
+    Task DecideUntilRestartAsync(
+        string executablePath, OutboundAction action, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    /// <summary>The answers that last until the service restarts.</summary>
+    IReadOnlyList<AppFirewallPolicy> TemporaryDecisions => [];
 }
 
 /// <summary>
 /// A coherent service-side observation. <see cref="EffectiveState"/> is runtime proof, not a
 /// restatement of <see cref="Mode"/>; callers must only present filtering as active when it is
-/// <see cref="FirewallEnforcementState.Active"/>.
+/// <see cref="FirewallEnforcementState.Active"/>. <paramref name="AskUnknown"/> is what the user
+/// asked for; <paramref name="BlocksUnknown"/> is whether the filters that do it are installed.
+/// <paramref name="Unconfirmed"/> separates the two reasons for being degraded: Windows did not say in
+/// time which filters it holds, rather than holding the wrong ones.
 /// </summary>
 public sealed record FirewallRuntimeStatus(
     OutboundFirewallMode Mode,
     bool EngineSupported,
-    FirewallEnforcementState EffectiveState)
+    FirewallEnforcementState EffectiveState,
+    bool AskUnknown = false,
+    bool BlocksUnknown = false,
+    bool Unconfirmed = false)
 {
     public bool EnforcementEnabled => EffectiveState == FirewallEnforcementState.Active;
 }

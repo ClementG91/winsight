@@ -100,6 +100,81 @@ public sealed class CameraSensorActivitySourceTests
     }
 
     [Fact]
+    public void ACameraThatIsGoneIsNotStillInUseByAnAppThatStaysOpen()
+    {
+        // Measured on Windows 11 build 26300: a camera removed while three apps streamed from it sent no
+        // closing report, and each app was shown as using it until the app itself was closed.
+        var present = true;
+        using var source = new CameraSensorActivitySource(_ => true, live: false, isPresent: link => link != VirtualCamera || present);
+        source.Apply(VirtualCamera, [new LiveCaptureSession(10, Capturing: true)]);
+        source.Apply(FrontCamera, [new LiveCaptureSession(12, Capturing: true)]);
+        Assert.Equal(2, source.Read().Sessions.Count);
+
+        present = false;
+
+        var read = source.Read();
+        Assert.False(read.Failed);
+        Assert.Equal(12, Assert.Single(read.Sessions).ProcessId);
+    }
+
+    [Fact]
+    public void ACameraThatComesBackIsNotInUseUntilItIsReportedAgain()
+    {
+        var present = true;
+        using var source = new CameraSensorActivitySource(_ => true, live: false, isPresent: _ => present);
+        source.Apply(VirtualCamera, [new LiveCaptureSession(10, Capturing: true)]);
+        present = false;
+        Assert.Empty(source.Read().Sessions);
+
+        present = true;
+        Assert.Empty(source.Read().Sessions);
+
+        source.Apply(VirtualCamera, [new LiveCaptureSession(10, Capturing: true)]);
+        Assert.Single(source.Read().Sessions);
+    }
+
+    [Fact]
+    public void AStreamingCameraKeepsTheWatchOnItsFastPoll()
+    {
+        // Neither the removal of a camera nor the death of the app using it is sure to send a report, so
+        // the signal cannot vouch that nothing changes while a camera streams.
+        var present = true;
+        using var source = new CameraSensorActivitySource(_ => true, live: false, isPresent: _ => present);
+        using var signal = source.CreateChangeSignal();
+        signal.Start();
+
+        source.Apply(VirtualCamera, [new LiveCaptureSession(10, Capturing: false)]);
+        source.Read();
+        Assert.True(signal.IsObserving); // opened without streaming: nothing to lose sight of
+
+        source.Apply(VirtualCamera, [new LiveCaptureSession(10, Capturing: true)]);
+        source.Read();
+        Assert.False(signal.IsObserving);
+        Assert.True(source.IsMonitoring); // the source itself is healthy
+
+        present = false;
+        source.Read();
+        Assert.True(signal.IsObserving);
+    }
+
+    [Fact]
+    public void OnlyACameraWindowsSaysIsGoneCountsAsGone()
+    {
+        Assert.True(CameraInterfacePresence.IsPresent(result: 0, enabled: true));
+        Assert.False(CameraInterfacePresence.IsPresent(result: 0, enabled: false));
+        Assert.False(CameraInterfacePresence.IsPresent(CameraInterfacePresence.NoSuchDeviceInterface, enabled: false));
+        // Any other failure says nothing about the camera: a use in progress is never hidden for it.
+        Assert.True(CameraInterfacePresence.IsPresent(result: 0x13, enabled: false));
+    }
+
+    [Fact]
+    public void WindowsIsAskedAboutTheLinkItself()
+    {
+        Assert.False(CameraInterfacePresence.IsPresent(
+            @"\\?\SWD#VCAMDEVAPI#WINSIGHTTEST#{e5323777-f976-4f5b-9b55-b94699c46e44}\{FCEBBA03-9D13-4C13-9940-CC84FCD132D1}"));
+    }
+
+    [Fact]
     public void AnUnreadableReportIsAFailureUntilAReadableOneArrives()
     {
         using var source = new CameraSensorActivitySource(_ => true, live: false);
@@ -138,6 +213,40 @@ public sealed class CameraSensorActivitySourceTests
         source.WaitForReport(TimeSpan.FromSeconds(10));
 
         Assert.True(waited.Elapsed < TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public void AReportWithoutStreamingDoesNotEndTheWaitBeforeTheStreamingOne()
+    {
+        // Measured on Windows 11 build 26300: an app starting a camera is reported as holding it first and
+        // as streaming 12 to 30 ms later. A one-shot `av` that stopped at the first report missed it.
+        using var source = new CameraSensorActivitySource(_ => true, live: false);
+        source.Apply(FrontCamera, [new LiveCaptureSession(10, Capturing: false)]);
+        var reporter = new Thread(() =>
+        {
+            Thread.Sleep(100);
+            source.Apply(FrontCamera, [new LiveCaptureSession(10, Capturing: true)]);
+        })
+        { IsBackground = true };
+
+        reporter.Start();
+        source.WaitForReport(TimeSpan.FromSeconds(20), settle: TimeSpan.FromSeconds(20));
+
+        Assert.True(Assert.Single(source.Read().Sessions).Capturing);
+        Assert.True(reporter.Join(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public void ACameraHeldWithoutStreamingDoesNotCostTheWholeWait()
+    {
+        // Phone Link holds its own virtual camera without streaming for as long as it runs.
+        using var source = new CameraSensorActivitySource(_ => true, live: false);
+        source.Apply(VirtualCamera, [new LiveCaptureSession(10, Capturing: false)]);
+
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        source.WaitForReport(TimeSpan.FromSeconds(30), settle: TimeSpan.FromMilliseconds(50));
+
+        Assert.True(waited.Elapsed < TimeSpan.FromSeconds(15));
     }
 
     [Fact]

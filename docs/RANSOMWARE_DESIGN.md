@@ -141,9 +141,9 @@ room. The operator can move or remove those files manually to restore decoy cove
 
 ## What this cannot do (stated on purpose)
 
-- **It detects and alerts; it does not stop the encryption.** WinSight does not implement process
-  suspension, termination or file-I/O blocking. Those are distinct response mechanisms requiring
-  their own design and validation. **Windows provides a separate prevention feature** - Microsoft Defender's Controlled Folder Access
+- **It detects and alerts; it does not stop the encryption by itself.** A window lists the programs that may
+  be responsible, and you can suspend, resume or end one. Nothing happens without a click, files already
+  changed stay changed, and the program may not be found. WinSight does not block file I/O. **Windows provides a separate prevention feature** - Microsoft Defender's Controlled Folder Access
   refuses untrusted writes to protected folders at the kernel - so rather than half-build a competing
   driver, WinSight reports its *configured and observed operational posture*. The `integrity` scan
   reads Defender WMI unelevated and only reports Protecting when CFA is Enabled and Defender reports

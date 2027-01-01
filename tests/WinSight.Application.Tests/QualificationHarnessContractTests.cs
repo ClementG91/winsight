@@ -389,6 +389,94 @@ public sealed class QualificationHarnessContractTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The decoys are measured in a synchronised folder: no alert and no download when they are
+    /// synchronised, and a window when one is really changed there.
+    /// </summary>
+    /// <remarks>
+    /// The silence alone would also pass with a watcher that sees nothing in that folder, so the change
+    /// must come after it and in the same folder.
+    /// </remarks>
+    [Fact]
+    public void TheCloudDecoyGateProvesItsSilenceWithARealChange()
+    {
+        var gate = Code(Path.Combine(Harness, "guest", "qualify.ps1"));
+        gate = gate[gate.IndexOf("Invoke-Gate '48-cloud-decoys'", StringComparison.Ordinal)..];
+        gate = gate[..gate.IndexOf("\nInvoke-Gate ", StringComparison.Ordinal)];
+
+        var quiet = gate.IndexOf("throw 'Synchronising the decoys opened the ransomware window.'", StringComparison.Ordinal);
+        var change = gate.IndexOf("Start-Unelevated $probe \"touch", StringComparison.Ordinal);
+        var noticed = gate.IndexOf("throw 'A synchronised decoy was changed and no window opened.'", StringComparison.Ordinal);
+        Assert.True(quiet > 0 && change > quiet && noticed > change, $"{quiet}, {change}, {noticed}");
+        Assert.Contains(
+            "[int]$measured.fetchRequestsByWinSight -ne 0 -or [int]$measured.fetchRequestsUnattributed -ne 0",
+            gate,
+            StringComparison.Ordinal);
+
+        // The folder belongs to the user: whatever happens, it stops being a sync root.
+        var probe = Code(Path.Combine(Harness, "..", "..", "Measure-CloudFilesAccess.ps1"));
+        var provider = Block(probe, probe.IndexOf("function Invoke-DecoyProvider", StringComparison.Ordinal));
+        var cleanup = provider[provider.LastIndexOf("finally {", StringComparison.Ordinal)..];
+        Assert.Contains("CfUnregisterSyncRoot($Folder)", cleanup, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A Yes/No message box owned by a WPF window is not a descendant of that window in the UI
+    /// Automation tree, and its buttons expose no pattern: gates 41 and 42 never found it. It is
+    /// found as a dialog of the process and answered with the command a click sends.
+    /// </summary>
+    [Fact]
+    public void TheConfirmationIsAnsweredAsADialogOfTheProcess()
+    {
+        var code = Code(Path.Combine(Harness, "guest", "qualify.ps1"));
+        var confirm = Block(code, code.IndexOf("function Confirm-Dialog", StringComparison.Ordinal));
+        Assert.Contains("'#32770'", confirm, StringComparison.Ordinal);
+        Assert.Contains("$UIA::ProcessIdProperty $ProcessId", confirm, StringComparison.Ordinal);
+        Assert.Contains("PostMessage(", confirm, StringComparison.Ordinal);
+        Assert.Contains("0x111", confirm, StringComparison.Ordinal); // WM_COMMAND
+        Assert.DoesNotContain("Oui", confirm, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Rules a user made stay through an emergency disable by design, so gate 33 leaves its block on
+    /// curl: gate 43 judges only the rules it adds, and checks it left the others alone.
+    /// </summary>
+    [Fact]
+    public void TheAskDecisionGateJudgesOnlyTheRulesItAdds()
+    {
+        var gate = Code(Path.Combine(Harness, "guest", "qualify.ps1"));
+        gate = gate[gate.IndexOf("Invoke-Gate '43-ask-decision'", StringComparison.Ordinal)..];
+        gate = gate[..gate.IndexOf("\nInvoke-Gate ", StringComparison.Ordinal)];
+        var before = gate.IndexOf("$earlier = ", StringComparison.Ordinal);
+        var armed = gate.IndexOf("Enable-Ask @($p.known)", StringComparison.Ordinal);
+        Assert.True(before > 0 && before < armed, $"{before}, {armed}");
+        Assert.Contains("-notin $earlier", gate, StringComparison.Ordinal);
+        Assert.Contains("throw \"Rules from before the gate changed", gate, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The ransomware decision gate judges each button by the answer the window shows, then by the
+    /// program: a click through UI Automation is only queued, and a fixed pause cannot tell a refusal
+    /// from a slow answer (VM gate 41 said only "did not stop").
+    /// </summary>
+    [Fact]
+    public void TheRansomwareDecisionGateReadsTheWindowsAnswerBeforeCounting()
+    {
+        var gate = Code(Path.Combine(Harness, "guest", "qualify.ps1"));
+        gate = gate[gate.IndexOf("Invoke-Gate '41-ransomware-decision'", StringComparison.Ordinal)..];
+        gate = gate[..gate.IndexOf("\nInvoke-Gate ", StringComparison.Ordinal)];
+        foreach (var button in new[] { "'SuspendButton'", "'ResumeButton'" })
+        {
+            for (var at = gate.IndexOf(button, StringComparison.Ordinal); at >= 0;
+                 at = gate.IndexOf(button, at + 1, StringComparison.Ordinal))
+            {
+                var next = gate[at..];
+                next = next[..next.IndexOf('\n', next.IndexOf('\n') + 1)];
+                Assert.Contains("Wait-UiText $window 'StatusText'", next, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    /// <summary>
     /// The files people read while a campaign runs are written with read sharing and retried: the
     /// runner's log, status and processed list, and the host operations log.
     /// </summary>

@@ -41,7 +41,8 @@ public sealed class WfpExactShapeTests
             WfpProvisioning.AleAppIdCondition,
             WfpProvisioning.FwpMatchEqual,
             WfpProvisioning.FwpByteBlobType,
-            [1, 2, 3, 4]));
+            [1, 2, 3, 4]),
+        Weight: 15);
 
     private static WfpProvisioning.ExpectedFilter Expected() => new(LayerKey, AppId);
 

@@ -33,6 +33,33 @@ public sealed class FileHolderIdentifierTests
         Assert.Equal("enc.exe", Assert.Single(id.Candidates).AppName);
     }
 
+    // The Restart Manager names a console program " ": the window then said "  (pid 8176) is suspended".
+    [Theory]
+    [InlineData(" ")]
+    [InlineData("\t ")]
+    public void ABlankFriendlyNameFallsBackToTheImageName(string blank)
+    {
+        var locks = new FakeLocks { Holders = [new RestartManagerProcess(100, 555, blank)] };
+        var inspector = new MapInspector();
+        inspector.Add(100, Identity(100, 555, @"C:\evil\enc.exe"), "enc.exe");
+
+        var id = new FileHolderIdentifier(locks, inspector).Identify(Touched);
+
+        Assert.Equal("enc.exe", Assert.Single(id.Candidates).AppName);
+    }
+
+    [Fact]
+    public void TheFriendlyNameIsShownWithoutSurroundingSpaces()
+    {
+        var locks = new FakeLocks { Holders = [new RestartManagerProcess(100, 555, " Word ")] };
+        var inspector = new MapInspector();
+        inspector.Add(100, Identity(100, 555, @"C:\Office\winword.exe"), "winword.exe");
+
+        var id = new FileHolderIdentifier(locks, inspector).Identify(Touched);
+
+        Assert.Equal("Word", Assert.Single(id.Candidates).AppName);
+    }
+
     [Fact]
     public void SeveralNonProtectedHoldersAreAmbiguousAndNoneIsAutoActioned()
     {

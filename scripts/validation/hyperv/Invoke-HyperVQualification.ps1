@@ -20,7 +20,7 @@ param(
     [string]$Name = 'WinSight-Qualification-HV',
     [string]$Checkpoint = 'S0-hyperv-autorun',
     [string]$RunName = ('hv-run-' + [DateTime]::Now.ToString('yyyyMMdd-HHmm', [Globalization.CultureInfo]::InvariantCulture)),
-    # Gates to run (01 and99 mandatory). Empty = every gate except paired network gate36.
+    # Gates to run (01 and99 mandatory). Empty = every gate except paired network gate36, measurement gate37 and soak gate49.
     [string[]]$Gates = @(),
     [ValidateRange(1,20160)][int]$TimeoutMinutes = 480,
     # Memory for this run only (0 = the checkpoint's own); the checkpoint restore at the end resets it.
@@ -29,6 +29,8 @@ param(
     # auto-logon) stops the run with an alert instead of letting it wait for its whole deadline.
     [ValidateRange(1,1440)][int]$GuestStartMinutes = 15,
     [string]$DriverHeartbeat,
+    # Soak gate only: when this file appears, save the VM and leave with exit 4; -Resume goes on from there.
+    [string]$PauseMarker,
     # Collect a run whose driver was closed while the VM kept going: wait for it to power off, then seal and restore.
     [switch]$Resume
 )
@@ -75,6 +77,8 @@ function Restore-FullVm([switch]$CloseCampaign) {
     if ($campaignLease -and $campaignLease.State.resources) {
         Invoke-WinSightVmRetry { if ((Get-VMMemory -VMName $Name).Startup -ne $campaignLease.State.resources.memory) { throw 'Full checkpoint memory was not restored.' } }
     }
+    # Not trusted to the checkpoint: an ordinary run must never leave a saved VM behind.
+    if ($soak) { Invoke-WinSightVmRetry { Set-VM -Name $Name -AutomaticStopAction TurnOff } }
     if ($CloseCampaign) { Close-WinSightCampaign -Lease $campaignLease -SealPath (Join-Path $runDir 'SHA256SUMS.txt') }
 }
 
@@ -97,7 +101,9 @@ $knownGates = @($guestAst.FindAll({param($node) $node -is [Management.Automation
 if ($knownGates.Count -eq 0) { throw 'The protected guest has no recognized qualification gates.' }
 foreach ($gate in $Gates) { if ($gate -cnotin $knownGates -or $gate -ceq '36-ipc-network-logon') { throw 'Unknown or network-only gate; use the separate paired network campaign.' } }
 # Gate36 requires the paired private-network/control contract. Default full covers every other gate.
-$expectedGates = @($knownGates | Where-Object { $_ -cne '36-ipc-network-logon' -and ($Gates.Count -eq 0 -or $_ -cin $Gates -or $_ -cin @('01-identity-and-protected-root','99-residue')) })
+# Gate37 measures Windows, not the candidate, and gate49 takes 24 hours: only a request that names them runs them.
+$expectedGates = @($knownGates | Where-Object { $_ -cne '36-ipc-network-logon' -and (($Gates.Count -eq 0 -and $_ -cnotin @('37-wfp-ask-measurement','49-ask-soak')) -or $_ -cin $Gates -or $_ -cin @('01-identity-and-protected-root','99-residue')) })
+$soak = '49-ask-soak' -cin $expectedGates
 $candidateManifest = @(Get-FileManifest $CandidateDir)
 $harnessManifest = @(Get-FileManifest $HarnessDir)
 $contract = [ordered]@{version=1;kind='qualification';runName=$RunName;evidenceRoot=[IO.Path]::GetFullPath($EvidenceRoot).TrimEnd('\').ToUpperInvariant();candidateDir=[IO.Path]::GetFullPath($CandidateDir).TrimEnd('\');harnessDir=[IO.Path]::GetFullPath($HarnessDir).TrimEnd('\');bootstrapReceipt=[IO.Path]::GetFullPath($BootstrapReceipt);candidateCommit=$candidate.commit;candidateDigest=(Get-WinSightTextDigest ($candidateManifest -join "`n"));harnessDigest=(Get-WinSightTextDigest ($harnessManifest -join "`n"));bootstrapDigest=(Get-FileHash -LiteralPath $BootstrapReceipt -Algorithm SHA256).Hash;vm=$Name;checkpoint=$Checkpoint;gates=$expectedGates;timeoutMinutes=$TimeoutMinutes;memoryBytes=$MemoryBytes}
@@ -153,6 +159,8 @@ else {
     try {
         Add-VMHardDiskDrive -VMName $Name -Path $data
         if ($MemoryBytes -gt 0) { Set-VMMemory -VMName $Name -StartupBytes $MemoryBytes }
+        # A host that shuts down during the soak saves the VM instead of ending 24 hours of work.
+        if ($soak) { Set-VM -Name $Name -AutomaticStopAction Save }
         $needed = [int64](Get-VMMemory -VMName $Name).Startup + 512MB
         Assert-WinSightHostMemory -Bytes $needed -Advice 'close applications or select an admitted VM memory budget'
         Write-WinSightDriverHeartbeat -Path $DriverHeartbeat -Phase 'starting'
@@ -165,11 +173,13 @@ else {
         throw $failure
     }
 }
+if ($Resume -and $soak -and (Resume-WinSightVm $Name)) { Write-HostLog "$Name started again where it was paused" }
 $started = Get-Date
 $deadline = [DateTimeOffset]::Parse($campaignLease.State.deadlineUtc,[Globalization.CultureInfo]::InvariantCulture).UtcDateTime
 # A Resume cannot know when its VM started: only a run this driver started watches the guest logon.
 $guestWatch = -not $Resume
 $stopReason = 'forced-timeout'
+$soakMinutes = $null; $soakLogged = [DateTime]::MinValue
 while ((Get-WinSightVmState $Name) -ne 'Off' -and [DateTime]::UtcNow -lt $deadline) {
     Write-WinSightDriverHeartbeat -Path $DriverHeartbeat -Phase 'waiting'
     if ($guestWatch) {
@@ -178,7 +188,20 @@ while ((Get-WinSightVmState $Name) -ne 'Off' -and [DateTime]::UtcNow -lt $deadli
         elseif ($guestStart -ceq 'unknown') { Write-HostLog "$Name publishes no guest data exchange after $GuestStartMinutes minutes: cannot confirm its logon, the run keeps its deadline (watch it with vmconnect)"; $guestWatch = $false }
         elseif ($guestStart -ceq 'logon-missing') { $stopReason = 'guest-logon-missing'; break }
     }
-    Start-Sleep -Seconds 60
+    if (-not $soak) { Start-Sleep -Seconds 60; continue }
+    $reported = Get-WinSightGuestKvp $Name
+    if ($null -ne $reported.SoakMinutes) { $soakMinutes = $reported.SoakMinutes }
+    if ($null -ne $soakMinutes -and ([DateTime]::UtcNow - $soakLogged).TotalMinutes -ge 15) {
+        Write-HostLog (Get-WinSightSoakText $soakMinutes $reported.SoakOutage); $soakLogged = [DateTime]::UtcNow
+    }
+    # Before the soak itself, the guest's waits follow the time of day: a pause would make them expire.
+    $begun = $Resume -or $null -ne $soakMinutes -or ((Get-Date) - $started).TotalMinutes -ge 45
+    if (Suspend-WinSightVm $Name $(if ($begun) { $PauseMarker })) {
+        Write-HostLog ('{0} paused after {1}; resume it with a collect request for the same run' -f $RunName,$(if ($null -ne $soakMinutes) { "$soakMinutes minutes of soak" } else { 'an unknown time' }))
+        $campaignLease.Handle.Dispose()
+        exit 4
+    }
+    Start-Sleep -Seconds 10
 }
 if ($stopReason -ceq 'guest-logon-missing') {
     $alert = Get-WinSightGuestLogonAlert -VmName $Name -Minutes $GuestStartMinutes

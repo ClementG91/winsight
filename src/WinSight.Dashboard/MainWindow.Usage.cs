@@ -33,8 +33,8 @@ public partial class MainWindow
         ForgetUsage();
         _usage = scan;
         // Nothing in these reports is flagged, so the filter would only hide everything.
-        _reportCache.Store(scan.Reports, flaggedOnly: false);
-        _reportCache.Store(scan.Reports, flaggedOnly: true);
+        ReportCache.Store(scan.Reports, flaggedOnly: false);
+        ReportCache.Store(scan.Reports, flaggedOnly: true);
     }
 
     private void ForgetUsage()
@@ -143,7 +143,6 @@ public partial class MainWindow
     private async void UsageFollowButton_Click(object sender, RoutedEventArgs e)
     {
         if (_scanCancellation is not null
-            || ToolPicker.SelectedItem is not DashboardTool tool
             || _usage is not { } usage
             || ResultsGrid.SelectedItem is not FindingView finding
             || usage.AppOf(finding.Item) is not { } app)
@@ -151,7 +150,7 @@ public partial class MainWindow
             return;
         }
 
-        if (_usageTimelines is null && !await ReadUsageTimelinesAsync(tool, usage.History))
+        if (_usageTimelines is null && !await ReadUsageTimelinesAsync(CurrentTool, usage.History))
         {
             return;
         }

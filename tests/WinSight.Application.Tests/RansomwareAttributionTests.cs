@@ -48,7 +48,7 @@ public sealed class RansomwareAttributionTests
     public void TheJournalLineCarriesTheFullPathWhileTheBalloonDoesNot()
     {
         var journal = RansomwarePresenter.AlertDetail(RansomwareSignalKind.CanaryTouched, Decoy);
-        var balloon = RansomwarePresenter.Detail(RansomwareSignalKind.CanaryTouched, Decoy);
+        var balloon = RansomwarePresenter.BalloonFile(Decoy);
 
         Assert.Contains(Decoy, journal, StringComparison.Ordinal);
         Assert.DoesNotContain(@"C:\Users\me", balloon, StringComparison.Ordinal);

@@ -1,8 +1,17 @@
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Reads')]
 param(
     # The winsight.exe under test.
-    [Parameter(Mandatory)]
+    [Parameter(Mandatory, ParameterSetName = 'Reads')]
     [string]$CliPath,
+
+    # An existing folder to turn into a sync root, so the ransomware decoys planted in it can become
+    # what OneDrive makes of them. See Invoke-DecoyProvider.
+    [Parameter(Mandatory, ParameterSetName = 'Decoys')]
+    [string]$DecoyFolder,
+
+    # Where the caller and Invoke-DecoyProvider exchange their marker files.
+    [Parameter(Mandatory, ParameterSetName = 'Decoys')]
+    [string]$ExchangeFolder,
 
     # Where the JSON evidence is written.
     [Parameter(Mandatory)]
@@ -361,6 +370,54 @@ function Format-Fetches($Fetches) {
     $all = @($Fetches)
     if ($all.Count -eq 0) { return 'none' }
     ($all | ForEach-Object { '{0}#{1}/{2}' -f ($_.image -split '\\')[-1], $_.processId, $_.owner }) -join ', '
+}
+
+# Plays OneDrive's part for decoys that another process plants in $Folder. 'ready' says the folder is a
+# sync root. 'convert.json' names the files to convert: 'synced' ones stay on the computer, 'cloudOnly'
+# ones lose their data. 'converted' answers it, and 'stop' ends the run. The folder is an ordinary one
+# again afterwards.
+function Invoke-DecoyProvider([string]$Folder, [string]$Exchange, [string]$Evidence) {
+    function Wait-Marker([string]$Name) {
+        $deadline = (Get-Date).AddMinutes(20)
+        while (-not (Test-Path -LiteralPath (Join-Path $Exchange $Name))) {
+            if ((Get-Date) -gt $deadline) { throw "'$Name' never came." }
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    [void][CloudFilesProbe]::RtlSetProcessPlaceholderCompatibilityMode(2)
+    $connection = $null
+    $registered = $false
+    $files = [ordered]@{}
+    try {
+        [CloudFilesProbe]::Register($Folder)
+        $registered = $true
+        $connection = [CloudFilesProbe]::Connect($Folder)
+        New-Item -ItemType File -Path (Join-Path $Exchange 'ready') | Out-Null
+
+        Wait-Marker 'convert.json'
+        $request = Get-Content -LiteralPath (Join-Path $Exchange 'convert.json') -Raw | ConvertFrom-Json
+        foreach ($kind in 'synced', 'cloudOnly') {
+            foreach ($path in $request.$kind) {
+                [CloudFilesProbe]::Convert($path, $kind -eq 'cloudOnly', $false)
+                $state = [CloudFilesProbe]::Describe($path)
+                $files[$path] = [ordered]@{ kind = $kind; attributes = ('0x{0:X8}' -f $state[0]); reparseTag = ('0x{0:X8}' -f $state[1]) }
+            }
+        }
+        New-Item -ItemType File -Path (Join-Path $Exchange 'converted') | Out-Null
+        Wait-Marker 'stop'
+        $record = [ordered]@{ folder = $Folder; files = $files }
+        Add-Fetches $record @(Get-Fetches -From 0 -WinSightProcessIds @())
+        $record | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $Evidence -Encoding UTF8
+    }
+    finally {
+        if ($null -ne $connection) { [void][CloudFilesProbe]::CfDisconnectSyncRoot($connection) }
+        if ($registered) { [CloudFilesProbe]::Check([CloudFilesProbe]::CfUnregisterSyncRoot($Folder), 'CfUnregisterSyncRoot') }
+    }
+}
+
+if ($PSCmdlet.ParameterSetName -eq 'Decoys') {
+    Invoke-DecoyProvider -Folder $DecoyFolder -Exchange $ExchangeFolder -Evidence $EvidencePath
+    return
 }
 
 $cli = (Resolve-Path -LiteralPath $CliPath).Path

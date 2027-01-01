@@ -14,11 +14,13 @@ namespace WinSight.Application;
 /// <param name="AppName">The Store app's readable name, when there was one.</param>
 /// <param name="Processes">The processes behind it, when at least one was identified.</param>
 /// <param name="NoProcess">Why no process was named, when the lookup ran and named none.</param>
+/// <param name="AllowedBy">The Allow rule that kept the alert off the screen, when one did.</param>
 public sealed record CameraMicJournalDetail(
     string App,
     string? AppName = null,
     string? Processes = null,
-    string? NoProcess = null)
+    string? NoProcess = null,
+    string? AllowedBy = null)
 {
     /// <summary>The journal source of every camera/microphone entry.</summary>
     public const string Source = "Camera/Mic";
@@ -27,6 +29,7 @@ public sealed record CameraMicJournalDetail(
     private const string NamePrefix = "name: ";
     private const string ProcessesPrefix = "processes: ";
     private const string NoProcessPrefix = "no process: ";
+    private const string AllowedByPrefix = "allowed by rule: ";
 
     public string Format()
     {
@@ -34,6 +37,7 @@ public sealed record CameraMicJournalDetail(
         AddWhenPresent(NamePrefix, AppName);
         AddWhenPresent(ProcessesPrefix, Processes);
         AddWhenPresent(NoProcessPrefix, NoProcess);
+        AddWhenPresent(AllowedByPrefix, AllowedBy);
         return string.Join(Separator, parts);
 
         void AddWhenPresent(string prefix, string? value)
@@ -50,7 +54,8 @@ public sealed record CameraMicJournalDetail(
         ArgumentNullException.ThrowIfNull(detail);
         var parts = detail.Split(Separator);
         return new CameraMicJournalDetail(
-            parts[0], ValueOf(NamePrefix), ValueOf(ProcessesPrefix), ValueOf(NoProcessPrefix));
+            parts[0], ValueOf(NamePrefix), ValueOf(ProcessesPrefix), ValueOf(NoProcessPrefix),
+            ValueOf(AllowedByPrefix));
 
         string? ValueOf(string prefix) => parts
             .Skip(1)

@@ -43,8 +43,33 @@ public static class FirewallControlPresenter
     public static string? ActionablePath(ReportItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return IsPolicyRow(item) || IsPendingRow(item) ? PathOf(item) : null;
+        return IsPolicyRow(item) || IsPendingRow(item) || Field(item, "kind") is "prompt" or "temporary"
+            ? PathOf(item)
+            : null;
     }
+
+    /// <summary>The message that says what Ask does right now, or null when it is off.</summary>
+    public static string? AskMessageKey(string? ask) => ask switch
+    {
+        nameof(FirewallAskState.Asking) => "FirewallAskActive",
+        nameof(FirewallAskPause.Starting) => "FirewallAskStarting",
+        nameof(FirewallAskPause.NobodyToAsk) => "FirewallAskPausedNobody",
+        nameof(FirewallAskPause.BlocksNotReported) => "FirewallAskPausedNotReported",
+        nameof(FirewallAskPause.FiltersNotExact) => "FirewallAskPausedNotExact",
+        nameof(FirewallAskPause.FiltersNotConfirmed) => "FirewallAskPausedNotConfirmed",
+        _ => null,
+    };
+
+    /// <summary>What to say after an answer. A permanent one can be refused at the Windows prompt.</summary>
+    public static string AnswerMessageKey(FirewallMutationResult result, FirewallAnswer answer) => (result, answer) switch
+    {
+        (FirewallMutationResult.Applied, FirewallAnswer.AllowUntilRestart or FirewallAnswer.AllowAlways) =>
+            "FirewallPromptAllowed",
+        (FirewallMutationResult.Applied, _) => "FirewallPromptBlocked",
+        (FirewallMutationResult.Unauthorized, _) => "FirewallPromptNotApproved",
+        (FirewallMutationResult.Rejected, _) => "FirewallPromptGone",
+        _ => ResultMessageKey(result),
+    };
 
     private static string? PathOf(ReportItem item)
     {

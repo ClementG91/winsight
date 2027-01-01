@@ -37,6 +37,33 @@ public sealed class DashboardFindingPresenterTests
     }
 
     /// <summary>
+    /// The rows about the analysis itself, not about a finding. Each page drew them as one of its own
+    /// rows: "Unknown (PID ?)" for the loaded modules, an English title elsewhere.
+    /// </summary>
+    [Theory]
+    [InlineData("acquisitionCoverage", "IncompleteReadTitle", "IncompleteReadDetail")]
+    [InlineData("signatureCoverage", "SignatureCoverageTitle", "SignatureCoverageDetail")]
+    [InlineData("evaluationMethod", "EvaluationMethodTitle", "EvaluationMethodDetail")]
+    public void ARowAboutTheAnalysisReadsTheSameOnEveryPage(string kind, string title, string detail)
+    {
+        foreach (var culture in (string[])["en", "fr", "es"])
+        {
+            WithCulture(culture, text =>
+            {
+                var item = Item(Severity.Notable, new() { ["kind"] = kind, ["unknownSignatures"] = "3" });
+                // The hosts file says which lines it could not read.
+                foreach (var tool in DashboardTools.All.Where(tool => tool.ReportName != "hosts"))
+                {
+                    var result = DashboardFindingPresenter.Present(tool.ReportName, item, text);
+
+                    Assert.Equal(text[title], result.Title);
+                    Assert.Equal(text.Format(detail, "3"), result.Detail);
+                }
+            });
+        }
+    }
+
+    /// <summary>
     /// The row saying which autostart surfaces could not be read without elevation was shown in
     /// English, followed by "verification error", as if it were an entry whose signature check failed.
     /// </summary>
@@ -60,7 +87,8 @@ public sealed class DashboardFindingPresenterTests
 
             Assert.Equal(expectedTitle, result.Title);
             Assert.StartsWith(expectedDetail, result.Detail, StringComparison.Ordinal);
-            Assert.Contains("IFEO debuggers, Scheduled Tasks", result.Detail, StringComparison.Ordinal);
+            Assert.Contains(
+                $"{text["PersistenceVectorImageHijack"]}, {text["PersistenceVectorScheduledTask"]}", result.Detail, StringComparison.Ordinal);
             Assert.DoesNotContain(text["PersistenceStatusVerificationError"], result.Detail, StringComparison.Ordinal);
         });
     }
@@ -456,7 +484,7 @@ public sealed class DashboardFindingPresenterTests
     /// </summary>
     [Theory]
     [InlineData("en", "valid ONLY through a user-installed root")]
-    [InlineData("fr", "valide UNIQUEMENT grâce à une racine installée")]
+    [InlineData("fr", "valide uniquement grâce à une racine installée")]
     [InlineData("es", "válida SOLO gracias a una raíz instalada")]
     public void AFlaggedValidSignatureSaysWhyInEveryPresenter(string culture, string expected)
     {
@@ -752,7 +780,7 @@ public sealed class DashboardFindingPresenterTests
     }
 
     [Theory]
-    [InlineData("en", "enforcement is degraded")]
+    [InlineData("en", "filtering is degraded")]
     [InlineData("fr", "filtrage dégradé")]
     [InlineData("es", "filtrado degradado")]
     public void OutboundFirewallPresentation_DegradedRuntimeIsLocalizedAndNeverClaimedActive(
@@ -773,9 +801,10 @@ public sealed class DashboardFindingPresenterTests
                 text);
 
             Assert.Contains(expectedDetail, result.Detail, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("enforcement is active", result.Detail, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("filtrage actif", result.Detail, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("filtrado activo", result.Detail, StringComparison.OrdinalIgnoreCase);
+            foreach (var claim in (string[])["is active", "est actif", "filtrage actif", "está activo", "filtrado activo"])
+            {
+                Assert.DoesNotContain(claim, result.Detail, StringComparison.OrdinalIgnoreCase);
+            }
         });
     }
 
@@ -805,9 +834,9 @@ public sealed class DashboardFindingPresenterTests
     }
 
     [Theory]
-    [InlineData("en", "Service endpoint reachable and enforcing")]
-    [InlineData("fr", "Point de service accessible ; le filtrage")]
-    [InlineData("es", "Punto de servicio accesible; el filtrado")]
+    [InlineData("en", "filtering by application is active")]
+    [InlineData("fr", "le filtrage par application est actif")]
+    [InlineData("es", "el filtrado por aplicación está activo")]
     public void OutboundFirewallPresentation_OnlyObservedActiveRuntimeUsesTheLocalizedActiveMessage(
         string culture, string expectedDetail)
     {

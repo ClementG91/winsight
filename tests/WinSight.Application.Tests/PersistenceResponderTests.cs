@@ -196,7 +196,7 @@ public sealed class PersistenceResponderTests
         var target = PersistenceActionResolver.Resolve(RunEntry())!;
         var mutator = new FakeMutator { Token = @"C:\u.exe", Payload = [1] };
         var journal = new SequencedJournal(false);
-        var responder = new PersistenceResponder(mutator, journal: journal);
+        var responder = new PersistenceResponder(mutator, TemporaryQuarantine(), journal);
 
         var result = responder.Block(target);
 
@@ -212,7 +212,7 @@ public sealed class PersistenceResponderTests
         var target = PersistenceActionResolver.Resolve(RunEntry())!;
         var mutator = new FakeMutator { Token = @"C:\u.exe", Payload = [1] };
         var journal = new SequencedJournal(true, false);
-        var responder = new PersistenceResponder(mutator, journal: journal);
+        var responder = new PersistenceResponder(mutator, TemporaryQuarantine(), journal);
 
         var result = responder.Block(target);
 
@@ -222,11 +222,14 @@ public sealed class PersistenceResponderTests
         Assert.Equal(ActionJournalPhase.Prepared, Assert.Single(journal.Written).Phase);
     }
 
+    /// <summary>Never the default one: that is the real quarantine of whoever runs the tests.</summary>
+    private static Quarantine TemporaryQuarantine() =>
+        new(Path.Combine(Path.GetTempPath(), $"winsight-presp-{Guid.NewGuid():N}"));
+
     private static PersistenceResponder Responder(IPersistenceMutator mutator, out Quarantine quarantine)
     {
-        var root = Path.Combine(Path.GetTempPath(), $"winsight-presp-{Guid.NewGuid():N}");
-        quarantine = new Quarantine(root);
-        var journal = Path.Combine(root, "journal.jsonl");
+        quarantine = TemporaryQuarantine();
+        var journal = Path.Combine(Path.GetTempPath(), $"winsight-presp-{Guid.NewGuid():N}", "journal.jsonl");
         return new PersistenceResponder(mutator, quarantine, new ActionJournal(journal),
             () => new DateTimeOffset(2026, 9, 14, 12, 0, 0, TimeSpan.Zero));
     }

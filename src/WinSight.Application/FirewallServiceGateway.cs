@@ -24,11 +24,21 @@ public sealed record FirewallServiceView(
     IReadOnlyList<AppFirewallPolicy> Policies,
     IReadOnlyList<PendingOutboundApp> Pending,
     int UnrecordedApps = 0,
-    FirewallEnforcementState EffectiveState = FirewallEnforcementState.AuditOnly)
+    FirewallEnforcementState EffectiveState = FirewallEnforcementState.AuditOnly,
+    FirewallAskState Ask = FirewallAskState.Off,
+    FirewallAskPause AskPause = FirewallAskPause.None,
+    int UnshownBlocks = 0)
 {
     public static FirewallServiceView Unavailable { get; } =
         new(false, OutboundFirewallMode.AuditOnly, EnforcementEnabled: false, [], []);
 }
+
+/// <summary>What Ask is doing, the applications waiting for an answer, and the temporary answers.</summary>
+public sealed record FirewallAskView(
+    FirewallAskState State,
+    FirewallAskPause Pause,
+    IReadOnlyList<FirewallPrompt> Prompts,
+    IReadOnlyList<AppFirewallPolicy> Temporary);
 
 /// <summary>Outcome of a firewall policy mutation requested from the dashboard side.</summary>
 public enum FirewallMutationResult
@@ -108,7 +118,10 @@ public sealed class FirewallServiceGateway
                 policies,
                 pending,
                 finalStatus.Status.UnrecordedApps,
-                finalStatus.Status.EffectiveState);
+                finalStatus.Status.EffectiveState,
+                finalStatus.Status.Ask,
+                finalStatus.Status.AskPause,
+                finalStatus.Status.UnshownBlocks);
         }
         catch (Exception ex) when (ex is TimeoutException
             or FirewallProtocolException
@@ -161,6 +174,44 @@ public sealed class FirewallServiceGateway
             new FirewallCommandRequest(
                 FirewallProtocolCodec.CurrentVersion, Guid.NewGuid(), FirewallCommand.EmergencyDisable),
             cancellationToken);
+
+    /// <summary>
+    /// The prompts waiting, or null when the service cannot be reached. Only the interactive
+    /// dashboard may call this: the service takes it as proof that somebody can answer, and blocks
+    /// unknown applications on the strength of it.
+    /// </summary>
+    public async Task<FirewallAskView?> GetAskAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var response = await SendAsync(
+                Request(FirewallCommand.ListPrompts), cancellationToken).ConfigureAwait(false);
+            return response is { Success: true, Status: { } status }
+                ? new FirewallAskView(status.Ask, status.AskPause, response.Prompts ?? [], response.Temporary ?? [])
+                : null;
+        }
+        catch (Exception ex) when (ex is TimeoutException
+            or FirewallProtocolException
+            or IOException
+            or UnauthorizedAccessException
+            or System.Security.SecurityException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Answers one prompt. The service applies it to the application it recorded.</summary>
+    public Task<FirewallMutationResult> AnswerAsync(
+        Guid ticket, FirewallAnswer answer, CancellationToken cancellationToken = default) =>
+        MutateAsync(Request(FirewallCommand.AnswerPrompt) with { Ticket = ticket, Answer = answer }, cancellationToken);
+
+    /// <summary>Blocks applications without a rule until someone answers. Refused unless elevated.</summary>
+    public Task<FirewallMutationResult> EnableAskAsync(CancellationToken cancellationToken = default) =>
+        MutateAsync(Request(FirewallCommand.EnableAsk), cancellationToken);
+
+    /// <summary>Stops asking. The blocks the user stored stay.</summary>
+    public Task<FirewallMutationResult> DisableAskAsync(CancellationToken cancellationToken = default) =>
+        MutateAsync(Request(FirewallCommand.DisableAsk), cancellationToken);
 
     private async Task<FirewallMutationResult> MutateAsync(
         FirewallCommandRequest request, CancellationToken cancellationToken)

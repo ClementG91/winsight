@@ -51,13 +51,17 @@ public sealed class RuleStore
     public IReadOnlyList<ResponseRule> ActiveRules(RuleScopeKind scope) => ActiveRules(scope, out _);
 
     /// <summary>Active rules with their read status and the count of ignored invalid entries.</summary>
-    public IReadOnlyList<ResponseRule> ActiveRules(RuleScopeKind scope, out RuleStoreResult result)
+    public IReadOnlyList<ResponseRule> ActiveRules(RuleScopeKind scope, out RuleStoreResult result) =>
+        [.. ActiveRules(out result).Where(rule => rule.Scope == scope)];
+
+    /// <summary>The active rules of every scope, in one read.</summary>
+    public IReadOnlyList<ResponseRule> ActiveRules(out RuleStoreResult result)
     {
         var now = _clock();
         return Load(out result)
             .Where(entry => IsSupported(entry.Rule))
             .Select(entry => entry.Rule)
-            .Where(rule => rule.Scope == scope && rule.IsActive(now))
+            .Where(rule => rule.IsActive(now))
             .ToArray();
     }
 

@@ -21,6 +21,34 @@ public sealed class ReportComparisonTests
         Assert.Contains("2026-11-01 08:00:00Z", changes.Summary, StringComparison.Ordinal);
     }
 
+    /// <summary>Windows copies each per-user service at each sign-in, under another name.</summary>
+    [Fact]
+    public void ACopyOfAPerUserServiceIsNotAChangeAfterAnotherSignIn()
+    {
+        var before = Persistence(UserService("cbdhsvc"), UserService("cbdhsvc_a2ba2", "cbdhsvc"));
+
+        Assert.Empty(Compare(before, Persistence(
+            UserService("cbdhsvc"), UserService("cbdhsvc_c2f25", "cbdhsvc"))).Items);
+
+        var impostor = Assert.Single(Compare(before, Persistence(
+            UserService("cbdhsvc"), UserService("cbdhsvc_c2f25"))).Items);
+        Assert.Equal("added", impostor.Fields["change"]);
+    }
+
+    private static ReportItem UserService(string name, string? template = null)
+    {
+        var item = Startup(name, @"C:\Windows\System32\svchost.exe");
+        return item with
+        {
+            Fields = new Dictionary<string, string?>(item.Fields)
+            {
+                ["vector"] = "Service",
+                ["location"] = @"HKLM\SYSTEM\CurrentControlSet\Services\" + name,
+                ["userServiceTemplate"] = template,
+            },
+        };
+    }
+
     [Fact]
     public void AnAddedItemKeepsItsSeverityItsFieldsAndItsTool()
     {

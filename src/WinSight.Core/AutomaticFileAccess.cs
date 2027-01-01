@@ -370,13 +370,31 @@ public static partial class AutomaticFileAccess
     public static LocalPathLease? TryAcquireForDelete(string? path)
         => TryAcquireForDelete(path, out _);
 
-    /// <summary>Acquires the exact delete target and distinguishes a genuinely absent entry.</summary>
+    /// <summary>
+    /// Acquires the exact delete target and distinguishes a genuinely absent entry. A file whose data
+    /// is not on this machine (cloud-only or offline) is refused: opening it could download it.
+    /// </summary>
     public static LocalPathLease? TryAcquireForDelete(string? path, out bool missing)
     {
         missing = false;
         if (!TryNormalize(path, out var fullPath))
         {
             return null;
+        }
+        // The delete open asks for data access, and that open alone made a cloud provider download a
+        // cloud-only ransomware decoy (VM gate 48). The attributes are read first through a handle
+        // that cannot read data, and a file whose data is elsewhere is left where it is (WS-40).
+        using (var look = TryAcquireNormalized(fullPath, FileReadAttributes | Synchronize, (uint)FileShare.Read, out var lookError))
+        {
+            if (look is null)
+            {
+                missing = lookError is ErrorFileNotFound or ErrorPathNotFound;
+                return null;
+            }
+            if (!look.IsDirectory && !look.DataIsLocal)
+            {
+                return null;
+            }
         }
         var lease = TryAcquireNormalized(
             fullPath,

@@ -7,7 +7,7 @@ namespace WinSight.Dashboard;
 /// Rebinds the shared surface brushes to the system palette when Windows is in high-contrast mode.
 /// </summary>
 /// <remarks>
-/// <b>What was wrong.</b> The palette is a few hard-coded hex values, which is a reasonable way to
+/// <b>What was wrong.</b> The palette is a set of hard-coded hex values, which is a reasonable way to
 /// keep a card, a border and a button edge from drifting apart - and it means the dashboard renders
 /// identically whatever the user has told Windows they need. Turning on high contrast, which is the
 /// setting people with low vision actually use, changed nothing at all: the same mid-slate text on
@@ -31,8 +31,13 @@ public static class HighContrastPalette
     /// <summary>The brush keys the whole UI resolves its colours through.</summary>
     internal static readonly string[] Keys =
     [
-        "AccentBrush", "AccentPressedBrush", "SurfaceBrush", "SurfaceEdgeBrush",
-        "TextBrush", "DangerBrush", "SuccessBrush", "SentTrafficBrush",
+        "PageBrush", "SurfaceBrush", "SurfaceEdgeBrush", "AlternateRowBrush",
+        "TextBrush", "SubtleTextBrush", "WarningTextBrush", "DangerTextBrush",
+        "SelectionBrush", "SelectionTextBrush",
+        "NoticeBrush", "NoticeEdgeBrush", "NoticeTextBrush", "WarningNoticeBrush", "WarningNoticeEdgeBrush",
+        "AccentBrush", "DangerBrush", "SuccessBrush", "OnAccentBrush", "SentTrafficBrush",
+        "HeaderBrush", "HeaderControlBrush", "HeaderEdgeBrush", "HeaderTextBrush", "HeaderSubtleTextBrush",
+        "HeaderOnBrush", "HeaderWarningBrush", "HeaderDangerBrush",
     ];
 
     private static ResourceDictionary? _designed;
@@ -88,15 +93,15 @@ public static class HighContrastPalette
     /// agree about anything except that the designed palette is wrong for them.
     ///
     /// Danger and success have no system equivalent, because the high-contrast themes deliberately
-    /// do not offer a spare accent. They resolve to the same text colour, which loses the colour
-    /// distinction and keeps the contrast; the label and the icon still carry the meaning.
+    /// do not offer a spare accent. Filled buttons all become the highlight pair, whose text is made to be
+    /// read on it; the label and the icon still carry the meaning.
     /// </remarks>
     private static SolidColorBrush SystemBrush(string key) => key switch
     {
-        "AccentBrush" => System.Windows.SystemColors.HighlightBrush,
-        "AccentPressedBrush" => System.Windows.SystemColors.HotTrackBrush,
-        "SurfaceBrush" => System.Windows.SystemColors.WindowBrush,
-        "SurfaceEdgeBrush" => System.Windows.SystemColors.ActiveBorderBrush,
+        "AccentBrush" or "DangerBrush" or "SuccessBrush" or "SelectionBrush" => System.Windows.SystemColors.HighlightBrush,
+        "OnAccentBrush" or "SelectionTextBrush" => System.Windows.SystemColors.HighlightTextBrush,
+        "PageBrush" or "SurfaceBrush" or "AlternateRowBrush" or "NoticeBrush" or "WarningNoticeBrush"
+            or "HeaderBrush" or "HeaderControlBrush" => System.Windows.SystemColors.WindowBrush,
         _ => System.Windows.SystemColors.WindowTextBrush,
     };
 

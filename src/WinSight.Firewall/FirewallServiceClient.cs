@@ -14,6 +14,12 @@ namespace WinSight.Firewall;
 /// </summary>
 public sealed class FirewallServiceClient : IFirewallServiceClient
 {
+    /// <summary>
+    /// How long the outcome of a change is awaited. The service finishes a change even when its caller
+    /// has left, so giving up early would call "unavailable" something that was applied.
+    /// </summary>
+    private static readonly TimeSpan ChangeOutcomeTimeout = TimeSpan.FromSeconds(15);
+
     private readonly string _pipeName;
     private readonly Action<NamedPipeClientStream> _validatePeer;
 
@@ -33,7 +39,7 @@ public sealed class FirewallServiceClient : IFirewallServiceClient
     /// <summary>
     /// Sends <paramref name="request"/> and returns the service reply. Throws
     /// <see cref="TimeoutException"/> if the service does not accept the connection in
-    /// time, <see cref="FirewallPeerValidationException"/> when the peer or response
+    /// time or does not reply in time, <see cref="FirewallPeerValidationException"/> when the peer or response
     /// correlation cannot be proven, <see cref="FirewallLegacyPeerClosedException"/> only
     /// when the authenticated peer closes before the first response byte, and
     /// <see cref="FirewallProtocolException"/> for an invalid reply frame.
@@ -79,7 +85,7 @@ public sealed class FirewallServiceClient : IFirewallServiceClient
         {
             response = await WithDeadlineAsync(
                 token => FirewallProtocolCodec.ReadResponseAsync(client, token),
-                connectTimeout,
+                ResponseTimeout(request.Command, connectTimeout),
                 cancellationToken).ConfigureAwait(false);
         }
         catch (FirewallProtocolException ex) when (ex.Error == FirewallProtocolError.UnsupportedVersion)
@@ -93,6 +99,13 @@ public sealed class FirewallServiceClient : IFirewallServiceClient
         }
         return response;
     }
+
+    private static TimeSpan ResponseTimeout(FirewallCommand command, TimeSpan requested) =>
+        command is FirewallCommand.GetStatus or FirewallCommand.ListPolicies
+            or FirewallCommand.ListPending or FirewallCommand.ListPrompts
+        || requested > ChangeOutcomeTimeout
+            ? requested
+            : ChangeOutcomeTimeout;
 
     private static async Task WithDeadlineAsync(
         Func<CancellationToken, Task> operation,

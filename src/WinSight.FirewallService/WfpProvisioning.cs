@@ -42,25 +42,21 @@ public static partial class WfpProvisioning
     // FWPM_CONDITION_ALE_APP_ID: matches the connecting application's binary.
     internal static readonly Guid AleAppIdCondition = new("d78e1e87-8644-4ea5-9437-d809ecefc971");
 
-    // Two properties of this filter shape that the UI now states outright, because neither is
+    // FWPM_CONDITION_FLAGS: whether the traffic is local, or a connection that was already open.
+    internal static readonly Guid FlagsCondition = new("632ce23b-5167-435c-86d7-e903684aa80c");
+
+    // Two properties of an application block that the UI states outright, because neither is
     // obvious and both change what an operator should expect:
     //
     //   Blocking is at ALE_AUTH_CONNECT only. Nothing is posted on ALE_FLOW_ESTABLISHED or
-    //   ALE_ENDPOINT_CLOSURE, so blocking an application does not interrupt connections it already
-    //   has open - the block takes effect at its next connect.
+    //   ALE_ENDPOINT_CLOSURE, so the block takes effect at the application's next connect.
     //
-    //   The only condition is ALE_APP_ID, with nothing on FLAG_IS_LOOPBACK, so the application's
+    //   Its only condition is ALE_APP_ID, with nothing on FLAG_IS_LOOPBACK, so the application's
     //   own local traffic is filtered too. That can break communication between components of one
     //   application, which is a surprising way for a "block outbound" rule to behave.
     //
-    // Exempting loopback means a second filter condition (FWPM_CONDITION_FLAGS matched with
-    // FWP_MATCH_FLAGS_NONE_SET against FWP_CONDITION_FLAG_IS_LOOPBACK) and a matching change to
-    // the exact-inventory verification, which is the code that decides whether the machine reports
-    // Active or Degraded. Neither can be exercised outside the VM campaign - creating WFP filters
-    // on a development machine is forbidden by this project's own qualification rules - and getting
-    // the verification subtly wrong would leave every machine reporting Degraded for ever. It is
-    // deliberately left for a qualification run rather than shipped unverified; until then the
-    // behaviour is stated where the operator decides.
+    // The block Ask puts on unknown applications is different: nobody chose it for one program, so
+    // it spares local traffic and connections that were already open.
 
     private const string ProviderName = "WinSight";
     private const string ProviderDescription = "WinSight-owned outbound firewall provider.";
@@ -71,9 +67,6 @@ public static partial class WfpProvisioning
     private const string PermitFilterName = "WinSight audit permit";
     private const string PermitFilterDescription =
         "Non-blocking PERMIT filter (proves WFP filter interop; blocks nothing).";
-    private const string BlockFilterName = "WinSight block";
-    private const string BlockFilterDescription =
-        "Blocks outbound connections for one application (per-app, IPv4 and IPv6).";
 
     /// <summary>
     /// Arbitration weight of the WinSight sublayer.
@@ -110,7 +103,7 @@ public static partial class WfpProvisioning
 
     // FWP_ACTION_PERMIT = FWP_ACTION_FLAG_TERMINATING (0x1000) | 0x02. A PERMIT does not
     // block: it authorizes the connection, which is already the default, so adding it
-    // changes no observable behaviour. FWP_EMPTY weight lets WFP auto-assign a weight.
+    // changes no observable behaviour.
     private const uint FwpActionPermit = 0x00001002;
 
     // FWP_ACTION_BLOCK = FWP_ACTION_FLAG_TERMINATING (0x1000) | 0x01. This one blocks,
@@ -122,6 +115,13 @@ public static partial class WfpProvisioning
     // value is a byte blob, so this must be 12 or WFP rejects the condition.
     internal const uint FwpByteBlobType = 12;
     internal const uint FwpMatchEqual = 0;
+
+    internal const uint FwpUint8 = 1;
+    internal const uint FwpUint32 = 3;
+    internal const uint FwpMatchFlagsAnySet = 7;
+    internal const uint FwpMatchFlagsNoneSet = 8;
+    internal const uint FlagIsLoopback = 0x00000001;
+    internal const uint FlagIsReauthorize = 0x00000004;
 
     // FWPM_FILTER_FLAG_INDEXED = 0x40. WFP sets this itself, not the caller, on any filter it
     // decides to index for fast matching — which it always does for an app-id condition. A block
@@ -299,7 +299,8 @@ public static partial class WfpProvisioning
             // Replace only THIS app's filters, leaving other blocked apps intact.
             DeleteFilter(engine, keyV4);
             DeleteFilter(engine, keyV6);
-            AddBlockFilters(engine, appId, keyV4, keyV6);
+            AddFilterPair(engine, new DesiredFilter(
+                OutboundFilterRole.BlockApplication, path, appId, keyV4, keyV6));
         });
     }
 
@@ -307,26 +308,12 @@ public static partial class WfpProvisioning
     /// Replaces the complete WinSight WFP namespace in one transaction. Inventory is
     /// obtained by enumerating the whole engine and selecting objects linked to either
     /// WinSight's provider or sublayer; policy-store paths are never used for cleanup.
-    /// Only enabled block policies are recreated, at both outbound-connect layers.
     /// </summary>
-    public static void ReconcileExact(IReadOnlyList<AppFirewallPolicy> policies)
-    {
-        ArgumentNullException.ThrowIfNull(policies);
-        var engine = OpenEngine();
-        try
-        {
-            ReconcileExact(engine, policies);
-        }
-        finally
-        {
-            _ = NativeMethods.FwpmEngineClose0(engine);
-        }
-    }
+    internal static void ReconcileExact(
+        IntPtr engine, IReadOnlyList<AppFirewallPolicy> policies, bool blockUnknown) =>
+        Rebuild(engine, DesiredFilters(policies, blockUnknown));
 
-    internal static void ReconcileExact(IntPtr engine, IReadOnlyList<AppFirewallPolicy> policies)
-    {
-        ArgumentNullException.ThrowIfNull(policies);
-        var desired = DesiredBlocks(policies);
+    private static void Rebuild(IntPtr engine, IReadOnlyList<DesiredFilter> desired) =>
         InTransaction(engine, () =>
         {
             // This also migrates objects left by pre-dynamic WinSight versions: static objects are
@@ -337,73 +324,101 @@ public static partial class WfpProvisioning
             DeleteProvider(engine);
             AddProvider(engine);
             AddSublayer(engine);
-            foreach (var block in desired)
+            foreach (var filter in desired)
             {
-                // A block whose path cannot be expressed as an application id is skipped, not
-                // fatal. Failing the transaction here is what turned one unresolvable entry into a
-                // rollback of the entire policy; VerifyExact applies the identical rule, so the
-                // installed set and the expected set stay in exact agreement.
-                if (TryGetAppIdBytes(block.Path, out var appId))
-                {
-                    AddBlockFilters(engine, appId, block.KeyV4, block.KeyV6);
-                }
+                AddFilterPair(engine, filter);
+            }
+        });
+
+    /// <summary>
+    /// Moves from the set this session already installed to the wanted one, touching only the
+    /// filters that differ: one answer adds one application's filters and leaves every other
+    /// application alone. The transaction is all or nothing, so a failed add keeps the old set.
+    /// </summary>
+    /// <remarks>
+    /// Only valid once this dynamic session has rebuilt the namespace itself. Before that, an
+    /// object with the right shape could belong to an older version and outlive the service.
+    /// </remarks>
+    internal static void UpdateExact(
+        IntPtr engine, IReadOnlyList<AppFirewallPolicy> policies, bool blockUnknown)
+    {
+        var desired = DesiredFilters(policies, blockUnknown);
+        if (!ProviderHasExactShape(engine) || !SublayerHasExactShape(engine))
+        {
+            Rebuild(engine, desired);
+            return;
+        }
+        InTransaction(engine, () =>
+        {
+            var (remove, add) = Changes(EnumerateOwnedFilters(engine), desired);
+            foreach (var key in remove)
+            {
+                DeleteFilter(engine, key);
+            }
+            foreach (var filter in add)
+            {
+                AddFilterPair(engine, filter);
             }
         });
     }
 
     /// <summary>
-    /// Reads the actual provider, sublayer and every filter, and accepts only the exact
-    /// enabled-block set and shape produced by <see cref="ReconcileExact"/>. Missing,
-    /// extra, malformed or unreadable native state fails closed.
+    /// What separates the installed filters from the wanted ones. A filter with the right key and
+    /// the wrong shape is replaced, and an IPv4/IPv6 pair is always replaced as a pair.
     /// </summary>
-    public static bool VerifyExact(IReadOnlyList<AppFirewallPolicy> policies)
+    internal static (IReadOnlyList<Guid> Remove, IReadOnlyList<DesiredFilter> Add) Changes(
+        IReadOnlyList<OwnedFilter> installed, IReadOnlyList<DesiredFilter> desired)
     {
-        ArgumentNullException.ThrowIfNull(policies);
-        var desired = DesiredBlocks(policies);
-        var expected = new Dictionary<Guid, ExpectedFilter>();
-        foreach (var block in desired)
+        var exact = new HashSet<Guid>();
+        var expected = Expected(desired);
+        foreach (var filter in installed)
         {
-            // Same rule as ReconcileExact, so "exact" keeps meaning exactly what was installable.
-            // An inapplicable block expects no filter; if one is nevertheless present it becomes an
-            // unexpected key below and verification fails closed, as it should.
-            if (!TryGetAppIdBytes(block.Path, out var appId))
+            if (expected.TryGetValue(filter.FilterKey, out var wanted) && FilterHasExactShape(filter, wanted))
             {
-                continue;
-            }
-            if (!expected.TryAdd(block.KeyV4, new ExpectedFilter(AleAuthConnectV4, appId))
-                || !expected.TryAdd(block.KeyV6, new ExpectedFilter(AleAuthConnectV6, appId)))
-            {
-                return false;
+                exact.Add(filter.FilterKey);
             }
         }
+        var add = desired.Where(filter => !exact.Contains(filter.KeyV4) || !exact.Contains(filter.KeyV6)).ToList();
+        var kept = desired.Except(add).SelectMany(filter => new[] { filter.KeyV4, filter.KeyV6 }).ToHashSet();
+        return ([.. installed.Select(filter => filter.FilterKey).Where(key => !kept.Contains(key))], add);
+    }
 
+    /// <summary>
+    /// Reads the actual provider, sublayer and every filter, and accepts only the exact set and
+    /// shape produced by <see cref="ReconcileExact"/>. Missing, extra, malformed or unreadable
+    /// native state fails closed.
+    /// </summary>
+    internal static bool VerifyExact(IReadOnlyList<AppFirewallPolicy> policies, bool blockUnknown)
+    {
+        var expected = Expected(DesiredFilters(policies, blockUnknown));
         var engine = OpenEngine();
         try
         {
-            if (!ProviderHasExactShape(engine) || !SublayerHasExactShape(engine))
-            {
-                return false;
-            }
-
-            var owned = EnumerateOwnedFilters(engine);
-            if (owned.Count != expected.Count)
-            {
-                return false;
-            }
-            foreach (var filter in owned)
-            {
-                if (!expected.TryGetValue(filter.FilterKey, out var expectedFilter)
-                    || !FilterHasExactShape(filter, expectedFilter))
-                {
-                    return false;
-                }
-            }
-            return true;
+            return ProviderHasExactShape(engine)
+                && SublayerHasExactShape(engine)
+                && InventoryIsExact(EnumerateOwnedFilters(engine), expected);
         }
         finally
         {
             _ = NativeMethods.FwpmEngineClose0(engine);
         }
+    }
+
+    internal static bool InventoryIsExact(
+        IReadOnlyList<OwnedFilter> owned, IReadOnlyDictionary<Guid, ExpectedFilter> expected) =>
+        owned.Count == expected.Count
+        && owned.All(filter => expected.TryGetValue(filter.FilterKey, out var wanted)
+            && FilterHasExactShape(filter, wanted));
+
+    internal static Dictionary<Guid, ExpectedFilter> Expected(IReadOnlyList<DesiredFilter> desired)
+    {
+        var expected = new Dictionary<Guid, ExpectedFilter>();
+        foreach (var filter in desired)
+        {
+            expected.Add(filter.KeyV4, new ExpectedFilter(AleAuthConnectV4, filter.AppId, filter.Role));
+            expected.Add(filter.KeyV6, new ExpectedFilter(AleAuthConnectV6, filter.AppId, filter.Role));
+        }
+        return expected;
     }
 
     /// <summary>Removes every WinSight-owned filter and container in one transaction.</summary>
@@ -512,58 +527,97 @@ public static partial class WfpProvisioning
         return count;
     }
 
-    internal static List<DesiredBlock> DesiredBlocks(IReadOnlyList<AppFirewallPolicy> policies)
-    {
-        var result = new List<DesiredBlock>();
-        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var policy in policies)
+    internal static List<DesiredBlock> DesiredBlocks(IReadOnlyList<AppFirewallPolicy> policies) =>
+        [.. AskPolicy.Plan(policies, blockUnknown: false).Select(filter =>
         {
-            ArgumentNullException.ThrowIfNull(policy);
-            if (!policy.Enabled || policy.Action != OutboundAction.Block)
+            var (keyV4, keyV6) = BlockFilterKeys(filter.Application!);
+            return new DesiredBlock(filter.Application!, keyV4, keyV6);
+        })];
+
+    /// <summary>
+    /// The wanted filters with the application ids Windows compares.
+    /// </summary>
+    /// <remarks>
+    /// An application whose path cannot be expressed as an id is skipped, not fatal. Failing the
+    /// transaction is what turned one unresolvable entry into a rollback of the entire policy. The
+    /// installed and the expected set both come from here, so they stay in exact agreement.
+    /// </remarks>
+    internal static List<DesiredFilter> DesiredFilters(
+        IReadOnlyList<AppFirewallPolicy> policies, bool blockUnknown)
+    {
+        var result = new List<DesiredFilter>();
+        foreach (var filter in AskPolicy.Plan(policies, blockUnknown))
+        {
+            byte[] appId = [];
+            if (filter.Application == AskPolicy.WindowsKernel)
+            {
+                appId = Encoding.Unicode.GetBytes(AskPolicy.WindowsKernel + '\0');
+            }
+            else if (filter.Application is { } path && !TryGetAppIdBytes(path, out appId))
             {
                 continue;
             }
-            var path = OutboundPolicyEvaluator.CanonicalPath(policy.ExecutablePath);
-            if (!paths.Add(path))
-            {
-                throw new InvalidDataException("The desired WFP policy set contains a duplicate path.");
-            }
-            var (keyV4, keyV6) = BlockFilterKeys(path);
-            result.Add(new DesiredBlock(path, keyV4, keyV6));
+            var (keyV4, keyV6) = FilterKeys(filter);
+            result.Add(new DesiredFilter(filter.Role, filter.Application, appId, keyV4, keyV6));
         }
         return result;
     }
 
-    /// <summary>
-    /// Installs one application's BLOCK filters from an already-resolved application id.
-    /// </summary>
-    /// <remarks>
-    /// The blob is built here from bytes rather than passing WFP's own allocation straight through,
-    /// so the add path and <see cref="VerifyExact"/> consume one identical value. They used to call
-    /// <c>FwpmGetAppIdFromFileName0</c> separately, which meant a file that vanished between the two
-    /// produced a mismatch instead of a decision.
-    /// </remarks>
-    private static void AddBlockFilters(IntPtr engine, byte[] appId, Guid keyV4, Guid keyV6)
+    internal static (Guid V4, Guid V6) FilterKeys(OutboundFilter filter)
     {
-        var dataPtr = Marshal.AllocHGlobal(appId.Length);
+        if (filter is { Role: OutboundFilterRole.BlockApplication, Application: { } path })
+        {
+            return BlockFilterKeys(path);
+        }
+        var seed = $"{filter.Role}|{filter.Application}".ToLowerInvariant();
+        return (DeriveGuid("winsight-v4|" + seed), DeriveGuid("winsight-v6|" + seed));
+    }
+
+    /// <summary>The single condition a filter of this role carries.</summary>
+    internal static FilterCondition ConditionFor(OutboundFilterRole role, byte[] appId) => role switch
+    {
+        OutboundFilterRole.PermitLoopback => new FilterCondition(
+            FlagsCondition, FwpMatchFlagsAnySet, FwpUint32, BitConverter.GetBytes(FlagIsLoopback)),
+        // One condition for both exemptions. Windows joins two conditions on the same field with
+        // OR, so writing them separately would let each one defeat the other.
+        OutboundFilterRole.BlockUnknown => new FilterCondition(
+            FlagsCondition, FwpMatchFlagsNoneSet, FwpUint32,
+            BitConverter.GetBytes(FlagIsLoopback | FlagIsReauthorize)),
+        _ => new FilterCondition(AleAppIdCondition, FwpMatchEqual, FwpByteBlobType, appId),
+    };
+
+    /// <summary>Installs one filter on both IP versions.</summary>
+    /// <remarks>
+    /// The condition is built here from bytes rather than passing WFP's own allocation straight
+    /// through, so the add path and <see cref="VerifyExact"/> consume one identical value.
+    /// </remarks>
+    private static void AddFilterPair(IntPtr engine, DesiredFilter filter)
+    {
+        var condition = ConditionFor(filter.Role, filter.AppId);
+        var data = condition.Value!;
+        var dataPtr = Marshal.AllocHGlobal(data.Length);
         var blobPtr = Marshal.AllocHGlobal(Marshal.SizeOf<FwpByteBlob>());
         var conditionPtr = Marshal.AllocHGlobal(Marshal.SizeOf<FwpmFilterCondition0>());
         try
         {
-            Marshal.Copy(appId, 0, dataPtr, appId.Length);
+            Marshal.Copy(data, 0, dataPtr, data.Length);
             Marshal.StructureToPtr(
-                new FwpByteBlob { Size = (uint)appId.Length, Data = dataPtr }, blobPtr, false);
-            var condition = new FwpmFilterCondition0
+                new FwpByteBlob { Size = (uint)data.Length, Data = dataPtr }, blobPtr, false);
+            var native = new FwpmFilterCondition0
             {
-                FieldKey = AleAppIdCondition,
-                MatchType = FwpMatchEqual,
-                ConditionValue = new FwpConditionValue0 { Type = FwpByteBlobType, Value = blobPtr },
+                FieldKey = condition.FieldKey,
+                MatchType = condition.MatchType,
+                ConditionValue = new FwpConditionValue0
+                {
+                    Type = condition.Type,
+                    Value = condition.Type == FwpUint32 ? (IntPtr)BitConverter.ToUInt32(data) : blobPtr,
+                },
             };
-            Marshal.StructureToPtr(condition, conditionPtr, false);
-            AddFilter(engine, keyV4, AleAuthConnectV4, FwpActionBlock,
-                conditionPtr, 1, BlockFilterName, BlockFilterDescription);
-            AddFilter(engine, keyV6, AleAuthConnectV6, FwpActionBlock,
-                conditionPtr, 1, BlockFilterName, BlockFilterDescription);
+            Marshal.StructureToPtr(native, conditionPtr, false);
+            AddFilter(engine, filter.KeyV4, AleAuthConnectV4, ActionFor(filter.Role),
+                conditionPtr, 1, NameFor(filter.Role), FilterDescription, (byte)filter.Role);
+            AddFilter(engine, filter.KeyV6, AleAuthConnectV6, ActionFor(filter.Role),
+                conditionPtr, 1, NameFor(filter.Role), FilterDescription, (byte)filter.Role);
         }
         finally
         {
@@ -572,6 +626,20 @@ public static partial class WfpProvisioning
             Marshal.FreeHGlobal(dataPtr);
         }
     }
+
+    private const string FilterDescription = "Outbound connections, IPv4 and IPv6.";
+
+    private static uint ActionFor(OutboundFilterRole role) =>
+        new OutboundFilter(role).Permits ? FwpActionPermit : FwpActionBlock;
+
+    private static string NameFor(OutboundFilterRole role) => role switch
+    {
+        OutboundFilterRole.BlockApplication => "WinSight block",
+        OutboundFilterRole.PermitLoopback => "WinSight permit local traffic",
+        OutboundFilterRole.PermitWindows => "WinSight permit Windows",
+        OutboundFilterRole.PermitApplication => "WinSight permit",
+        _ => "WinSight block until answered",
+    };
 
     /// <summary>
     /// The application id for a blocked path, or <see langword="false"/> when the path cannot be

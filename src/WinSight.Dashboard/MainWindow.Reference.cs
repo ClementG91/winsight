@@ -20,8 +20,8 @@ public partial class MainWindow
             () => _reference.Changes(flaggedOnly: false, progress, cancellationToken), cancellationToken);
         // Every change is worth reading, the flagged ones come first, and a filter that is on by default
         // would show an empty list after an installation. So this view has none.
-        _reportCache.Store(changes, flaggedOnly: false);
-        _reportCache.Store(changes, flaggedOnly: true);
+        ReportCache.Store(changes, flaggedOnly: false);
+        ReportCache.Store(changes, flaggedOnly: true);
     }
 
     private void ShowReferencePanel(DashboardTool tool)
@@ -38,10 +38,11 @@ public partial class MainWindow
 
     private async void ReferenceSaveButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_scanCancellation is not null || ToolPicker.SelectedItem is not DashboardTool tool)
+        if (_scanCancellation is not null)
         {
             return;
         }
+        var tool = CurrentTool;
 
         using var cancellation = new CancellationTokenSource();
         _scanCancellation = cancellation;
@@ -57,8 +58,8 @@ public partial class MainWindow
             if (saved is not null)
             {
                 // They were about the previous reference.
-                _reportCache.Remove(tool, flaggedOnly: false);
-                _reportCache.Remove(tool, flaggedOnly: true);
+                ReportCache.Remove(tool, flaggedOnly: false);
+                ReportCache.Remove(tool, flaggedOnly: true);
             }
         }
         catch (OperationCanceledException)

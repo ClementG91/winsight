@@ -49,6 +49,12 @@ Windows Defender Firewall, a VPN client, or a proxy.
    untrusted storage applies no filter. Then repair or remove the directory before re-arming.
 3. If you only want that one application unblocked, change its policy in the dashboard instead -
    emergency disable is a blunt instrument and turns off all protection.
+4. If WinSight is asking about unknown applications, an application without a rule is blocked too. Answer
+   its window, or choose **Stop asking** on the outbound firewall page. A connection blocked without a window
+   (a program on a network share, or too many at once) is counted on that page. Closing the dashboard also lets applications
+   without a rule through, after 30 seconds.
+
+A temporary answer cannot be withdrawn alone: stop asking and start again, or restart the service.
 
 Then verify, rather than trusting the dialog:
 
@@ -58,7 +64,12 @@ Then verify, rather than trusting the dialog:
 
 ## The whole machine lost network access
 
-WinSight blocks **per application**. It does not have a machine-wide cut, and the per-app scoping is
+If an administrator turned on asking about unknown applications, every application without a rule is
+blocked until you answer. Close the dashboard and wait 30 seconds, choose **Stop asking**, or press **Emergency
+disable**. Windows' own service host is never blocked by this, so name resolution, addresses and updates
+are meant to keep working.
+
+Otherwise WinSight blocks **per application**. It does not have a machine-wide cut, and the per-app scoping is
 verified on real hardware - a blocked application returns http 000 while an independent control still
 returns 200 ([record](validation/2026-07-23-wfp-qualification-f0a3f16.md)).
 
@@ -128,6 +139,8 @@ without proof.
 - Objects present but incomplete → emergency disable, then re-arm.
 - Objects absent → the machine is not filtering despite the persisted intent. Re-arm from the
   dashboard, and treat it as worth reporting.
+- `Degraded` for a moment on a busy computer → Windows did not answer in time. WinSight checks again at the
+  next read, and returns to `Active` only with proof.
 
 Never assume `Degraded` means "probably fine".
 

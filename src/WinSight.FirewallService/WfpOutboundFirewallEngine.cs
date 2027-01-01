@@ -20,6 +20,25 @@ public interface IWinSightWfpReconciler
         CancellationToken cancellationToken = default);
 
     Task CleanupAllAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The same exact reconciliation, with unknown applications blocked when
+    /// <paramref name="blockUnknown"/> is true. An implementation that cannot do that refuses
+    /// rather than reporting a block that is not there.
+    /// </summary>
+    Task ReconcileExactAsync(
+        IReadOnlyList<AppFirewallPolicy> policies, bool blockUnknown, CancellationToken cancellationToken) =>
+        blockUnknown ? throw new NotSupportedException() : ReconcileExactAsync(policies, cancellationToken);
+
+    Task<bool> VerifyExactAsync(
+        IReadOnlyList<AppFirewallPolicy> policies, bool blockUnknown, CancellationToken cancellationToken) =>
+        blockUnknown ? Task.FromResult(false) : VerifyExactAsync(policies, cancellationToken);
+
+    /// <summary>
+    /// The ids Windows gave to the filters that block unknown applications, empty when absent. They
+    /// tell those blocks apart from blocks made by any other filter on the machine.
+    /// </summary>
+    IReadOnlySet<ulong> UnknownBlockFilterIds() => new HashSet<ulong>();
 }
 
 internal interface IWinSightWfpSession : IDisposable
@@ -27,8 +46,9 @@ internal interface IWinSightWfpSession : IDisposable
     void Provision();
     void AddBlock(string executablePath);
     void RemoveBlock(string executablePath);
-    void ReconcileExact(IReadOnlyList<AppFirewallPolicy> policies);
-    bool VerifyExact(IReadOnlyList<AppFirewallPolicy> policies);
+    void ReconcileExact(IReadOnlyList<AppFirewallPolicy> policies, bool blockUnknown);
+    bool VerifyExact(IReadOnlyList<AppFirewallPolicy> policies, bool blockUnknown);
+    IReadOnlySet<ulong> UnknownBlockFilterIds();
     void CleanupAll();
 }
 
@@ -41,6 +61,7 @@ internal sealed class DynamicWinSightWfpSession : IWinSightWfpSession
 {
     private readonly object _gate = new();
     private WfpProvisioning.SafeWfpEngineSession? _engine = WfpProvisioning.OpenDynamicSession();
+    private bool _rebuilt;
 
     public void Provision() => Invoke(WfpProvisioning.Provision);
 
@@ -50,13 +71,28 @@ internal sealed class DynamicWinSightWfpSession : IWinSightWfpSession
     public void RemoveBlock(string executablePath) =>
         Invoke(engine => WfpProvisioning.RemoveBlockFilter(engine, executablePath));
 
-    public void ReconcileExact(IReadOnlyList<AppFirewallPolicy> policies) =>
-        Invoke(engine => WfpProvisioning.ReconcileExact(engine, policies));
+    public void ReconcileExact(IReadOnlyList<AppFirewallPolicy> policies, bool blockUnknown) =>
+        Invoke(engine =>
+        {
+            if (_rebuilt)
+            {
+                WfpProvisioning.UpdateExact(engine, policies, blockUnknown);
+                return;
+            }
+            WfpProvisioning.ReconcileExact(engine, policies, blockUnknown);
+            _rebuilt = true;
+        });
 
-    public bool VerifyExact(IReadOnlyList<AppFirewallPolicy> policies) =>
-        WfpProvisioning.VerifyExact(policies);
+    public bool VerifyExact(IReadOnlyList<AppFirewallPolicy> policies, bool blockUnknown) =>
+        WfpProvisioning.VerifyExact(policies, blockUnknown);
 
-    public void CleanupAll() => Invoke(WfpProvisioning.CleanupAll);
+    public IReadOnlySet<ulong> UnknownBlockFilterIds() => WfpProvisioning.UnknownBlockFilterIds();
+
+    public void CleanupAll() => Invoke(engine =>
+    {
+        _rebuilt = false;
+        WfpProvisioning.CleanupAll(engine);
+    });
 
     public void Dispose()
     {
@@ -137,22 +173,32 @@ public sealed class WfpOutboundFirewallEngine : IOutboundFirewallEngine, IWinSig
 
     public Task ReconcileExactAsync(
         IReadOnlyList<AppFirewallPolicy> policies,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ReconcileExactAsync(policies, blockUnknown: false, cancellationToken);
+
+    public Task ReconcileExactAsync(
+        IReadOnlyList<AppFirewallPolicy> policies, bool blockUnknown, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(policies);
         cancellationToken.ThrowIfCancellationRequested();
-        GetSession().ReconcileExact(policies);
+        GetSession().ReconcileExact(policies, blockUnknown);
         return Task.CompletedTask;
     }
 
     public Task<bool> VerifyExactAsync(
         IReadOnlyList<AppFirewallPolicy> policies,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        VerifyExactAsync(policies, blockUnknown: false, cancellationToken);
+
+    public Task<bool> VerifyExactAsync(
+        IReadOnlyList<AppFirewallPolicy> policies, bool blockUnknown, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(policies);
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(GetSession().VerifyExact(policies));
+        return Task.FromResult(GetSession().VerifyExact(policies, blockUnknown));
     }
+
+    public IReadOnlySet<ulong> UnknownBlockFilterIds() => GetSession().UnknownBlockFilterIds();
 
     public Task CleanupAllAsync(CancellationToken cancellationToken = default)
     {

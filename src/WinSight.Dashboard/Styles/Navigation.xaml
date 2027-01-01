@@ -1,0 +1,150 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:WinSight.Dashboard"
+                    xmlns:automation="clr-namespace:System.Windows.Automation;assembly=PresentationCore">
+    <!--
+        The navigation is a real tree: arrow keys fold and unfold, and a screen reader says the level and
+        the state of each group. Only the drawing is ours.
+    -->
+    <Style x:Key="NavigationEntryStyle" TargetType="TreeViewItem">
+        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+        <Setter Property="automation:AutomationProperties.Name" Value="{Binding AccessibleName}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+
+    <!-- How many results deserve a look. The number is also in the accessible name. -->
+    <DataTemplate x:Key="AttentionBadge">
+        <Border x:Name="Badge" MinWidth="22" Height="20" Margin="8,0,0,0" Padding="6,0" CornerRadius="10"
+                VerticalAlignment="Center" BorderThickness="1"
+                Background="{DynamicResource WarningNoticeBrush}" BorderBrush="{DynamicResource WarningNoticeEdgeBrush}">
+            <TextBlock Text="{Binding Attention}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"
+                       VerticalAlignment="Center" Foreground="{DynamicResource WarningTextBrush}" />
+        </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Attention}" Value="0">
+                <Setter TargetName="Badge" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <Style x:Key="NavigationToolStyle" TargetType="TreeViewItem" BasedOn="{StaticResource NavigationEntryStyle}">
+        <Setter Property="ToolTip" Value="{Binding Tool.ShortDescription}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TreeViewItem">
+                    <Border x:Name="Row" Margin="0,1" Padding="11,7,10,7" MinHeight="34" CornerRadius="8"
+                            BorderThickness="2" BorderBrush="Transparent" Background="Transparent">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="Label" Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Foreground="{TemplateBinding Foreground}" />
+                            <ContentPresenter Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource AttentionBadge}" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource PageBrush}" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource SelectionBrush}" />
+                            <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource SelectionTextBrush}" />
+                            <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+                        </DataTrigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="NavigationGroupStyle" TargetType="TreeViewItem" BasedOn="{StaticResource NavigationEntryStyle}">
+        <Setter Property="Margin" Value="0,0,0,4" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TreeViewItem">
+                    <StackPanel>
+                        <!-- The whole line folds and unfolds, not only the arrow. -->
+                        <ToggleButton x:Name="Fold" Focusable="False" ClickMode="Press" Cursor="Hand"
+                                      IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                      automation:AutomationProperties.Name="{Binding AccessibleName}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Line" Background="Transparent" CornerRadius="8">
+                                        <ContentPresenter />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Line" Property="Background" Value="{DynamicResource PageBrush}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                            <Border x:Name="Row" Padding="9,8,10,8" MinHeight="38" CornerRadius="8"
+                                    BorderThickness="2" BorderBrush="Transparent">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
+                                    <ContentPresenter x:Name="Count" Grid.Column="1" Content="{Binding}"
+                                                      ContentTemplate="{StaticResource AttentionBadge}" />
+                                    <Path x:Name="Arrow" Grid.Column="2" Width="10" Height="6" Margin="10,0,0,0"
+                                          VerticalAlignment="Center" Stretch="Uniform" Data="M0,0 L5,5 L10,0"
+                                          Stroke="{DynamicResource SubtleTextBrush}" StrokeThickness="1.6"
+                                          RenderTransformOrigin="0.5,0.5" />
+                                </Grid>
+                            </Border>
+                        </ToggleButton>
+                        <ItemsPresenter x:Name="Checks" Margin="10,0,0,4" Visibility="Collapsed" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="Checks" Property="Visibility" Value="Visible" />
+                            <!-- Each check shows its own count then. -->
+                            <Setter TargetName="Count" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Arrow" Property="RenderTransform">
+                                <Setter.Value>
+                                    <RotateTransform Angle="180" />
+                                </Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="NavigationTree" TargetType="TreeView">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource NavigationGroupStyle}" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <HierarchicalDataTemplate DataType="{x:Type local:ToolGroup}" ItemsSource="{Binding Tools}"
+                                          ItemContainerStyle="{StaticResource NavigationToolStyle}" />
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.55" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+</ResourceDictionary>
